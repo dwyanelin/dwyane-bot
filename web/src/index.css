@@ -1,0 +1,16 @@
+@import "tailwindcss";
+
+@keyframes orb-breathe {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 0.85;
+  }
+}
+
+.animate-orb-breathe {
+  animation: orb-breathe 2.4s ease-in-out infinite;
+}

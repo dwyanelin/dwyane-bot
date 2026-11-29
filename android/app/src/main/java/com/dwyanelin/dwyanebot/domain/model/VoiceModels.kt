@@ -1,0 +1,113 @@
+package com.dwyanelin.dwyanebot.domain.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class ListeningMode {
+    WAKE_WORD,
+    ALWAYS_ON,
+    PUSH_TO_TALK
+}
+
+enum class AssistantStatus {
+    IDLE,
+    STANDBY_LISTENING,
+    WAKE_TRIGGERED,
+    PROCESSING_INTENT,
+    AWAITING_CONFIRMATION,
+    EXECUTING,
+    ERROR
+}
+
+@Serializable
+enum class CommandActionType {
+    NAVIGATE,
+    MEDIA_SEARCH,
+    SET_TIMER,
+    SET_ALARM,
+    OPEN_APP,
+    SEND_MESSAGE,
+    CALL_PHONE,
+    WEB_SEARCH,
+    ASK_AI,
+    OPEN_CAMERA,
+    SYSTEM_SETTINGS
+}
+
+@Serializable
+enum class SafetyRiskLevel {
+    SAFE,
+    CONFIRM_REQUIRED
+}
+
+@Serializable
+data class UiAutomationTask(
+    val targetPackage: String,
+    val searchQuery: String? = null,
+    val inputText: String? = null,
+    val autoSubmit: Boolean = false,
+    val expiresAtEpochMs: Long = 0L
+)
+
+@Serializable
+data class ParsedCommand(
+    val actionType: CommandActionType,
+    val rawTranscript: String,
+    val cleanedCommand: String,
+    val targetAppName: String? = null,
+    val targetPackage: String? = null,
+    val query: String? = null,
+    val recipient: String? = null,
+    val messageBody: String? = null,
+    val hour: Int? = null,
+    val minute: Int? = null,
+    val durationSeconds: Int? = null,
+    val spokenReply: String,
+    val confidence: Double = 0.9,
+    val riskLevel: SafetyRiskLevel = SafetyRiskLevel.SAFE,
+    val sourceEngine: String = "LOCAL_NLU",
+    val uiAutomationTask: UiAutomationTask? = null
+)
+
+@Serializable
+data class VoiceMacro(
+    val id: String,
+    val triggerPhrase: String,
+    val targetCommand: String,
+    val description: String,
+    val enabled: Boolean = true
+)
+
+@Serializable
+data class CommandHistoryEntry(
+    val id: String,
+    val timestampEpochMs: Long,
+    val rawTranscript: String,
+    val resolvedSummary: String,
+    val actionType: CommandActionType,
+    val sourceEngine: String,
+    val latencyMs: Long,
+    val succeeded: Boolean
+)
+
+data class InstalledAppInfo(
+    val appName: String,
+    val packageName: String,
+    val aliases: List<String> = emptyList()
+)
+
+@Serializable
+data class AppSettings(
+    val wakePhrases: List<String> = listOf(
+        "嘿 dwyane",
+        "hey dwyane",
+        "嘿小助手",
+        "呼叫小助手"
+    ),
+    val listeningMode: ListeningMode = ListeningMode.WAKE_WORD,
+    val ttsEnabled: Boolean = true,
+    val safetyConfirmationEnabled: Boolean = true,
+    val autoAccessibilityEnabled: Boolean = false,
+    val keepScreenAwakeInForeground: Boolean = false,
+    val geminiModel: String = "gemini-2.5-flash"
+)

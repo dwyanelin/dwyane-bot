@@ -1,0 +1,20 @@
+{
+  "name": "Dwyane Bot — 隨身語音指令助理",
+  "short_name": "Dwyane Bot",
+  "description": "隨時待命接收語音指令，秒開對應 App 並直達任務的個人智慧語音座艙",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#070C18",
+  "theme_color": "#090F1C",
+  "lang": "zh-Hant-TW",
+  "icons": [
+    {
+      "src": "./pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

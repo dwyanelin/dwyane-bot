@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer glowing voice ring -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,54m-26,0a26,26 0,1 1,52 0a26,26 0,1 1,-52 0"
+        android:strokeWidth="3.2"
+        android:strokeColor="#38BDF8" />
+    <!-- Voice waveform bars -->
+    <path
+        android:fillColor="#E0F2FE"
+        android:pathData="M40,47h4v14h-4z" />
+    <path
+        android:fillColor="#7DD3FC"
+        android:pathData="M48,39h4v30h-4z" />
+    <path
+        android:fillColor="#38BDF8"
+        android:pathData="M56,43h4v22h-4z" />
+    <path
+        android:fillColor="#A78BFA"
+        android:pathData="M64,49h4v10h-4z" />
+</vector>
