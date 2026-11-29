@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">Dwyane Bot</string>
+    <string name="tile_label">Dwyane 語音指令</string>
+    <string name="accessibility_service_label">Dwyane Bot 自動操作輔助</string>
+    <string name="accessibility_service_description">當您發出語音指令（例如「在 LINE 搜尋聯絡人」或「在 App 內搜尋商品」）時，協助自動點擊搜尋框並填入文字。100% 於手機本地執行，絕不記錄或上傳任何螢幕內容，且預設關閉，可隨時停用。</string>
+    <string name="standby_channel_name">Dwyane 語音隨時待命</string>
+    <string name="standby_channel_desc">保持背景語音待命，隨時接收您的「嘿 Dwyane」語音指令</string>
+</resources>

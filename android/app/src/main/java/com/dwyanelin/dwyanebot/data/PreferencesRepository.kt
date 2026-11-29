@@ -1,0 +1,125 @@
+package com.dwyanelin.dwyanebot.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.security.crypto.EncryptedSharedPreferences
+import androidx.security.crypto.MasterKey
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
+import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
+import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
+
+class PreferencesRepository(context: Context) {
+
+    private val appContext = context.applicationContext
+    private val json = Json {
+        ignoreUnknownKeys = true
+        encodeDefaults = true
+    }
+
+    private val standardPrefs: SharedPreferences =
+        appContext.getSharedPreferences("dwyane_bot_prefs", Context.MODE_PRIVATE)
+
+    @Suppress("DEPRECATION")
+    private val securePrefs: SharedPreferences by lazy {
+        runCatching {
+            val masterKey = MasterKey.Builder(appContext)
+                .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
+                .build()
+            EncryptedSharedPreferences.create(
+                appContext,
+                "dwyane_bot_secure_prefs",
+                masterKey,
+                EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
+                EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
+            )
+        }.getOrElse {
+            appContext.getSharedPreferences("dwyane_bot_secure_fallback", Context.MODE_PRIVATE)
+        }
+    }
+
+    fun loadSettings(): AppSettings {
+        val raw = standardPrefs.getString(KEY_SETTINGS, null) ?: return AppSettings()
+        return runCatching { json.decodeFromString<AppSettings>(raw) }
+            .getOrDefault(AppSettings())
+    }
+
+    fun saveSettings(settings: AppSettings) {
+        standardPrefs.edit()
+            .putString(KEY_SETTINGS, json.encodeToString(settings))
+            .apply()
+    }
+
+    fun loadMacros(): List<VoiceMacro> {
+        val raw = standardPrefs.getString(KEY_MACROS, null) ?: return defaultMacros()
+        return runCatching { json.decodeFromString<List<VoiceMacro>>(raw) }
+            .getOrElse { defaultMacros() }
+    }
+
+    fun saveMacros(macros: List<VoiceMacro>) {
+        standardPrefs.edit()
+            .putString(KEY_MACROS, json.encodeToString(macros))
+            .apply()
+    }
+
+    fun loadHistory(): List<CommandHistoryEntry> {
+        val raw = standardPrefs.getString(KEY_HISTORY, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<CommandHistoryEntry>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
+    fun appendHistory(entry: CommandHistoryEntry) {
+        val updated = (listOf(entry) + loadHistory()).take(60)
+        standardPrefs.edit()
+            .putString(KEY_HISTORY, json.encodeToString(updated))
+            .apply()
+    }
+
+    fun clearHistory() {
+        standardPrefs.edit().remove(KEY_HISTORY).apply()
+    }
+
+    fun getGeminiApiKey(): String =
+        securePrefs.getString(KEY_GEMINI_API_KEY, "")?.trim().orEmpty()
+
+    fun setGeminiApiKey(apiKey: String) {
+        securePrefs.edit()
+            .putString(KEY_GEMINI_API_KEY, apiKey.trim())
+            .apply()
+    }
+
+    companion object {
+        private const val KEY_SETTINGS = "app_settings_v1"
+        private const val KEY_MACROS = "voice_macros_v1"
+        private const val KEY_HISTORY = "command_history_v1"
+        private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+
+        fun defaultMacros(): List<VoiceMacro> = listOf(
+            VoiceMacro(
+                id = "macro_commute",
+                triggerPhrase = "下班模式",
+                targetCommand = "導航去台北車站",
+                description = "一鍵開啟 Google Maps 導航回家或車站"
+            ),
+            VoiceMacro(
+                id = "macro_focus_music",
+                triggerPhrase = "專注模式",
+                targetCommand = "在 YouTube 搜尋 Lo-Fi 專注音樂",
+                description = "開啟無干擾工作背景音樂"
+            ),
+            VoiceMacro(
+                id = "macro_ramen_timer",
+                triggerPhrase = "泡麵計時",
+                targetCommand = "設定 3 分鐘計時器",
+                description = "立即啟動系統 3 分鐘倒數計時"
+            ),
+            VoiceMacro(
+                id = "macro_morning_news",
+                triggerPhrase = "早安新聞",
+                targetCommand = "在 YouTube 搜尋 今日台灣重點新聞直播",
+                description = "早晨刷牙洗臉時免手觸播放新聞"
+            )
+        )
+    }
+}

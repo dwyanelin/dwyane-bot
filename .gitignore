@@ -1,0 +1,36 @@
+# OS & Editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Node / Web
+node_modules/
+web/node_modules/
+web/dist/
+web/dev-dist/
+web/coverage/
+*.tsbuildinfo
+
+# Android / Gradle
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/captures/
+android/.cxx/
+android/.kotlin/
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Secrets & Keystores (NEVER commit signing keys or env files)
+*.jks
+*.keystore
+*.p12
+.env
+.env.*
+!.env.example
