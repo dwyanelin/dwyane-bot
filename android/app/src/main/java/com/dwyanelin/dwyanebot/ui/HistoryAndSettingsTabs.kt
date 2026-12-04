@@ -421,7 +421,7 @@ private fun GeminiKeyCard(
             )
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "選擇 Gemini 模型：",
+                text = "選擇 Gemini 模型（REST 音訊/語意直解；gemini-4-live 需 WebSocket 持續串流，VAD 切片模式推薦 3.8 Flash 或 4 Carbon）：",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
