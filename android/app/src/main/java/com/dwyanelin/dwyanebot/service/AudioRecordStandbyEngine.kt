@@ -103,18 +103,7 @@ class AudioRecordStandbyEngine(
                     null
                 }
                 if (utterancePcm != null) {
-                    onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
-                    val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
-                    val transcript = GeminiIntentClient.transcribeAudioWav(
-                        wavBytes = wavBytes,
-                        apiKey = apiKey,
-                        model = model
-                    )
-                    if (!transcript.isNullOrBlank()) {
-                        onTranscriptReady(transcript)
-                    } else {
-                        onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
-                    }
+                    handleCapturedUtterance(utterancePcm, sampleRate, apiKey, model)
                 }
             }
         } finally {
@@ -122,6 +111,26 @@ class AudioRecordStandbyEngine(
             runCatching { aec?.release() }
             runCatching { ns?.release() }
             runCatching { recorder.release() }
+        }
+    }
+
+    private suspend fun handleCapturedUtterance(
+        utterancePcm: ShortArray,
+        sampleRate: Int,
+        apiKey: String,
+        model: String
+    ) {
+        onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
+        val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
+        val transcript = GeminiIntentClient.transcribeAudioWav(
+            wavBytes = wavBytes,
+            apiKey = apiKey,
+            model = model
+        )
+        if (!transcript.isNullOrBlank()) {
+            onTranscriptReady(transcript)
+        } else {
+            onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
         }
     }
 
