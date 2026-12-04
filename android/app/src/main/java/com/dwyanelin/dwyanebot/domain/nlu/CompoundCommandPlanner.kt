@@ -1,0 +1,85 @@
+package com.dwyanelin.dwyanebot.domain.nlu
+
+import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
+import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
+import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+
+data class PlannedCommandStep(
+    val command: ParsedCommand,
+    val delayAfterMs: Long
+)
+
+object CompoundCommandPlanner {
+
+    private val splitRegex = Regex(
+        """(?:\s*(?:並且|然後|接著|再來|同時|順便|還有|[+＋&])\s*|\s+and\s+|\s+then\s+|並(?=(?:幫我|開啟|打開|播放|放|導航|設|設定|打|傳|叫|查|搜尋|去|開|聽)))""",
+        RegexOption.IGNORE_CASE
+    )
+
+    fun splitClauses(rawTranscript: String, macros: List<VoiceMacro> = emptyList()): Pair<List<String>, Boolean> {
+        val trimmed = rawTranscript.trim()
+        if (trimmed.isEmpty()) return emptyList<String>() to false
+
+        val normalized = trimmed.lowercase().replace(" ", "")
+        val matchedMacro = macros.firstOrNull { macro ->
+            macro.enabled && macro.triggerPhrase.isNotBlank() &&
+                normalized == macro.triggerPhrase.trim().lowercase().replace(" ", "")
+        }
+
+        val expanded = matchedMacro?.targetCommand?.trim() ?: trimmed
+        val parts = expanded
+            .split(splitRegex)
+            .map { it.trim().trimStart('，', ',', '、', '再') }
+            .filter { it.length >= 2 }
+
+        val finalParts = if (parts.size >= 2) parts else listOf(expanded)
+        return finalParts to (matchedMacro != null)
+    }
+
+    fun plan(
+        rawTranscript: String,
+        macros: List<VoiceMacro> = emptyList(),
+        installedApps: List<InstalledAppInfo> = emptyList(),
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): List<PlannedCommandStep> {
+        val (clauses, fromMacro) = splitClauses(rawTranscript, macros)
+        if (clauses.isEmpty()) return emptyList()
+
+        val parsed = clauses.map { clause ->
+            val cmd = LocalIntentParser.parse(
+                rawTranscript = clause,
+                macros = emptyList(),
+                installedApps = installedApps,
+                nowEpochMs = nowEpochMs
+            )
+            if (fromMacro) cmd.copy(sourceEngine = "MACRO") else cmd
+        }
+
+        val ordered = if (parsed.size > 1) {
+            parsed.sortedBy { executionPriority(it.actionType) }
+        } else {
+            parsed
+        }
+
+        return ordered.mapIndexed { index, cmd ->
+            val isLast = index == ordered.lastIndex
+            val delayMs = when {
+                isLast -> 0L
+                cmd.actionType == CommandActionType.MEDIA_SEARCH -> 2_800L
+                cmd.actionType == CommandActionType.SET_TIMER ||
+                    cmd.actionType == CommandActionType.SET_ALARM -> 600L
+                else -> 1_600L
+            }
+            PlannedCommandStep(command = cmd, delayAfterMs = delayMs)
+        }
+    }
+
+    private fun executionPriority(actionType: CommandActionType): Int = when (actionType) {
+        CommandActionType.SET_TIMER,
+        CommandActionType.SET_ALARM -> 0
+        CommandActionType.MEDIA_SEARCH -> 1
+        CommandActionType.NAVIGATE -> 3
+        else -> 2
+    }
+}

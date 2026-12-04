@@ -12,19 +12,41 @@ class DwyaneAccessibilityService : AccessibilityService() {
         val task = AssistantRuntimeBus.consumeUiAutomationIfValid(pkg) ?: return
         val root = rootInActiveWindow ?: return
 
-        val textToInject = task.searchQuery ?: task.inputText ?: return
-        val editableNode = findEditableOrSearchNode(root)
-        if (editableNode != null) {
-            editableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-            editableNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-            val args = Bundle().apply {
-                putCharSequence(
-                    AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                    textToInject
-                )
+        val textToInject = task.searchQuery ?: task.inputText
+        if (textToInject != null) {
+            val editableNode = findEditableOrSearchNode(root)
+            if (editableNode != null) {
+                editableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                editableNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                val args = Bundle().apply {
+                    putCharSequence(
+                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
+                        textToInject
+                    )
+                }
+                editableNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
             }
-            editableNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            return
         }
+
+        if (task.autoSubmit) {
+            findPlayButtonNode(root)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        }
+    }
+
+    private fun findPlayButtonNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
+        if (node == null) return null
+        val desc = node.contentDescription?.toString()?.lowercase().orEmpty()
+        val text = node.text?.toString()?.lowercase().orEmpty()
+        val playLabels = listOf("播放", "play", "隨機播放", "shuffle")
+        val matchesPlay = playLabels.any { desc == it || text == it || desc.startsWith("$it ") }
+        if (matchesPlay && node.isClickable) return node
+
+        for (i in 0 until node.childCount) {
+            val found = findPlayButtonNode(node.getChild(i))
+            if (found != null) return found
+        }
+        return null
     }
 
     override fun onInterrupt() = Unit

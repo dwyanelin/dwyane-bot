@@ -235,6 +235,29 @@ object LocalIntentParser {
         text: String,
         engine: String
     ): ParsedCommand? {
+        val ytMusicMatch = Regex(
+            """^(?:(?:打開|開啟|用|在)\s*(?:YouTube\s*Music|YT\s*Music|youtube音樂|yt音樂)\s*)(?:播放|放|聽|搜尋|找)?\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (ytMusicMatch != null) {
+            val musicQuery = ytMusicMatch.groupValues[1].trim()
+            return ParsedCommand(
+                actionType = CommandActionType.MEDIA_SEARCH,
+                rawTranscript = raw,
+                cleanedCommand = text,
+                targetAppName = "YouTube Music",
+                targetPackage = "com.google.android.apps.youtube.music",
+                query = musicQuery,
+                spokenReply = "正在 YouTube Music 播放：$musicQuery",
+                confidence = 0.96,
+                sourceEngine = engine,
+                uiAutomationTask = UiAutomationTask(
+                    targetPackage = "com.google.android.apps.youtube.music",
+                    autoSubmit = true
+                )
+            )
+        }
+
         val spotifyMatch = Regex(
             """^(?:(?:打開|開啟|用|在)\s*(?:Spotify|spotify|聲破天)\s*)(?:播放|放|聽|搜尋|找)?\s*(.+)$"""
         ).find(text)
