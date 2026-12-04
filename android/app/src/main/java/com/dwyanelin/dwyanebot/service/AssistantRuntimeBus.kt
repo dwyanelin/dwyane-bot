@@ -57,6 +57,7 @@ object AssistantRuntimeBus {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var confirmationJob: Job? = null
+    private var lastUpdateCheckEpochMs = 0L
 
     private val _status = MutableStateFlow(AssistantStatus.IDLE)
     val status: StateFlow<AssistantStatus> = _status.asStateFlow()
@@ -128,8 +129,11 @@ object AssistantRuntimeBus {
         }
     }
 
-    fun checkForAppUpdate(silent: Boolean = false) {
+    fun checkForAppUpdate(silent: Boolean = false, force: Boolean = !silent) {
         if (_updateState.value.isChecking || _updateState.value.downloadProgress != null) return
+        val now = System.currentTimeMillis()
+        if (!force && now - lastUpdateCheckEpochMs < 60_000L) return
+        lastUpdateCheckEpochMs = now
         scope.launch {
             _updateState.value = _updateState.value.copy(
                 isChecking = true,

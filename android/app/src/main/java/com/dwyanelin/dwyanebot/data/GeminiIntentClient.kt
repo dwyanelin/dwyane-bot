@@ -25,9 +25,11 @@ import java.util.Base64
 object GeminiIntentClient {
 
     val supportedModels: List<Pair<String, String>> = listOf(
-        "gemini-2.5-flash" to "Gemini 2.5 Flash（推薦：極速均衡＋音訊直解）",
-        "gemini-2.5-flash-lite" to "Gemini 2.5 Flash-Lite（最省額度超快）",
-        "gemini-2.5-pro" to "Gemini 2.5 Pro（最強複雜語意推理）"
+        "gemini-3.8-flash" to "Gemini 3.8 Flash（推薦：最新世代極速音訊直解）",
+        "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）",
+        "gemini-4-carbon" to "Gemini 4 Carbon（前沿全能平衡旗艦）",
+        "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）",
+        "gemini-2.5-flash" to "Gemini 2.5 Flash（經典省額度相容版）"
     )
 
     private val json = Json {

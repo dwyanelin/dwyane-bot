@@ -52,6 +52,7 @@ class MainActivity : ComponentActivity() {
         configureLockScreenBehavior()
         enableEdgeToEdge()
         AssistantRuntimeBus.refreshInstalledApps()
+        AssistantRuntimeBus.checkForAppUpdate(silent = true, force = true)
 
         val shouldInstantListen = isVoiceAssistLaunch(intent)
         setContent {
@@ -62,6 +63,11 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        AssistantRuntimeBus.checkForAppUpdate(silent = true, force = false)
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -18,22 +18,42 @@ object AppUpdateManager {
 
     private const val LATEST_RELEASE_API =
         "https://api.github.com/repos/dwyanelin/dwyane-bot/releases/latest"
+    private const val LATEST_RELEASE_WEB =
+        "https://github.com/dwyanelin/dwyane-bot/releases/latest"
 
     suspend fun checkLatestRelease(currentVersion: String): AppUpdateInfo? =
         withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    connectTimeout = 6_000
-                    readTimeout = 6_000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("User-Agent", "DwyaneBot-Android/$currentVersion")
-                }
-                if (conn.responseCode !in 200..299) return@withContext null
-                val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                AppUpdateChecker.parseGitHubReleaseJson(body, currentVersion)
-            }.getOrNull()
+            checkViaGitHubApi(currentVersion) ?: checkViaRedirectFallback(currentVersion)
         }
+
+    private fun checkViaGitHubApi(currentVersion: String): AppUpdateInfo? {
+        return runCatching {
+            val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                setRequestProperty("Accept", "application/vnd.github+json")
+                setRequestProperty("User-Agent", "DwyaneBot-Android/$currentVersion")
+            }
+            if (conn.responseCode !in 200..299) return null
+            val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            AppUpdateChecker.parseGitHubReleaseJson(body, currentVersion)
+        }.getOrNull()
+    }
+
+    private fun checkViaRedirectFallback(currentVersion: String): AppUpdateInfo? {
+        return runCatching {
+            val conn = (URL(LATEST_RELEASE_WEB).openConnection() as HttpURLConnection).apply {
+                requestMethod = "HEAD"
+                instanceFollowRedirects = false
+                connectTimeout = 6_000
+                readTimeout = 6_000
+                setRequestProperty("User-Agent", "DwyaneBot-Android/$currentVersion")
+            }
+            val location = conn.getHeaderField("Location").orEmpty()
+            AppUpdateChecker.parseRedirectLocationUrl(location, currentVersion)
+        }.getOrNull()
+    }
 
     suspend fun downloadApkToCache(
         context: Context,

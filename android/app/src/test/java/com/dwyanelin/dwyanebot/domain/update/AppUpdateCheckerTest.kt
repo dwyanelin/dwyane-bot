@@ -53,4 +53,19 @@ class AppUpdateCheckerTest {
         val noApkJson = """{"tag_name": "v1.2.0", "assets": []}"""
         assertNull(AppUpdateChecker.parseGitHubReleaseJson(noApkJson, currentVersion = "1.1.0"))
     }
+
+    @Test
+    fun `parses GitHub web redirect location fallback cleanly`() {
+        val info = AppUpdateChecker.parseRedirectLocationUrl(
+            locationHeader = "https://github.com/dwyanelin/dwyane-bot/releases/tag/v1.4.0",
+            currentVersion = "1.2.0"
+        )
+        assertNotNull(info)
+        assertEquals("1.4.0", info?.latestVersion)
+        assertTrue(info?.isNewerThanCurrent == true)
+        assertEquals(
+            "https://github.com/dwyanelin/dwyane-bot/releases/download/v1.4.0/dwyane-bot.apk",
+            info?.apkDownloadUrl
+        )
+    }
 }

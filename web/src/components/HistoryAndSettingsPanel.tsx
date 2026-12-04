@@ -190,9 +190,11 @@ export function SettingsAndBlueprintPanel({
           </p>
           <div className="mt-2.5 flex flex-wrap gap-1.5">
             {[
-              { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash（推薦極速）' },
-              { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite（最省額度）' },
-              { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro（最強推理）' }
+              { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（推薦極速）' },
+              { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（最新代理）' },
+              { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon（全能旗艦）' },
+              { id: 'gemini-4-neon', label: 'Gemini 4 Neon（深度推理）' },
+              { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash（相容版）' }
             ].map((m) => (
               <button
                 key={m.id}

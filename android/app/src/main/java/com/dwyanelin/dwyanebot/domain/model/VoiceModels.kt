@@ -112,5 +112,5 @@ data class AppSettings(
     val zeroInterruptAudioMode: Boolean = true,
     val autoYieldDuringMediaPlayback: Boolean = true,
     val vadSensitivityRms: Int = 1100,
-    val geminiModel: String = "gemini-2.5-flash"
+    val geminiModel: String = "gemini-3.8-flash"
 )

@@ -69,6 +69,21 @@ object AppUpdateChecker {
         }.getOrNull()
     }
 
+    fun parseRedirectLocationUrl(
+        locationHeader: String,
+        currentVersion: String
+    ): AppUpdateInfo? {
+        val tagSegment = locationHeader.substringAfterLast("/tag/", "").trim()
+        if (tagSegment.isEmpty()) return null
+        val cleanVersion = tagSegment.removePrefix("v").removePrefix("V")
+        return AppUpdateInfo(
+            latestVersion = cleanVersion,
+            releaseNotes = "",
+            apkDownloadUrl = "https://github.com/dwyanelin/dwyane-bot/releases/download/$tagSegment/dwyane-bot.apk",
+            isNewerThanCurrent = isNewerVersion(currentVersion, cleanVersion)
+        )
+    }
+
     private fun parseSemverParts(version: String): List<Int> {
         val cleaned = version
             .trim()
