@@ -1,0 +1,81 @@
+package com.dwyanelin.dwyanebot.domain.audio
+
+import com.dwyanelin.dwyanebot.data.GeminiIntentClient
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class VoiceActivityBufferTest {
+
+    @Test
+    fun `ignores short impulsive noise clicks below minimum speech duration`() {
+        val vad = VoiceActivityBuffer(
+            sampleRate = 16_000,
+            speechThresholdRms = 1_000,
+            minSpeechMs = 450,
+            silenceTailMs = 200
+        )
+        val loudShortFrame = ShortArray(800) { 3_000 } // 50ms pop
+        val quietFrame = ShortArray(800) { 100 } // 50ms silence
+
+        assertNull(vad.feedFrame(loudShortFrame))
+        for (i in 0 until 6) {
+            assertNull(vad.feedFrame(quietFrame))
+        }
+    }
+
+    @Test
+    fun `captures valid speech utterance with pre-roll and encodes standard 44-byte WAV header`() {
+        val vad = VoiceActivityBuffer(
+            sampleRate = 16_000,
+            speechThresholdRms = 1_000,
+            minSpeechMs = 300,
+            silenceTailMs = 200,
+            preRollMs = 100
+        )
+        val quietFrame = ShortArray(800) { 100 } // 50ms
+        val speechFrame = ShortArray(800) { 3_500 } // 50ms
+
+        // Feed 100ms pre-roll silence
+        assertNull(vad.feedFrame(quietFrame))
+        assertNull(vad.feedFrame(quietFrame))
+
+        // Feed 400ms speech
+        for (i in 0 until 8) {
+            assertNull(vad.feedFrame(speechFrame))
+        }
+
+        // Feed 200ms trailing silence -> triggers utterance capture
+        var captured: ShortArray? = null
+        for (i in 0 until 5) {
+            val res = vad.feedFrame(quietFrame)
+            if (res != null) {
+                captured = res
+                break
+            }
+        }
+
+        assertNotNull(captured)
+        assertTrue(captured!!.size >= 16_00 * 4)
+
+        val wav = VoiceActivityBuffer.encodePcmToWav(captured, sampleRate = 16_000)
+        assertEquals(44 + captured.size * 2, wav.size)
+        assertEquals("RIFF", String(wav.copyOfRange(0, 4), Charsets.US_ASCII))
+        assertEquals("WAVE", String(wav.copyOfRange(8, 12), Charsets.US_ASCII))
+    }
+
+    @Test
+    fun `parses Gemini plain text audio transcription and filters NONE noise sentinel`() {
+        val validJson = """
+            {"candidates":[{"content":{"parts":[{"text":" 導航去台北101 "}]}}]}
+        """.trimIndent()
+        assertEquals("導航去台北101", GeminiIntentClient.parsePlainTextResponse(validJson))
+
+        val noiseJson = """
+            {"candidates":[{"content":{"parts":[{"text":"NONE"}]}}]}
+        """.trimIndent()
+        assertNull(GeminiIntentClient.parsePlainTextResponse(noiseJson))
+    }
+}

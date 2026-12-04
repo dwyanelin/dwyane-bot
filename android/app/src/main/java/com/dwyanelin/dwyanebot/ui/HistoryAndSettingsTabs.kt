@@ -18,11 +18,13 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -35,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
+import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
 import java.text.SimpleDateFormat
@@ -139,6 +142,12 @@ fun SettingsAndGuideTab(
     ) {
         SmartUnlockGuideCard(onOpenSecuritySettings = onOpenSecuritySettings)
 
+        AudioEngineSettingsCard(
+            settings = settings,
+            hasGeminiKey = apiKeyDraft.isNotBlank(),
+            onUpdateSettings = onUpdateSettings
+        )
+
         SettingToggleCard(
             title = "語音播報回饋 (TTS)",
             subtitle = "不看螢幕也能聽見 Dwyane 回報執行進度",
@@ -187,9 +196,72 @@ fun SettingsAndGuideTab(
 
         GeminiKeyCard(
             apiKeyDraft = apiKeyDraft,
+            selectedModel = settings.geminiModel,
             onDraftChange = { apiKeyDraft = it },
+            onSelectModel = { model -> onUpdateSettings(settings.copy(geminiModel = model)) },
             onSave = { onSaveApiKey(apiKeyDraft) }
         )
+    }
+}
+
+@Composable
+private fun AudioEngineSettingsCard(
+    settings: AppSettings,
+    hasGeminiKey: Boolean,
+    onUpdateSettings: (AppSettings) -> Unit
+) {
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("背景收音與 YouTube 防打斷引擎 (v1.1)", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("零打斷座艙引擎（不暫停 YouTube）", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (hasGeminiKey) {
+                            "使用底層 AudioRecord（不搶 AudioFocus）＋ Gemini 音訊直解"
+                        } else {
+                            "需於下方填入免費 Gemini API 金鑰後方可啟用"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Switch(
+                    checked = settings.zeroInterruptAudioMode,
+                    onCheckedChange = {
+                        onUpdateSettings(settings.copy(zeroInterruptAudioMode = it))
+                    }
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("未設金鑰時：播音樂自動避讓", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "偵測到 YouTube / Spotify 播放中時暫停系統收音循環，避免斷斷續續",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.autoYieldDuringMediaPlayback,
+                    onCheckedChange = {
+                        onUpdateSettings(settings.copy(autoYieldDuringMediaPlayback = it))
+                    }
+                )
+            }
+            Text(
+                text = "零打斷收音門檻：${settings.vadSensitivityRms} RMS（車內吵雜可往右調高，安靜室內可往左調低）",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = settings.vadSensitivityRms.toFloat(),
+                onValueChange = {
+                    onUpdateSettings(settings.copy(vadSensitivityRms = it.toInt()))
+                },
+                valueRange = 500f..2800f
+            )
+        }
     }
 }
 
@@ -279,17 +351,33 @@ private fun AccessibilitySetupCard(
 @Composable
 private fun GeminiKeyCard(
     apiKeyDraft: String,
+    selectedModel: String,
     onDraftChange: (String) -> Unit,
+    onSelectModel: (String) -> Unit,
     onSave: () -> Unit
 ) {
     Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Gemini 2.5 Flash AI 智慧大腦 (選配)", fontWeight = FontWeight.Bold)
+            Text("Gemini AI 模型與金鑰設定", fontWeight = FontWeight.Bold)
             Text(
-                text = "不填寫亦可 100% 免費離線使用內建繁中引擎；填入個人 Google AI Studio 金鑰後，複雜口語句子將自動升級 AI 推理（以 Android Keystore 硬體加密儲存於本機）。",
+                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷音訊直解引擎」與複雜語意推理（以 Android Keystore 硬體加密儲存於本機）。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text(
+                text = "選擇 Gemini 模型：",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
+                FilterChip(
+                    selected = selectedModel == modelId,
+                    onClick = { onSelectModel(modelId) },
+                    label = { Text(label) }
+                )
+            }
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedTextField(
                 value = apiKeyDraft,
@@ -301,7 +389,7 @@ private fun GeminiKeyCard(
             )
             Spacer(modifier = Modifier.height(8.dp))
             Button(onClick = onSave) {
-                Text("加密儲存金鑰")
+                Text("加密儲存金鑰並套用")
             }
         }
     }

@@ -111,6 +111,7 @@ fun CommandCenterTab(
         VoiceOrbSection(
             status = status,
             isStandbyActive = isStandbyActive,
+            activeEngineLabel = uiState.activeEngineLabel,
             listeningMode = settings.listeningMode,
             onToggleStandby = onToggleStandby,
             onSingleShotListen = onSingleShotListen
@@ -181,6 +182,7 @@ fun CommandCenterTab(
 private fun VoiceOrbSection(
     status: AssistantStatus,
     isStandbyActive: Boolean,
+    activeEngineLabel: String,
     listeningMode: ListeningMode,
     onToggleStandby: () -> Unit,
     onSingleShotListen: () -> Unit
@@ -247,6 +249,15 @@ private fun VoiceOrbSection(
         fontWeight = FontWeight.SemiBold,
         textAlign = TextAlign.Center
     )
+    if (isStandbyActive) {
+        Spacer(modifier = Modifier.height(4.dp))
+        Text(
+            text = activeEngineLabel,
+            style = MaterialTheme.typography.labelMedium,
+            color = MaterialTheme.colorScheme.primary,
+            textAlign = TextAlign.Center
+        )
+    }
     Spacer(modifier = Modifier.height(10.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Button(onClick = onToggleStandby) {

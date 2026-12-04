@@ -20,8 +20,15 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.HttpURLConnection
 import java.net.URL
+import java.util.Base64
 
 object GeminiIntentClient {
+
+    val supportedModels: List<Pair<String, String>> = listOf(
+        "gemini-2.5-flash" to "Gemini 2.5 Flash（推薦：極速均衡＋音訊直解）",
+        "gemini-2.5-flash-lite" to "Gemini 2.5 Flash-Lite（最省額度超快）",
+        "gemini-2.5-pro" to "Gemini 2.5 Pro（最強複雜語意推理）"
+    )
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -77,6 +84,99 @@ object GeminiIntentClient {
             val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             parseGeminiHttpResponse(rawResponse, transcript, installedApps)
         }.getOrNull()
+    }
+
+    suspend fun transcribeAudioWav(
+        wavBytes: ByteArray,
+        apiKey: String,
+        model: String
+    ): String? = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank() || wavBytes.size <= 44) return@withContext null
+        runCatching {
+            val endpoint =
+                "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
+            val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
+            val requestBody = buildAudioTranscribeJson(audioB64)
+
+            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 5_000
+                readTimeout = 8_000
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            }
+
+            conn.outputStream.use { out ->
+                out.write(requestBody.toByteArray(Charsets.UTF_8))
+            }
+
+            if (conn.responseCode !in 200..299) {
+                return@withContext null
+            }
+
+            val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            parsePlainTextResponse(rawResponse)
+        }.getOrNull()
+    }
+
+    fun parsePlainTextResponse(rawResponseJson: String): String? {
+        return runCatching {
+            val root = json.parseToJsonElement(rawResponseJson).jsonObject
+            val text = root["candidates"]
+                ?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("content")
+                ?.jsonObject?.get("parts")
+                ?.jsonArray?.firstOrNull()
+                ?.jsonObject?.get("text")
+                ?.jsonPrimitive?.content
+                ?.trim()
+                .orEmpty()
+            if (text.isEmpty() || text.equals("NONE", ignoreCase = true)) null else text
+        }.getOrNull()
+    }
+
+    private fun buildAudioTranscribeJson(base64Wav: String): String {
+        val instruction =
+            "Transcribe the user's spoken Traditional Chinese (Taiwan) or English voice command verbatim. " +
+                "Do not add explanations or punctuation explanations. " +
+                "If the clip contains only background music, road noise, or no clear human command, output exactly NONE."
+
+        val root = buildJsonObject {
+            put(
+                "contents",
+                JsonArray(
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "parts" to JsonArray(
+                                    listOf(
+                                        JsonObject(mapOf("text" to JsonPrimitive(instruction))),
+                                        JsonObject(
+                                            mapOf(
+                                                "inlineData" to JsonObject(
+                                                    mapOf(
+                                                        "mimeType" to JsonPrimitive("audio/wav"),
+                                                        "data" to JsonPrimitive(base64Wav)
+                                                    )
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+            put(
+                "generationConfig",
+                buildJsonObject {
+                    put("temperature", 0.0)
+                    put("maxOutputTokens", 80)
+                }
+            )
+        }
+        return json.encodeToString(JsonObject.serializer(), root)
     }
 
     fun parseGeminiHttpResponse(

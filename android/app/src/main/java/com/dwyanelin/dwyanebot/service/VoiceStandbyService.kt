@@ -8,6 +8,7 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -25,11 +26,17 @@ import com.dwyanelin.dwyanebot.MainActivity
 import com.dwyanelin.dwyanebot.R
 import com.dwyanelin.dwyanebot.domain.model.ListeningMode
 import com.dwyanelin.dwyanebot.domain.nlu.WakeWordDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 
 class VoiceStandbyService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var speechRecognizer: SpeechRecognizer? = null
+    private var audioRecordEngine: AudioRecordStandbyEngine? = null
     private var shouldContinueListening = false
     private var isSingleShot = false
     private var awakeWindowUntilMs = 0L
@@ -50,17 +57,17 @@ class VoiceStandbyService : Service() {
             ACTION_SINGLE_SHOT -> {
                 isSingleShot = true
                 shouldContinueListening = false
+                audioRecordEngine?.stop()
                 promoteToForeground("正在聆聽單次語音指令…")
                 AssistantRuntimeBus.updateStandbyState(true)
-                startListeningCycle(delayMs = 80L)
+                AssistantRuntimeBus.updateActiveEngineLabel("單次即時語音收音")
+                startSystemRecognizerCycle(delayMs = 80L)
                 return START_NOT_STICKY
             }
             else -> {
                 isSingleShot = false
                 shouldContinueListening = true
-                promoteToForeground("隨時待命中 — 說出「嘿 Dwyane」即可下達指令")
-                AssistantRuntimeBus.updateStandbyState(true)
-                startListeningCycle(delayMs = 100L)
+                startAppropriateStandbyEngine()
                 return START_STICKY
             }
         }
@@ -69,24 +76,85 @@ class VoiceStandbyService : Service() {
     override fun onDestroy() {
         shouldContinueListening = false
         mainHandler.removeCallbacksAndMessages(null)
+        audioRecordEngine?.stop()
         destroyRecognizer()
+        serviceScope.cancel()
         AssistantRuntimeBus.updateStandbyState(false)
         super.onDestroy()
+    }
+
+    private fun startAppropriateStandbyEngine() {
+        val settings = AssistantRuntimeBus.settings.value
+        val apiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey()
+        val useZeroInterrupt = settings.zeroInterruptAudioMode && apiKey.isNotBlank()
+
+        AssistantRuntimeBus.updateStandbyState(true)
+
+        if (useZeroInterrupt) {
+            destroyRecognizer()
+            val label = "零打斷座艙引擎 (${settings.geminiModel} · 不暫停 YouTube)"
+            AssistantRuntimeBus.updateActiveEngineLabel(label)
+            promoteToForeground("零打斷待命中 — 背景播 YouTube 也不中斷")
+
+            val engine = audioRecordEngine ?: AudioRecordStandbyEngine(
+                context = this,
+                scope = serviceScope,
+                onTranscriptReady = { transcript ->
+                    mainHandler.post { processRecognizedSpeech(transcript) }
+                },
+                onStatusUpdate = { statusMsg ->
+                    mainHandler.post { AssistantRuntimeBus.updateLiveTranscript(statusMsg) }
+                }
+            ).also { audioRecordEngine = it }
+
+            engine.start(
+                apiKey = apiKey,
+                model = settings.geminiModel,
+                vadThresholdRms = settings.vadSensitivityRms
+            )
+        } else {
+            audioRecordEngine?.stop()
+            val label = if (settings.autoYieldDuringMediaPlayback) {
+                "系統語音引擎（播音樂時自動避讓保護）"
+            } else {
+                "系統語音引擎（標準模式）"
+            }
+            AssistantRuntimeBus.updateActiveEngineLabel(label)
+            promoteToForeground("隨時待命中 — 說出「嘿 Dwyane」即可下達指令")
+            startSystemRecognizerCycle(delayMs = 100L)
+        }
     }
 
     private fun stopStandbyAndSelf() {
         shouldContinueListening = false
         mainHandler.removeCallbacksAndMessages(null)
+        audioRecordEngine?.stop()
         destroyRecognizer()
         AssistantRuntimeBus.updateStandbyState(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
 
-    private fun startListeningCycle(delayMs: Long) {
+    private fun isMediaCurrentlyPlaying(): Boolean {
+        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+        return audioManager?.isMusicActive == true
+    }
+
+    private fun startSystemRecognizerCycle(delayMs: Long) {
         mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
             if (!shouldContinueListening && !isSingleShot) return@postDelayed
+
+            val settings = AssistantRuntimeBus.settings.value
+            if (!isSingleShot && settings.autoYieldDuringMediaPlayback && isMediaCurrentlyPlaying()) {
+                destroyRecognizer()
+                AssistantRuntimeBus.updateLiveTranscript(
+                    "偵測到背景影音播放中，已自動避讓不打斷（長按電源鍵可單次收音，或於設定填入 Gemini 金鑰啟用零打斷引擎）"
+                )
+                scheduleRestartIfActive(2_500L)
+                return@postDelayed
+            }
+
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 AssistantRuntimeBus.updateLiveTranscript("此裝置尚未啟用 Google 語音辨識服務")
                 stopStandbyAndSelf()
@@ -182,7 +250,6 @@ class VoiceStandbyService : Service() {
 
         triggerHapticTick()
         if (wakeEval.commandPayload.isBlank()) {
-            // User said "嘿 Dwyane" alone — open 8-second follow-up window!
             awakeWindowUntilMs = now + 8_000L
             AssistantRuntimeBus.updateLiveTranscript("我在聽，請說指令…")
             AssistantRuntimeBus.speakIfEnabled("請說")
@@ -195,7 +262,7 @@ class VoiceStandbyService : Service() {
 
     private fun scheduleRestartIfActive(delayMs: Long) {
         if (shouldContinueListening) {
-            startListeningCycle(delayMs)
+            startSystemRecognizerCycle(delayMs)
         }
     }
 
