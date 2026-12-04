@@ -93,22 +93,20 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.3.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.3.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v1.4.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v1.4.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.3.0
+      - name: Publish Signed APK to GitHub Release v1.4.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.3.0 — 複合連續指令 ＋ YouTube Music 直接開播版
+          NOTES="## Dwyane Bot v1.4.0 — 自動更新修復 ＋ 2026 Gemini 4 模型升級版
 
-          ### 本次重磅升級
-          - **一句話／捷徑串聯多指令（複合巨集）**：支援說出或設定「導航去租屋並開啟 YouTube Music 排行榜音樂」，自動拆解並依序執行！
-          - **智慧前景排程**：計時器、鬧鐘、音樂播放自動排前面在背景先啟動（間隔 2.8 秒），Google Maps 導航自動排最後讓螢幕穩穩留在導航畫面。
-          - **YouTube Music 直接播放**：採用 Android 車機專用 \`MEDIA_PLAY_FROM_SEARCH\` 系統指令直接搜尋開播，並支援無障礙自動補點播放鍵。
-          - **支援 v1.2.0 App 內一鍵自動更新**：已裝 v1.2.0 的手機打開 App 即可直接收到更新通知並一鍵升級！
+          ### 本次修復與升級
+          - **修復多工重開未觸發自動更新的 Root Cause**：將自動檢查更新移至 \`MainActivity.onCreate()\` 與 \`onResume()\`（含 60 秒節流），即使無障礙服務保活進程，重開 App 仍 100% 自動檢查更新；並新增 GitHub 302 轉址免限流備援。
+          - **升級 2026/12 最新 Gemini 4 / 3.8 模型陣容**：新增 \`gemini-3.8-flash\`、\`gemini-4-hydrogen\`、\`gemini-4-carbon\`、\`gemini-4-neon\` 與 \`gemini-2.5-flash\` 自由切換。
 
           ### 手機一鍵下載
           - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 覆蓋安裝即可。
@@ -119,12 +117,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.3.0 >/dev/null 2>&1; then
-            gh release upload v1.3.0 dwyane-bot.apk dwyane-bot-v1.3.0.apk SHA256SUMS.txt --clobber
-            gh release edit v1.3.0 --notes "$NOTES" --latest
+          if gh release view v1.4.0 >/dev/null 2>&1; then
+            gh release upload v1.4.0 dwyane-bot.apk dwyane-bot-v1.4.0.apk SHA256SUMS.txt --clobber
+            gh release edit v1.4.0 --notes "$NOTES" --latest
           else
-            gh release create v1.3.0 dwyane-bot.apk dwyane-bot-v1.3.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.3.0 (Multi-Command Chaining & YT Music)" \
+            gh release create v1.4.0 dwyane-bot.apk dwyane-bot-v1.4.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v1.4.0 (Auto-Update Fix & Gemini 4 Models)" \
               --notes "$NOTES" \
               --latest
           fi
