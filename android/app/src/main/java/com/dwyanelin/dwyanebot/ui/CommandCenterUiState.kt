@@ -8,6 +8,7 @@ import com.dwyanelin.dwyanebot.service.PendingConfirmation
 data class CommandCenterUiState(
     val status: AssistantStatus,
     val isStandbyActive: Boolean,
+    val activeEngineLabel: String,
     val liveTranscript: String,
     val lastParsedCommand: ParsedCommand?,
     val pendingConfirmation: PendingConfirmation?,

@@ -111,6 +111,7 @@ private fun DwyaneBotAppRoot(
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val status by AssistantRuntimeBus.status.collectAsState()
     val isStandbyActive by AssistantRuntimeBus.isStandbyActive.collectAsState()
+    val activeEngineLabel by AssistantRuntimeBus.activeEngineLabel.collectAsState()
     val liveTranscript by AssistantRuntimeBus.liveTranscript.collectAsState()
     val lastParsed by AssistantRuntimeBus.lastParsedCommand.collectAsState()
     val pendingConfirmation by AssistantRuntimeBus.pendingConfirmation.collectAsState()
@@ -171,6 +172,7 @@ private fun DwyaneBotAppRoot(
                     uiState = CommandCenterUiState(
                         status = status,
                         isStandbyActive = isStandbyActive,
+                        activeEngineLabel = activeEngineLabel,
                         liveTranscript = liveTranscript,
                         lastParsedCommand = lastParsed,
                         pendingConfirmation = pendingConfirmation,
@@ -212,9 +214,17 @@ private fun DwyaneBotAppRoot(
                     settings = settings,
                     initialApiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey(),
                     accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
-                    onUpdateSettings = { AssistantRuntimeBus.updateSettings(it) },
-                    onSaveApiKey = {
-                        AssistantRuntimeBus.preferencesRepository.setGeminiApiKey(it)
+                    onUpdateSettings = { updated ->
+                        AssistantRuntimeBus.updateSettings(updated)
+                        if (isStandbyActive && activity.hasAudioPermission()) {
+                            VoiceStandbyService.startStandby(activity)
+                        }
+                    },
+                    onSaveApiKey = { key ->
+                        AssistantRuntimeBus.preferencesRepository.setGeminiApiKey(key)
+                        if (isStandbyActive && activity.hasAudioPermission()) {
+                            VoiceStandbyService.startStandby(activity)
+                        }
                     },
                     onOpenAccessibilitySettings = {
                         activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))

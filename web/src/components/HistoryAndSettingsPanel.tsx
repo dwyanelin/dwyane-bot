@@ -182,12 +182,35 @@ export function SettingsAndBlueprintPanel({
           <div className="flex items-center gap-2">
             <KeyRound className="h-4 w-4 text-sky-400" />
             <p className="text-sm font-semibold text-white">
-              選配：Gemini 2.5 Flash AI 智慧大腦金鑰
+              選配：Gemini AI 模型與金鑰設定
             </p>
           </div>
           <p className="mt-1 text-xs text-slate-400">
-            不填金鑰也能 100% 免費使用內建繁中引擎！若填入個人免費 Google AI Studio API Key，遇到複雜模糊長句時將自動呼叫 Gemini 推理（僅存於你的瀏覽器本機）。
+            不填金鑰也能 100% 免費使用內建繁中引擎！若填入個人 Google AI Studio API Key，可自由切換模型並開啟複雜口語推理（Android v1.1.0 更可解鎖不中斷 YouTube 的零打斷音訊直解引擎）。
           </p>
+          <div className="mt-2.5 flex flex-wrap gap-1.5">
+            {[
+              { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash（推薦極速）' },
+              { id: 'gemini-2.5-flash-lite', label: 'Gemini 2.5 Flash-Lite（最省額度）' },
+              { id: 'gemini-2.5-pro', label: 'Gemini 2.5 Pro（最強推理）' }
+            ].map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  onUpdateSettings({ ...settings, geminiModel: m.id });
+                  flashSaved(`已切換模型為 ${m.id}`);
+                }}
+                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
+                  settings.geminiModel === m.id
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
           <div className="mt-2 flex gap-2">
             <input
               type="password"

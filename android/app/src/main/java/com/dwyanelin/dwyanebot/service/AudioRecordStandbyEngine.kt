@@ -1,0 +1,148 @@
+package com.dwyanelin.dwyanebot.service
+
+import android.Manifest
+import android.annotation.SuppressLint
+import android.content.Context
+import android.content.pm.PackageManager
+import android.media.AudioFormat
+import android.media.AudioRecord
+import android.media.MediaRecorder
+import android.media.audiofx.AcousticEchoCanceler
+import android.media.audiofx.NoiseSuppressor
+import androidx.core.content.ContextCompat
+import com.dwyanelin.dwyanebot.data.GeminiIntentClient
+import com.dwyanelin.dwyanebot.domain.audio.VoiceActivityBuffer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
+
+/**
+ * Zero-interrupt continuous audio listener using low-level AudioRecord.
+ * Never requests Android AudioFocus so background YouTube / Spotify playback never pauses.
+ */
+class AudioRecordStandbyEngine(
+    private val context: Context,
+    private val scope: CoroutineScope,
+    private val onTranscriptReady: (String) -> Unit,
+    private val onStatusUpdate: (String) -> Unit
+) {
+    private var captureJob: Job? = null
+
+    fun start(
+        apiKey: String,
+        model: String,
+        vadThresholdRms: Int
+    ) {
+        stop()
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            onStatusUpdate("尚未授予麥克風權限")
+            return
+        }
+
+        captureJob = scope.launch(Dispatchers.IO) {
+            runCaptureLoop(apiKey = apiKey, model = model, vadThresholdRms = vadThresholdRms)
+        }
+    }
+
+    fun stop() {
+        captureJob?.cancel()
+        captureJob = null
+    }
+
+    @SuppressLint("MissingPermission")
+    private suspend fun runCaptureLoop(
+        apiKey: String,
+        model: String,
+        vadThresholdRms: Int
+    ) {
+        val sampleRate = 16_000
+        val minBufBytes = AudioRecord.getMinBufferSize(
+            sampleRate,
+            AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT
+        ).coerceAtLeast(3_200)
+
+        val recorder = createRecorderWithFallback(sampleRate, minBufBytes * 2) ?: run {
+            onStatusUpdate("無法初始化底層麥克風錄音器")
+            return
+        }
+
+        val aec = runCatching {
+            if (AcousticEchoCanceler.isAvailable()) {
+                AcousticEchoCanceler.create(recorder.audioSessionId)?.apply { enabled = true }
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        val ns = runCatching {
+            if (NoiseSuppressor.isAvailable()) {
+                NoiseSuppressor.create(recorder.audioSessionId)?.apply { enabled = true }
+            } else {
+                null
+            }
+        }.getOrNull()
+
+        val vad = VoiceActivityBuffer(
+            sampleRate = sampleRate,
+            speechThresholdRms = vadThresholdRms
+        )
+        val frameBuffer = ShortArray(800) // 50ms per frame at 16kHz
+
+        try {
+            recorder.startRecording()
+            while (scope.isActive && captureJob?.isActive == true) {
+                val readCount = recorder.read(frameBuffer, 0, frameBuffer.size)
+                if (readCount <= 0) continue
+
+                val utterancePcm = vad.feedFrame(frameBuffer, readCount) ?: continue
+                onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
+                val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
+                val transcript = GeminiIntentClient.transcribeAudioWav(
+                    wavBytes = wavBytes,
+                    apiKey = apiKey,
+                    model = model
+                )
+                if (!transcript.isNullOrBlank()) {
+                    onTranscriptReady(transcript)
+                } else {
+                    onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
+                }
+            }
+        } finally {
+            runCatching { recorder.stop() }
+            runCatching { aec?.release() }
+            runCatching { ns?.release() }
+            runCatching { recorder.release() }
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun createRecorderWithFallback(sampleRate: Int, bufferBytes: Int): AudioRecord? {
+        val sources = listOf(
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.MIC
+        )
+        for (source in sources) {
+            val candidate = runCatching {
+                AudioRecord(
+                    source,
+                    sampleRate,
+                    AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT,
+                    bufferBytes
+                )
+            }.getOrNull()
+            if (candidate != null && candidate.state == AudioRecord.STATE_INITIALIZED) {
+                return candidate
+            }
+            runCatching { candidate?.release() }
+        }
+        return null
+    }
+}

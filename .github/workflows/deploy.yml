@@ -93,19 +93,24 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.0.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.0.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v1.1.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v1.1.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.0.0
+      - name: Publish Signed APK to GitHub Release v1.1.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.0.0 — 隨身語音指令行動座艙
+          NOTES="## Dwyane Bot v1.1.0 — 零打斷座艙引擎升級版
+
+          ### 本次重磅升級
+          - **零打斷底層收音引擎（AudioRecord + 硬體回音消除 + 本地 VAD）**：不搶系統 AudioFocus，邊關螢幕背景播放 YouTube 邊聲控導航完全不暫停！
+          - **未設金鑰自動避讓保護**：未填入 Gemini 金鑰的用戶在播放音樂時自動避讓，絕不讓聲音斷斷續續。
+          - **自選 Gemini AI 模型**：支援自由切換 \`gemini-2.5-flash\` / \`gemini-2.5-flash-lite\` / \`gemini-2.5-pro\` 與調整車內收音靈敏度。
 
           ### 手機一鍵下載
-          - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 安裝即可使用。
+          - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 覆蓋安裝即可無痛升級。
           - **跨平台 PWA 網頁版**：https://dwyanelin.github.io/dwyane-bot/
 
           ### SHA-256 校驗碼
@@ -113,12 +118,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.0.0 >/dev/null 2>&1; then
-            gh release upload v1.0.0 dwyane-bot.apk dwyane-bot-v1.0.0.apk SHA256SUMS.txt --clobber
-            gh release edit v1.0.0 --notes "$NOTES" --latest
+          if gh release view v1.1.0 >/dev/null 2>&1; then
+            gh release upload v1.1.0 dwyane-bot.apk dwyane-bot-v1.1.0.apk SHA256SUMS.txt --clobber
+            gh release edit v1.1.0 --notes "$NOTES" --latest
           else
-            gh release create v1.0.0 dwyane-bot.apk dwyane-bot-v1.0.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.0.0 (Official Signed Release)" \
+            gh release create v1.1.0 dwyane-bot.apk dwyane-bot-v1.1.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v1.1.0 (Zero-Interrupt Audio Engine)" \
               --notes "$NOTES" \
               --latest
           fi

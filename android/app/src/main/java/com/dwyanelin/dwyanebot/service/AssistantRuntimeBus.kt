@@ -78,6 +78,9 @@ object AssistantRuntimeBus {
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
+    private val _activeEngineLabel = MutableStateFlow("尚未啟動待命")
+    val activeEngineLabel: StateFlow<String> = _activeEngineLabel.asStateFlow()
+
     fun initialize(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -111,6 +114,13 @@ object AssistantRuntimeBus {
     fun updateStandbyState(active: Boolean) {
         _isStandbyActive.value = active
         _status.value = if (active) AssistantStatus.STANDBY_LISTENING else AssistantStatus.IDLE
+        if (!active) {
+            _activeEngineLabel.value = "尚未啟動待命"
+        }
+    }
+
+    fun updateActiveEngineLabel(label: String) {
+        _activeEngineLabel.value = label
     }
 
     fun updateLiveTranscript(partial: String) {
