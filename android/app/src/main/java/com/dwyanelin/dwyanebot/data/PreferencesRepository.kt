@@ -99,8 +99,8 @@ class PreferencesRepository(context: Context) {
             VoiceMacro(
                 id = "macro_commute",
                 triggerPhrase = "下班模式",
-                targetCommand = "導航去台北車站",
-                description = "一鍵開啟 Google Maps 導航回家或車站"
+                targetCommand = "導航去台北車站並開啟 YouTube Music 排行榜音樂",
+                description = "自動先在背景播 YouTube Music 排行榜，再切換 Google Maps 導航"
             ),
             VoiceMacro(
                 id = "macro_focus_music",

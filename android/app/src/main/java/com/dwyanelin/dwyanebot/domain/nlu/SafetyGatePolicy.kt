@@ -15,6 +15,7 @@ object SafetyGatePolicy {
         return when (command.actionType) {
             CommandActionType.CALL_PHONE,
             CommandActionType.SEND_MESSAGE -> true
+            CommandActionType.MEDIA_SEARCH -> false
             else -> command.uiAutomationTask?.autoSubmit == true
         }
     }

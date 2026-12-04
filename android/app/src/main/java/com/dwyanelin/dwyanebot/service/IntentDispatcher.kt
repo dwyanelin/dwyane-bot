@@ -77,7 +77,26 @@ class IntentDispatcher(context: Context) {
         val query = command.query ?: command.cleanedCommand
         val encoded = Uri.encode(query)
 
+        if (command.targetPackage == "com.google.android.apps.youtube.music") {
+            if (dispatchDirectMediaPlay(query, "com.google.android.apps.youtube.music")) {
+                return true
+            }
+            val ytMusicSearch = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://music.youtube.com/search?q=$encoded")
+            ).apply {
+                setPackage("com.google.android.apps.youtube.music")
+            }
+            if (startSafely(ytMusicSearch)) return true
+            return startSafely(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$encoded"))
+            )
+        }
+
         if (command.targetPackage == "com.spotify.music") {
+            if (dispatchDirectMediaPlay(query, "com.spotify.music")) {
+                return true
+            }
             val spotifyIntent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("spotify:search:$encoded")
@@ -104,6 +123,15 @@ class IntentDispatcher(context: Context) {
                 Uri.parse("https://www.youtube.com/results?search_query=$encoded")
             )
         )
+    }
+
+    private fun dispatchDirectMediaPlay(query: String, packageName: String): Boolean {
+        val playIntent = Intent(MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
+            putExtra(MediaStore.EXTRA_MEDIA_FOCUS, "vnd.android.cursor.item/*")
+            putExtra(SearchManager.QUERY, query)
+            setPackage(packageName)
+        }
+        return startSafely(playIntent)
     }
 
     private fun dispatchDial(command: ParsedCommand): Boolean {

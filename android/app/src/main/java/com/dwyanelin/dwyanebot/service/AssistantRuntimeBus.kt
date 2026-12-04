@@ -15,7 +15,9 @@ import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import com.dwyanelin.dwyanebot.domain.nlu.CompoundCommandPlanner
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
+import com.dwyanelin.dwyanebot.domain.nlu.PlannedCommandStep
 import com.dwyanelin.dwyanebot.domain.nlu.SafetyGatePolicy
 import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
 import kotlinx.coroutines.CoroutineScope
@@ -255,7 +257,19 @@ object AssistantRuntimeBus {
             _liveTranscript.value = commandText
             _status.value = AssistantStatus.PROCESSING_INTENT
 
-            val localResult = LocalIntentParser.parse(
+            val plannedSteps = CompoundCommandPlanner.plan(
+                rawTranscript = commandText,
+                macros = _macros.value,
+                installedApps = _installedApps.value,
+                nowEpochMs = startMs
+            )
+
+            if (plannedSteps.size > 1) {
+                executeCompoundSteps(commandText, plannedSteps, startMs)
+                return@launch
+            }
+
+            val localResult = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
                 rawTranscript = commandText,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
@@ -286,6 +300,53 @@ object AssistantRuntimeBus {
             } else {
                 executeCommandNow(finalCommand, elapsedMs)
             }
+        }
+    }
+
+    private suspend fun executeCompoundSteps(
+        rawTranscript: String,
+        steps: List<PlannedCommandStep>,
+        startMs: Long
+    ) {
+        _status.value = AssistantStatus.EXECUTING
+        val summary = steps.joinToString(" ➔ ") { it.command.spokenReply }
+        speakIfEnabled("收到，將依序為你執行 ${steps.size} 個任務")
+
+        var allOk = true
+        for (step in steps) {
+            val cmd = step.command
+            _lastParsedCommand.value = cmd
+            if (_settings.value.autoAccessibilityEnabled && cmd.uiAutomationTask != null) {
+                enqueueUiAutomation(
+                    cmd.uiAutomationTask.copy(expiresAtEpochMs = System.currentTimeMillis() + 8_000L)
+                )
+            }
+            if (!intentDispatcher.dispatch(cmd)) {
+                allOk = false
+            }
+            if (step.delayAfterMs > 0L) {
+                delay(step.delayAfterMs)
+            }
+        }
+
+        val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        _statusBanner.value = summary
+        val entry = CommandHistoryEntry(
+            id = UUID.randomUUID().toString(),
+            timestampEpochMs = System.currentTimeMillis(),
+            rawTranscript = rawTranscript,
+            resolvedSummary = summary,
+            actionType = steps.last().command.actionType,
+            sourceEngine = "${steps.first().command.sourceEngine}_MULTI",
+            latencyMs = elapsedMs,
+            succeeded = allOk
+        )
+        preferencesRepository.appendHistory(entry)
+        _history.value = preferencesRepository.loadHistory()
+        _status.value = if (_isStandbyActive.value) {
+            AssistantStatus.STANDBY_LISTENING
+        } else {
+            AssistantStatus.IDLE
         }
     }
 
