@@ -21,6 +21,7 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -40,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
+import com.dwyanelin.dwyanebot.service.AppUpdateUiState
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -123,10 +125,12 @@ fun SettingsAndGuideTab(
     settings: AppSettings,
     initialApiKey: String,
     accessibilityActive: Boolean,
+    updateState: AppUpdateUiState,
     onUpdateSettings: (AppSettings) -> Unit,
     onSaveApiKey: (String) -> Unit,
     onOpenAccessibilitySettings: () -> Unit,
-    onOpenSecuritySettings: () -> Unit
+    onOpenSecuritySettings: () -> Unit,
+    onCheckOrInstallUpdate: () -> Unit
 ) {
     var apiKeyDraft by remember(initialApiKey) { mutableStateOf(initialApiKey) }
     var wakeWordsDraft by remember(settings.wakePhrases) {
@@ -201,6 +205,57 @@ fun SettingsAndGuideTab(
             onSelectModel = { model -> onUpdateSettings(settings.copy(geminiModel = model)) },
             onSave = { onSaveApiKey(apiKeyDraft) }
         )
+
+        AppVersionUpdateCard(
+            updateState = updateState,
+            onCheckOrInstallUpdate = onCheckOrInstallUpdate
+        )
+    }
+}
+
+@Composable
+private fun AppVersionUpdateCard(
+    updateState: AppUpdateUiState,
+    onCheckOrInstallUpdate: () -> Unit
+) {
+    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "App 版本與一鍵自動更新（目前 v${updateState.currentVersion}）",
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = updateState.statusMessage
+                    ?: "每次啟動自動偵測 GitHub 最新版本，也可隨時點下方按鈕手動檢查。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            val progress = updateState.downloadProgress
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text("下載進度：$progress%", style = MaterialTheme.typography.labelSmall)
+            } else {
+                val hasNew = updateState.availableUpdate != null
+                Button(
+                    onClick = onCheckOrInstallUpdate,
+                    enabled = !updateState.isChecking
+                ) {
+                    Text(
+                        when {
+                            updateState.isChecking -> "檢查中…"
+                            hasNew -> "立即下載並安裝 v${updateState.availableUpdate?.latestVersion}"
+                            else -> "檢查 GitHub 最新版本"
+                        }
+                    )
+                }
+            }
+        }
     }
 }
 

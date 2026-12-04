@@ -3,6 +3,8 @@ package com.dwyanelin.dwyanebot.service
 import android.content.Context
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
+import com.dwyanelin.dwyanebot.BuildConfig
+import com.dwyanelin.dwyanebot.data.AppUpdateManager
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.data.InstalledAppsProvider
 import com.dwyanelin.dwyanebot.data.PreferencesRepository
@@ -15,6 +17,7 @@ import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
 import com.dwyanelin.dwyanebot.domain.nlu.SafetyGatePolicy
+import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +33,14 @@ import java.util.UUID
 data class PendingConfirmation(
     val command: ParsedCommand,
     val secondsRemaining: Int
+)
+
+data class AppUpdateUiState(
+    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val availableUpdate: AppUpdateInfo? = null,
+    val isChecking: Boolean = false,
+    val downloadProgress: Int? = null,
+    val statusMessage: String? = null
 )
 
 object AssistantRuntimeBus {
@@ -81,6 +92,9 @@ object AssistantRuntimeBus {
     private val _activeEngineLabel = MutableStateFlow("尚未啟動待命")
     val activeEngineLabel: StateFlow<String> = _activeEngineLabel.asStateFlow()
 
+    private val _updateState = MutableStateFlow(AppUpdateUiState())
+    val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
+
     fun initialize(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -95,6 +109,7 @@ object AssistantRuntimeBus {
         scope.launch(Dispatchers.IO) {
             _installedApps.value = installedAppsProvider.queryInstalledApps()
         }
+        checkForAppUpdate(silent = true)
 
         tts = TextToSpeech(appContext) { initStatus ->
             if (initStatus == TextToSpeech.SUCCESS) {
@@ -108,6 +123,67 @@ object AssistantRuntimeBus {
     fun refreshInstalledApps() {
         scope.launch(Dispatchers.IO) {
             _installedApps.value = installedAppsProvider.queryInstalledApps()
+        }
+    }
+
+    fun checkForAppUpdate(silent: Boolean = false) {
+        if (_updateState.value.isChecking || _updateState.value.downloadProgress != null) return
+        scope.launch {
+            _updateState.value = _updateState.value.copy(
+                isChecking = true,
+                statusMessage = if (silent) {
+                    _updateState.value.statusMessage
+                } else {
+                    "正在連線 GitHub 檢查最新版本…"
+                }
+            )
+            val info = AppUpdateManager.checkLatestRelease(BuildConfig.VERSION_NAME)
+            val msg = when {
+                info == null && !silent -> "目前無法連線檢查更新，請稍後再試"
+                info != null && info.isNewerThanCurrent ->
+                    "發現新版本 v${info.latestVersion}，點擊即可一鍵下載更新"
+                info != null && !silent -> "目前已是最新版本 (v${BuildConfig.VERSION_NAME})"
+                else -> _updateState.value.statusMessage
+            }
+            _updateState.value = _updateState.value.copy(
+                isChecking = false,
+                availableUpdate = if (info?.isNewerThanCurrent == true) info else null,
+                statusMessage = msg
+            )
+        }
+    }
+
+    fun downloadAndInstallUpdate() {
+        val update = _updateState.value.availableUpdate ?: return
+        if (_updateState.value.downloadProgress != null) return
+        scope.launch {
+            _updateState.value = _updateState.value.copy(
+                downloadProgress = 0,
+                statusMessage = "正在下載 v${update.latestVersion} 更新檔…"
+            )
+            val file = AppUpdateManager.downloadApkToCache(
+                context = appContext,
+                downloadUrl = update.apkDownloadUrl,
+                onProgress = { pct ->
+                    _updateState.value = _updateState.value.copy(downloadProgress = pct)
+                }
+            )
+            if (file == null) {
+                _updateState.value = _updateState.value.copy(
+                    downloadProgress = null,
+                    statusMessage = "下載失敗，請確認網路連線後重試"
+                )
+                return@launch
+            }
+            val started = AppUpdateManager.installDownloadedApk(appContext, file)
+            _updateState.value = _updateState.value.copy(
+                downloadProgress = null,
+                statusMessage = if (started) {
+                    "已開啟系統安裝視窗，請點擊「更新」完成升級"
+                } else {
+                    "請先允許「安裝未知應用程式」權限，返回後再點一次更新"
+                }
+            )
         }
     }
 

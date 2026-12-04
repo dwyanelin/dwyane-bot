@@ -119,6 +119,7 @@ private fun DwyaneBotAppRoot(
     val macros by AssistantRuntimeBus.macros.collectAsState()
     val history by AssistantRuntimeBus.history.collectAsState()
     val installedApps by AssistantRuntimeBus.installedApps.collectAsState()
+    val updateState by AssistantRuntimeBus.updateState.collectAsState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -132,18 +133,14 @@ private fun DwyaneBotAppRoot(
 
     val requestMicAndRun: (singleShot: Boolean) -> Unit = { singleShot ->
         if (activity.hasAudioPermission()) {
-            if (singleShot) {
-                VoiceStandbyService.startSingleShot(activity)
-            } else {
-                VoiceStandbyService.startStandby(activity)
-            }
+            if (singleShot) VoiceStandbyService.startSingleShot(activity)
+            else VoiceStandbyService.startStandby(activity)
         } else {
-            val perms = buildList {
-                add(Manifest.permission.RECORD_AUDIO)
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    add(Manifest.permission.POST_NOTIFICATIONS)
-                }
-            }.toTypedArray()
+            val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                arrayOf(Manifest.permission.RECORD_AUDIO)
+            }
             permissionLauncher.launch(perms)
         }
     }
@@ -156,15 +153,9 @@ private fun DwyaneBotAppRoot(
 
     Scaffold(
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(text = "Dwyane Bot", fontWeight = FontWeight.ExtraBold)
-                }
-            )
+            TopAppBar(title = { Text(text = "Dwyane Bot", fontWeight = FontWeight.ExtraBold) })
         },
-        bottomBar = {
-            DwyaneBottomNavBar(selectedTab = selectedTab, onSelectTab = { selectedTab = it })
-        }
+        bottomBar = { DwyaneBottomNavBar(selectedTab = selectedTab, onSelectTab = { selectedTab = it }) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
             when (selectedTab) {
@@ -176,7 +167,8 @@ private fun DwyaneBotAppRoot(
                         liveTranscript = liveTranscript,
                         lastParsedCommand = lastParsed,
                         pendingConfirmation = pendingConfirmation,
-                        settings = settings
+                        settings = settings,
+                        updateState = updateState
                     ),
                     onToggleStandby = {
                         if (isStandbyActive) {
@@ -191,7 +183,8 @@ private fun DwyaneBotAppRoot(
                     },
                     onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
                     onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
-                    onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
+                    onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() },
+                    onInstallUpdate = { AssistantRuntimeBus.downloadAndInstallUpdate() }
                 )
                 1 -> MacrosAndAppsTab(
                     macros = macros,
@@ -214,6 +207,7 @@ private fun DwyaneBotAppRoot(
                     settings = settings,
                     initialApiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey(),
                     accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
+                    updateState = updateState,
                     onUpdateSettings = { updated ->
                         AssistantRuntimeBus.updateSettings(updated)
                         if (isStandbyActive && activity.hasAudioPermission()) {
@@ -231,6 +225,13 @@ private fun DwyaneBotAppRoot(
                     },
                     onOpenSecuritySettings = {
                         activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                    },
+                    onCheckOrInstallUpdate = {
+                        if (updateState.availableUpdate != null) {
+                            AssistantRuntimeBus.downloadAndInstallUpdate()
+                        } else {
+                            AssistantRuntimeBus.checkForAppUpdate(silent = false)
+                        }
                     }
                 )
             }
