@@ -97,20 +97,24 @@ class AudioRecordStandbyEngine(
             recorder.startRecording()
             while (scope.isActive && captureJob?.isActive == true) {
                 val readCount = recorder.read(frameBuffer, 0, frameBuffer.size)
-                if (readCount <= 0) continue
-
-                val utterancePcm = vad.feedFrame(frameBuffer, readCount) ?: continue
-                onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
-                val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
-                val transcript = GeminiIntentClient.transcribeAudioWav(
-                    wavBytes = wavBytes,
-                    apiKey = apiKey,
-                    model = model
-                )
-                if (!transcript.isNullOrBlank()) {
-                    onTranscriptReady(transcript)
+                val utterancePcm = if (readCount > 0) {
+                    vad.feedFrame(frameBuffer, readCount)
                 } else {
-                    onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
+                    null
+                }
+                if (utterancePcm != null) {
+                    onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
+                    val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
+                    val transcript = GeminiIntentClient.transcribeAudioWav(
+                        wavBytes = wavBytes,
+                        apiKey = apiKey,
+                        model = model
+                    )
+                    if (!transcript.isNullOrBlank()) {
+                        onTranscriptReady(transcript)
+                    } else {
+                        onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
+                    }
                 }
             }
         } finally {
