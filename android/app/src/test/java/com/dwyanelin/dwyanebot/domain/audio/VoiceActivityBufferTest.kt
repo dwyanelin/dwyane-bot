@@ -21,7 +21,7 @@ class VoiceActivityBufferTest {
         val quietFrame = ShortArray(800) { 100 } // 50ms silence
 
         assertNull(vad.feedFrame(loudShortFrame))
-        for (i in 0 until 6) {
+        repeat(6) {
             assertNull(vad.feedFrame(quietFrame))
         }
     }
@@ -43,17 +43,15 @@ class VoiceActivityBufferTest {
         assertNull(vad.feedFrame(quietFrame))
 
         // Feed 400ms speech
-        for (i in 0 until 8) {
+        repeat(8) {
             assertNull(vad.feedFrame(speechFrame))
         }
 
         // Feed 200ms trailing silence -> triggers utterance capture
         var captured: ShortArray? = null
-        for (i in 0 until 5) {
-            val res = vad.feedFrame(quietFrame)
-            if (res != null) {
-                captured = res
-                break
+        repeat(5) {
+            if (captured == null) {
+                captured = vad.feedFrame(quietFrame)
             }
         }
 
