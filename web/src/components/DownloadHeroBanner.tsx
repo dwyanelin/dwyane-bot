@@ -63,7 +63,7 @@ export function DownloadHeroBanner({ platform }: DownloadHeroBannerProps) {
         <div className="space-y-2.5">
           <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Google 工程標準雙軌交付 · v1.1.0 零打斷座艙版</span>
+            <span>Google 工程標準雙軌交付 · v1.2.0 零打斷＋自動更新版</span>
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
             Dwyane Bot 隨身語音指令座艙
