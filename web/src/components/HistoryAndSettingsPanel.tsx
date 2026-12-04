@@ -192,7 +192,6 @@ export function SettingsAndBlueprintPanel({
             {[
               { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（推薦極速）' },
               { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（最新代理）' },
-              { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon（全能旗艦）' },
               { id: 'gemini-4-neon', label: 'Gemini 4 Neon（深度推理）' },
               { id: 'gemini-2.5-flash', label: 'Gemini 2.5 Flash（相容版）' }
             ].map((m) => (
