@@ -93,22 +93,22 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.4.1.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.4.1.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v1.4.2.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v1.4.2.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.4.1
+      - name: Publish Signed APK to GitHub Release v1.4.2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.4.1 — 移除高單價 Gemini 4 Carbon 模型選項
+          NOTES="## Dwyane Bot v1.4.2 — 精簡為純 Gemini 3.8 / 4 世代模型陣容
 
           ### 本次調整
-          - 移除 \`gemini-4-carbon\` 選項以避免誤選高費用模型，保留高性價比與主力陣容（\`gemini-3.8-flash\`、\`gemini-4-hydrogen\`、\`gemini-4-neon\`、\`gemini-2.5-flash\`）。
+          - 移除舊世代 \`gemini-2.5-flash\`，保留 2026/12 最新主力模型（\`gemini-3.8-flash\`、\`gemini-4-hydrogen\`、\`gemini-4-neon\`）。
 
           ### 手機一鍵下載
-          - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 v1.4.0 App 內一鍵更新。
+          - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 App 內一鍵自動更新。
           - **跨平台 PWA 網頁版**：https://dwyanelin.github.io/dwyane-bot/
 
           ### SHA-256 校驗碼
@@ -116,12 +116,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.4.1 >/dev/null 2>&1; then
-            gh release upload v1.4.1 dwyane-bot.apk dwyane-bot-v1.4.1.apk SHA256SUMS.txt --clobber
-            gh release edit v1.4.1 --notes "$NOTES" --latest
+          if gh release view v1.4.2 >/dev/null 2>&1; then
+            gh release upload v1.4.2 dwyane-bot.apk dwyane-bot-v1.4.2.apk SHA256SUMS.txt --clobber
+            gh release edit v1.4.2 --notes "$NOTES" --latest
           else
-            gh release create v1.4.1 dwyane-bot.apk dwyane-bot-v1.4.1.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.4.1 (Model Lineup Refinement)" \
+            gh release create v1.4.2 dwyane-bot.apk dwyane-bot-v1.4.2.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v1.4.2 (Gemini 3.8 / 4 Only)" \
               --notes "$NOTES" \
               --latest
           fi

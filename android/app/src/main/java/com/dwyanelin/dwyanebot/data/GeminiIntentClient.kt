@@ -27,8 +27,7 @@ object GeminiIntentClient {
     val supportedModels: List<Pair<String, String>> = listOf(
         "gemini-3.8-flash" to "Gemini 3.8 Flash（推薦：最新世代極速音訊直解）",
         "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）",
-        "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）",
-        "gemini-2.5-flash" to "Gemini 2.5 Flash（經典省額度相容版）"
+        "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）"
     )
 
     private val json = Json {
