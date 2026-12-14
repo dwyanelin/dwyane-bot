@@ -7,13 +7,14 @@ Thumbs.db
 *.swo
 
 # Android / Gradle
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
-android/captures/
-android/.cxx/
-android/.kotlin/
+.gradle/
+build/
+app/build/
+core/domain/build/
+local.properties
+captures/
+.cxx/
+.kotlin/
 *.apk
 *.aab
 *.ap_

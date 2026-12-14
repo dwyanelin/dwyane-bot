@@ -22,18 +22,19 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
 2. **Minimal-Change Discipline (No Unrequested Hardware Bundling)**:
    - When fixing a bug, NEVER silently alter unrelated working hardware/audio/OS parameters (e.g., Galaxy S24 `AudioRecord` source order or VAD defaults) without explicit Product Owner approval.
 3. **Locked Product Decisions (Do Not Revert Without Explicit PO Approval)**:
-   - **In-App APK Self-Updater**: Keep `REQUEST_INSTALL_PACKAGES` + `FileProvider` in-app install flow for optimal UX despite Play Protect sideload warnings.
+   - **In-App APK Self-Updater (`github` flavor only)**: Keep `REQUEST_INSTALL_PACKAGES` (`app/src/github/AndroidManifest.xml`) + `FileProvider` in-app install flow (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = true`) for GitHub Releases; NEVER include `REQUEST_INSTALL_PACKAGES` in the `play` flavor (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = false`, `.aab` bundle).
    - **S24 Far-Field Mic Priority**: Keep `MediaRecorder.AudioSource.VOICE_COMMUNICATION` first (preserves Samsung hardware AGC/AEC) and default `vadSensitivityRms = 1100`.
    - **Zero-Interrupt Audio Failover**: Use a clean 2-model dedicated speech pair (`gemini-transcribe-1` primary → `gemini-3.5-transcribe` previous-gen fallback) and update live UI status before each model attempt; route text-only JSON NLU away from transcribe-only models to `gemini-3.5-flash-lite`.
    - **Closed-App Automation Safety**: Never automate financial checkout/payment buttons (e.g., Uber Eats stops at store search); messaging automations (IG/LINE) MUST go through the 3-second cancellable confirmation gate.
 
 ## 3. Tech Stack & Architecture (Native Android)
-- **Android Flagship (`android/`)**: Native Kotlin 2.0, Jetpack Compose, Material 3 (Dark Theme), Coroutines + `StateFlow`, `EncryptedSharedPreferences` (Android Keystore), `ForegroundService` (`microphone`), `QuickVoiceTileService`, `DwyaneAccessibilityService`, Detekt, Android Lint, JUnit4.
-- **Layering & Clean Boundaries**:
-  - `android/.../domain/` (`model/`, `nlu/`, `audio/`, `update/`, `automation/`): Pure business rules, deterministic parsers, recipes, and value objects. Keep free of Compose UI and Android Context whenever possible so JUnit tests run in milliseconds.
-  - `android/.../data/`: External adapters (`PreferencesRepository`, `GeminiIntentClient`, `NotionClient`, `WebhookClient`, `AppUpdateManager`, `InstalledAppsProvider`).
-  - `android/.../service/`: OS integration (`VoiceStandbyService`, `AudioRecordStandbyEngine`, `DwyaneAccessibilityService`, `AccessibilityNodeMatcher`, `IntentDispatcher`, `DeviceControlExecutor`, `AssistantRuntimeBus`, `CommandExecutionCoordinator`).
-  - `android/.../ui/`: Declarative Jetpack Compose screens and state holders (`CommandCenterTab`, `MacrosAndAppsTab`, `HistoryAndSettingsTabs`, `IntegrationsSettingsCards`).
+- **Two-Module Native Android Architecture (Repository Root)**:
+  - **`:core:domain` (`core/domain/`)**: Pure JVM Kotlin 2.0 library (`kotlinx-serialization-json`, zero Android SDK dependencies) containing `domain/model/`, `domain/nlu/`, `domain/audio/`, `domain/update/`, and `domain/automation/`. Enforces Kover coverage (`>= 90%` Line, `>= 75%` Branch on business logic) and runs JUnit4 tests in milliseconds.
+  - **`:app` (`app/`)**: Native Android app with Jetpack Compose, Material 3 (Dark Theme), Coroutines + `StateFlow`, `EncryptedSharedPreferences` (Android Keystore), `ForegroundService` (`microphone`), `QuickVoiceTileService`, and `DwyaneAccessibilityService`.
+    - `app/.../data/`: External adapters (`PreferencesRepository`, `GeminiIntentClient`, `NotionClient`, `WebhookClient`, `AppUpdateManager`, `InstalledAppsProvider`).
+    - `app/.../service/`: OS integration (`VoiceStandbyService`, `AudioRecordStandbyEngine`, `DwyaneAccessibilityService`, `AccessibilityNodeMatcher`, `IntentDispatcher`, `DeviceControlExecutor`, `AssistantRuntimeBus`, `CommandExecutionCoordinator`).
+    - `app/.../ui/`: Declarative Jetpack Compose screens and state holders (`CommandCenterTab`, `MacrosAndAppsTab`, `HistoryAndSettingsTabs`, `IntegrationsSettingsCards`).
+  - **Distribution Flavors (`distribution` dimension)**: `github` (in-app GitHub Releases APK updater) and `play` (Google Play Console `.aab`, strictly excluding `REQUEST_INSTALL_PACKAGES`).
 
 ## 4. UI/UX Standards (Google Material 3 Craft)
 - **Dark-Mode Cockpit Aesthetic**: High-contrast dark surfaces, clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
@@ -41,8 +42,10 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
 - **Zero-Friction Startup**: App works out of the box with zero login, zero ads, and zero required API keys (free native `Google SpeechRecognizer` + local NLU).
 
 ## 5. Quality Gates, Git Workflow & CI/CD SOP
-- **Static Analysis & Limits**:
-  - Android: Detekt (`maxIssues: 0`, `MaxLineLength: 140`, `LongMethod: 140`, `LargeClass: 600`, `LongParameterList: 10`), Android Lint (`abortOnError = true`), JUnit4 unit tests.
+- **Static Analysis, Compiler & Coverage Gates**:
+  - Kotlin compiler `-Werror` (`allWarningsAsErrors = true`) across all modules.
+  - `ktlint` (Android Studio style), Detekt (`maxIssues: 0`, `MaxLineLength: 140`, `LongMethod: 140`, `LargeClass: 600`, `LongParameterList: 10`), Android Lint (`abortOnError = true`), and JUnit4 tests across both `github` and `play` flavors.
+  - **`:core:domain` Kover Gate**: `>= 90%` Line Coverage (Google Exemplary tier) AND `>= 75%` Branch Coverage on domain business logic (excluding passive `@Serializable` DTOs in `domain.model`). Write behavioral tests for real invariants; never add meaningless synthetic tests just to game coverage.
   - Keep files modular; split large classes/composables proactively rather than suppressing warnings.
 - **Trunk-Based PR Workflow**:
   - Work on short-lived branches (`feat/...`, `fix/...`, `docs/...`, `refactor/...`) with Conventional Commits.
@@ -50,9 +53,9 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
   - **Standing PO Merge Policy**: Once all PR CI checks (`Android`, `GitGuardian`) are green, squash-merge immediately into `main` with `--delete-branch` and verify the `deploy.yml` CD run succeeds.
 - **Local Pre-Commit Hook (`.githooks/pre-commit`)**:
   - Enable once per clone via `git config core.hooksPath .githooks`.
-  - Always blocks secret/keystore leaks and runs Android Detekt + unit tests when `android/` is staged. Never bypass with `--no-verify`.
+  - Always blocks secret/keystore leaks and runs `ktlintCheck`, `detekt`, `:core:domain:test`, and `:core:domain:koverVerify` when Kotlin/Gradle files are staged. Never bypass with `--no-verify`.
 - **CD Release Pipeline (`.github/workflows/deploy.yml`)**:
-  - Merging to `main` builds a signed Release APK verified with `apksigner`, generates `SHA256SUMS.txt`, and publishes it to GitHub Releases automatically.
+  - Merging to `main` builds a signed `github` Release APK (verified with `apksigner` + `SHA256SUMS.txt`, published to GitHub Releases) and a policy-verified signed `play` Release `.aab` artifact ready for Google Play Console.
 
 ## 6. Security & Privacy Hard Rules (Public Repository)
 - This repository is **PUBLIC**. **NEVER** commit, print into git history, or embed in tests/PRs/artifacts:
