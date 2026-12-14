@@ -44,8 +44,7 @@ object GeminiIntentClient {
         PRIMARY_AUDIO_MODEL to "Gemini Transcribe 1（官方推薦主力語音：實測 1.0 秒最穩）",
         FALLBACK_AUDIO_MODEL to "Gemini 3.5 Transcribe（官方上一代語音備援：實測 1.0 秒）",
         "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（輕量通用模型）",
-        "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）",
-        "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）"
+        "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）"
     )
 
     fun resolveAudioModelPair(preferredModel: String): List<String> {
