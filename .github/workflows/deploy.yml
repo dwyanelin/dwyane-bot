@@ -38,37 +38,52 @@ jobs:
             echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build Signed Release APK
-        working-directory: android
+      - name: Build Signed GitHub APK & Google Play AAB
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew detekt testDebugUnitTest assembleRelease --no-daemon
+          ./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:assembleGithubRelease :app:bundlePlayRelease --no-daemon
 
-      - name: Prepare & Verify Signed APK Artifacts
+      - name: Verify Google Play Manifest Policy Compliance
         run: |
-          APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          PLAY_MANIFEST="app/build/intermediates/merged_manifest/playRelease/processPlayReleaseMainManifest/AndroidManifest.xml"
+          test -f "$PLAY_MANIFEST"
+          if grep -q "REQUEST_INSTALL_PACKAGES" "$PLAY_MANIFEST"; then
+            echo "ERROR: playRelease manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
+            exit 1
+          fi
+
+      - name: Upload Signed Google Play AAB Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: dwyane-bot-play-release-aab-v2.2.0
+          path: app/build/outputs/bundle/playRelease/*.aab
+          retention-days: 30
+
+      - name: Prepare & Verify Signed GitHub APK Artifacts
+        run: |
+          APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.1.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.1.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.2.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.2.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.1.0
+      - name: Publish Signed APK to GitHub Release v2.2.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.1.0 — 本地多步驟無障礙自動化引擎（IG / LINE / 蝦皮 / Uber Eats）
+          NOTES="## Dwyane Bot v2.2.0 — Google 標準架構升級（\`:core:domain\` 模組化、Kover 覆蓋率守門、雙發行 Flavor）
 
-          ### 本次 V2.1 重磅升級
-          - **本地多步驟無障礙流程引擎（零雲端費用、聊天畫面不上傳）**：支援元件文字／ID／ContentDesc 智慧匹配、自動向上尋找可點擊父容器與座標點擊備援、Android 原生 IME 搜尋送出與每步逾時安全保護。
-          - **IG 私訊與 LINE 發訊息全自動流程 ＋ 聯絡人別名表**：在設定頁把「Stacy」綁定精準 IG 帳號或 LINE 顯示名稱；喊「打開 IG 跟 Stacy 說我快到了」或「打開 LINE 跟 Stacy 說我快到了」，3 秒語音確認倒數後自動搜人、點進聊天室、打字並送出（說「取消」可隨時中斷）。
-          - **蝦皮搜尋商品＋切換「月銷最熱銷」排序**：喊「蝦皮搜尋無線耳機並使用月銷熱賣排序」，自動輸入關鍵字搜尋並切換最熱銷排序。
-          - **Uber Eats 搜尋店家**：喊「打開 Uber Eats 搜尋麥當勞」，自動輸入並搜尋店家（止步於搜尋結果，絕不自動刷卡結帳）。
-          - **內建 5 秒畫面元件擷取除錯工具**：若目標 App 改版導致按鈕抓不到，設定頁點一下即可在 5 秒後自動擷取去敏化 UI 元件結構並複製到剪貼簿，方便即時對齊。
+          ### 本次 V2.2 工程與發行升級
+          - **根目錄扁平化與純 JVM \`:core:domain\` 模組**：將純商業邏輯、中文 NLU、VAD、安全鎖與多步驟無障礙流程配方完全抽離 Android Framework，毫秒級執行單元測試。
+          - **Google 頂尖工程守門員**：全面啟用 Kotlin \`-Werror\`（零編譯警告）、\`ktlint\`（Android 官方排版風格）、\`Detekt\`（零違規）與 **Kover 覆蓋率硬性閘門（核心邏輯 Line ≥ 90%、Branch ≥ 75%）**。
+          - **\`github\` / \`play\` 雙發行渠道架構**：
+            - **GitHub 版（下方 APK）**：保留 \`REQUEST_INSTALL_PACKAGES\` 與 App 內一鍵自動更新體驗。
+            - **Google Play 版（CI 自動產出已簽章 \`.aab\`）**：完全移除自更新權限並通過 CI Manifest 政策自動驗證，隨時可上傳 Play Console。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -78,12 +93,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.1.0 >/dev/null 2>&1; then
-            gh release upload v2.1.0 dwyane-bot.apk dwyane-bot-v2.1.0.apk SHA256SUMS.txt --clobber
-            gh release edit v2.1.0 --notes "$NOTES" --latest
+          if gh release view v2.2.0 >/dev/null 2>&1; then
+            gh release upload v2.2.0 dwyane-bot.apk dwyane-bot-v2.2.0.apk SHA256SUMS.txt --clobber
+            gh release edit v2.2.0 --notes "$NOTES" --latest
           else
-            gh release create v2.1.0 dwyane-bot.apk dwyane-bot-v2.1.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.1.0 (Multi-Step Accessibility Engine: IG, LINE, Shopee, Uber Eats)" \
+            gh release create v2.2.0 dwyane-bot.apk dwyane-bot-v2.2.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.2.0 (Modular :core:domain, Strict Guardrails & GitHub/Play Flavors)" \
               --notes "$NOTES" \
               --latest
           fi

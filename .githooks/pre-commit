@@ -35,13 +35,13 @@ if echo "$ADDED_DIFF" | grep -Eq '(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{20,}
     exit 1
 fi
 
-# 2. Run Android Detekt & Unit Tests when android/ files are staged
-if echo "$STAGED_FILES" | grep -q '^android/'; then
+# 2. Run ktlint, Detekt & :core:domain Kover verification when Kotlin/Gradle files are staged
+if echo "$STAGED_FILES" | grep -Eq '^(app/|core/|config/|build\.gradle\.kts|settings\.gradle\.kts|gradle\.properties)'; then
     if [ -n "${JAVA_HOME:-}" ] && [ -n "${ANDROID_HOME:-}" ]; then
-        echo "[pre-commit] Staged android/ changes detected -> running Detekt & unit tests..."
-        (cd android && ./gradlew detekt testDebugUnitTest --daemon)
+        echo "[pre-commit] Staged Kotlin/Gradle changes detected -> running ktlintCheck, Detekt & :core:domain Kover..."
+        ./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify --daemon
     else
-        echo "[pre-commit] Skipping local Android Gradle check (JAVA_HOME or ANDROID_HOME not set; CI will enforce)."
+        echo "[pre-commit] Skipping local Gradle check (JAVA_HOME or ANDROID_HOME not set; CI will enforce)."
     fi
 fi
 

@@ -1,6 +1,6 @@
-# Architecture Overview (v2.1.0)
+# Architecture Overview (v2.2.0)
 
-**Dwyane Bot** is a modular **Native Android** voice command cockpit built with Kotlin 2.0, Jetpack Compose, and Material 3.
+**Dwyane Bot** is a modular two-module **Native Android** voice command cockpit (`:core:domain` + `:app`) built with Kotlin 2.0, Jetpack Compose, and Material 3.
 
 ```mermaid
 flowchart TD
@@ -30,27 +30,39 @@ flowchart TD
 dwyane-bot/
 ├── AGENTS.md                        # Authoritative engineering & Co-Founder rulebook
 ├── ROADMAP.md                       # Cross-version overview and future milestones
-├── .editorconfig                    # Shared formatting defaults
-├── .githooks/pre-commit             # Smart path-filtered secret & quality gate
+├── .editorconfig                    # Shared Android Kotlin formatting defaults
+├── .githooks/pre-commit             # Smart secret, ktlint, Detekt & Kover quality gate
+├── build.gradle.kts                 # Root plugins, Kotlin -Werror, ktlint & Detekt config
+├── settings.gradle.kts              # Two-module graph: :core:domain + :app
+├── config/detekt/detekt.yml         # Zero-issue static analysis rules
 ├── .github/workflows/
-│   ├── ci.yml                       # PR CI Gate (Android Detekt/Lint/Tests/APK)
-│   └── deploy.yml                   # CD Release (Signed APK + apksigner + SHA256SUMS)
+│   ├── ci.yml                       # PR CI Gate (ktlint, Detekt, Kover, Lint, Flavors, Policy)
+│   └── deploy.yml                   # CD Release (Signed GitHub APK + Signed Play AAB)
 ├── docs/
 │   ├── ARCHITECTURE.md              # This file
 │   ├── v1-spec.md                   # v1.0.0–v1.5.3 foundation specification
 │   ├── v2-spec.md                   # v2.0.0 Notion, RVX, Alarm labels, Device Control, Webhooks
 │   └── v2.1-spec.md                 # v2.1.0 Multi-Step Accessibility Engine & Contact Aliases
-└── android/                         # Native Kotlin + Jetpack Compose + Material 3 app
-    └── app/src/main/java/com/dwyanelin/dwyanebot/
-        ├── domain/                  # Pure models, NLU parsers, VAD, SemVer, UI workflow recipes
-        ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Updater, App scanner
-        ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
-        └── ui/                      # Jetpack Compose Material 3 cockpit & settings screens
+├── core/domain/                     # Pure JVM Kotlin module (zero Android dependencies)
+│   └── src/main/kotlin/com/dwyanelin/dwyanebot/domain/
+│       ├── model/                   # Command models, presets, settings, contact aliases
+│       ├── nlu/                     # LocalIntentParser, ExtendedIntentMatchers, CompoundPlanner, WakeWord
+│       ├── audio/                   # VoiceActivityBuffer (VAD + WAV framing)
+│       ├── update/                  # AppUpdateChecker (SemVer comparison)
+│       └── automation/              # UiWorkflowModels, AppWorkflowRecipes
+└── app/                             # Native Android Jetpack Compose + Material 3 app
+    └── src/
+        ├── github/AndroidManifest.xml  # REQUEST_INSTALL_PACKAGES (GitHub Releases only)
+        └── main/java/com/dwyanelin/dwyanebot/
+            ├── data/                # Keystore prefs, Gemini, Notion, Webhook, Updater, App scanner
+            ├── service/             # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
+            └── ui/                  # Jetpack Compose Material 3 cockpit & settings screens
 ```
 
 ## Key Architectural Boundaries
 
-1. **Zero-Dependency Domain Logic (`domain/`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing (`VoiceActivityBuffer`), update comparison (`AppUpdateChecker`), and Accessibility step definitions (`AppWorkflowRecipes`) stay decoupled from Compose UI so unit tests run deterministically in milliseconds.
-2. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state, while `CommandExecutionCoordinator` handles workflow construction and asynchronous cloud/local dispatch.
-3. **Privacy-First Credential Storage**: Gemini API keys and Notion Integration Tokens are encrypted via Android Keystore (`EncryptedSharedPreferences`) and validated live before persisting.
-4. **On-Device Closed-App Automation**: `DwyaneAccessibilityService` + `AccessibilityNodeMatcher` run multi-step workflows entirely on-device with a 28-second TTL, mandatory 3-second confirmation for IG/LINE messages, and privacy-redacted UI tree snapshots (> 24 chars masked).
+1. **Zero-Dependency Pure JVM Domain Module (`:core:domain`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing (`VoiceActivityBuffer`), update comparison (`AppUpdateChecker`), and Accessibility step definitions (`AppWorkflowRecipes`) compile on pure JVM with zero `android.*` imports, running deterministic JUnit4 tests in milliseconds under a strict Kover gate (`>= 90%` Line, `>= 75%` Branch on business logic).
+2. **Dual Distribution Flavors (`github` vs `play`)**: The `github` flavor declares `REQUEST_INSTALL_PACKAGES` in `app/src/github/AndroidManifest.xml` (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = true`) for seamless GitHub Releases self-updates, whereas the `play` flavor compiles without `REQUEST_INSTALL_PACKAGES` (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = false`) and is verified in CI before generating the Play Console `.aab`.
+3. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state, while `CommandExecutionCoordinator` handles workflow construction and asynchronous cloud/local dispatch.
+4. **Privacy-First Credential Storage**: Gemini API keys and Notion Integration Tokens are encrypted via Android Keystore (`EncryptedSharedPreferences`) and validated live before persisting.
+5. **On-Device Closed-App Automation**: `DwyaneAccessibilityService` + `AccessibilityNodeMatcher` run multi-step workflows entirely on-device with a 28-second TTL, mandatory 3-second confirmation for IG/LINE messages, and privacy-redacted UI tree snapshots (> 24 chars masked).
