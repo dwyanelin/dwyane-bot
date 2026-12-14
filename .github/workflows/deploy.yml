@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.2.0
+          name: dwyane-bot-play-release-aab-v2.2.1
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,23 +67,20 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.2.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.2.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.2.1.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.2.1.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.2.0
+      - name: Publish Signed APK to GitHub Release v2.2.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.2.0 — Google 標準架構升級（\`:core:domain\` 模組化、Kover 覆蓋率守門、雙發行 Flavor）
+          NOTES="## Dwyane Bot v2.2.1 — RVX Music 自動搜尋＋播放修復
 
-          ### 本次 V2.2 工程與發行升級
-          - **根目錄扁平化與純 JVM \`:core:domain\` 模組**：將純商業邏輯、中文 NLU、VAD、安全鎖與多步驟無障礙流程配方完全抽離 Android Framework，毫秒級執行單元測試。
-          - **Google 頂尖工程守門員**：全面啟用 Kotlin \`-Werror\`（零編譯警告）、\`ktlint\`（Android 官方排版風格）、\`Detekt\`（零違規）與 **Kover 覆蓋率硬性閘門（核心邏輯 Line ≥ 90%、Branch ≥ 75%）**。
-          - **\`github\` / \`play\` 雙發行渠道架構**：
-            - **GitHub 版（下方 APK）**：保留 \`REQUEST_INSTALL_PACKAGES\` 與 App 內一鍵自動更新體驗。
-            - **Google Play 版（CI 自動產出已簽章 \`.aab\`）**：完全移除自更新權限並通過 CI Manifest 政策自動驗證，隨時可上傳 Play Console。
+          ### 本次修復與優化
+          - **RVX Music / ReVanced Music 自動搜尋並播放**：針對改包版 YouTube Music 冷啟動會吃掉 \`MEDIA_PLAY_FROM_SEARCH\` 搜尋參數的特性，改由本地多步驟無障礙流程引擎接手（點搜尋 → 輸入歌名／歌手 → 送出搜尋 → 點擊播放結果，並避開底部迷你播放器與頂部搜尋欄誤點）。
+          - **系統設定語音回饋更精準**：行動熱點與飛航模式受 Android 系統權限限制維持開啟設定頁（確保 Google Play 政策零風險），並明確提示「請點擊開關」。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -93,12 +90,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.2.0 >/dev/null 2>&1; then
-            gh release upload v2.2.0 dwyane-bot.apk dwyane-bot-v2.2.0.apk SHA256SUMS.txt --clobber
-            gh release edit v2.2.0 --notes "$NOTES" --latest
+          if gh release view v2.2.1 >/dev/null 2>&1; then
+            gh release upload v2.2.1 dwyane-bot.apk dwyane-bot-v2.2.1.apk SHA256SUMS.txt --clobber
+            gh release edit v2.2.1 --notes "$NOTES" --latest
           else
-            gh release create v2.2.0 dwyane-bot.apk dwyane-bot-v2.2.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.2.0 (Modular :core:domain, Strict Guardrails & GitHub/Play Flavors)" \
+            gh release create v2.2.1 dwyane-bot.apk dwyane-bot-v2.2.1.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.2.1 (RVX Music Auto Search & Play)" \
               --notes "$NOTES" \
               --latest
           fi

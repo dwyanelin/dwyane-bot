@@ -134,7 +134,14 @@ class DwyaneAccessibilityService : AccessibilityService() {
         return when (step.action) {
             UiStepAction.CLICK_NODE,
             UiStepAction.CLICK_OPTIONAL -> {
-                val target = AccessibilityNodeMatcher.findMatchingNode(root, step) ?: return false
+                val target = AccessibilityNodeMatcher.findMatchingNode(root, step)
+                    ?: step.textPayload
+                        ?.takeIf {
+                            step.action == UiStepAction.CLICK_NODE &&
+                                System.currentTimeMillis() - stepStartedAtMs >= 2_200L
+                        }
+                        ?.let { AccessibilityNodeMatcher.findResultNodeByText(root, it) }
+                    ?: return false
                 AccessibilityNodeMatcher.clickNodeOrAncestor(this, target)
             }
             UiStepAction.INPUT_TEXT -> {

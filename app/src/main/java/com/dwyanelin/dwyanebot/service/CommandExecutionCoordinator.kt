@@ -72,6 +72,13 @@ object CommandExecutionCoordinator {
                 pkg == AppWorkflowRecipes.PKG_UBER_EATS &&
                 !query.isNullOrBlank() ->
                 AppWorkflowRecipes.buildUberEatsSearchWorkflow(storeQuery = query)
+            command.actionType == CommandActionType.MEDIA_SEARCH &&
+                AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg) &&
+                !query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildYouTubeMusicSearchPlayWorkflow(
+                    packageName = pkg,
+                    query = query
+                )
             else -> null
         }
     }

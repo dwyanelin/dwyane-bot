@@ -231,6 +231,24 @@ class DomainBehavioralCoverageTest {
             sortByTopSales = false
         )
         assertEquals(3, shopeeNoSort.steps.size)
+
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage(AppWorkflowRecipes.PKG_RVX_MUSIC))
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage(AppWorkflowRecipes.PKG_REVANCED_MUSIC))
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage("custom.mod.youtube.music"))
+        assertFalse(AppWorkflowRecipes.isModdedYouTubeMusicPackage("com.google.android.apps.youtube.music"))
+        assertFalse(AppWorkflowRecipes.isModdedYouTubeMusicPackage("com.spotify.music"))
+
+        val rvxMusicWorkflow = AppWorkflowRecipes.buildYouTubeMusicSearchPlayWorkflow(
+            packageName = AppWorkflowRecipes.PKG_RVX_MUSIC,
+            query = "周杰倫"
+        )
+        assertEquals(AppWorkflowRecipes.PKG_RVX_MUSIC, rvxMusicWorkflow.targetPackage)
+        assertEquals(4, rvxMusicWorkflow.steps.size)
+        assertEquals("ytm_tap_search", rvxMusicWorkflow.steps[0].stepId)
+        assertTrue(rvxMusicWorkflow.steps[0].optional)
+        assertEquals("周杰倫", rvxMusicWorkflow.steps[1].textPayload)
+        assertEquals("ytm_tap_play", rvxMusicWorkflow.steps[3].stepId)
+        assertTrue(rvxMusicWorkflow.steps[3].descHints.isEmpty())
     }
 
     @Test

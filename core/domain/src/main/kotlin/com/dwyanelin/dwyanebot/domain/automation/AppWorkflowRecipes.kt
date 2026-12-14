@@ -12,7 +12,17 @@ object AppWorkflowRecipes {
     const val PKG_LINE = "jp.naver.line.android"
     const val PKG_SHOPEE = "com.shopee.tw"
     const val PKG_UBER_EATS = "com.ubercab.eats"
+    const val PKG_RVX_MUSIC = "app.rvx.android.apps.youtube.music"
+    const val PKG_REVANCED_MUSIC = "app.revanced.android.apps.youtube.music"
+    private const val PKG_STOCK_YT_MUSIC = "com.google.android.apps.youtube.music"
     private const val WORKFLOW_TTL_MS = 28_000L
+
+    fun isModdedYouTubeMusicPackage(packageName: String): Boolean {
+        val lower = packageName.lowercase()
+        return lower == PKG_RVX_MUSIC ||
+            lower == PKG_REVANCED_MUSIC ||
+            (lower.contains("youtube.music") && lower != PKG_STOCK_YT_MUSIC)
+    }
 
     fun buildInstagramDmWorkflow(
         recipient: String,
@@ -250,6 +260,67 @@ object AppWorkflowRecipes {
             id = UUID.randomUUID().toString(),
             label = "Uber Eats 搜尋「$storeQuery」",
             targetPackage = PKG_UBER_EATS,
+            steps = steps,
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
+        )
+    }
+
+    /**
+     * Multi-step search-and-play workflow for modded YouTube Music clients (RVX Music / ReVanced Music)
+     * that drop SearchManager.QUERY extras on cold MEDIA_PLAY_FROM_SEARCH intents.
+     */
+    fun buildYouTubeMusicSearchPlayWorkflow(
+        packageName: String,
+        query: String,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): MultiStepUiWorkflow {
+        val steps = listOf(
+            UiStepRule(
+                stepId = "ytm_tap_search",
+                description = "點開 RVX Music 搜尋欄",
+                action = UiStepAction.CLICK_OPTIONAL,
+                textHints = listOf("搜尋", "search"),
+                descHints = listOf("搜尋", "search"),
+                viewIdHints = listOf("action_search_button", "menu_search", "search_button"),
+                settleDelayMs = 650L,
+                maxWaitMs = 3_800L,
+                optional = true
+            ),
+            UiStepRule(
+                stepId = "ytm_type_query",
+                description = "輸入音樂關鍵字 $query",
+                action = UiStepAction.INPUT_TEXT,
+                textHints = listOf("搜尋歌曲", "搜尋", "search"),
+                viewIdHints = listOf("search_edit_text", "search_src_text", "search_box", "edit_text"),
+                textPayload = query,
+                settleDelayMs = 550L,
+                maxWaitMs = 5_000L
+            ),
+            UiStepRule(
+                stepId = "ytm_submit_search",
+                description = "送出搜尋 $query",
+                action = UiStepAction.SUBMIT_SEARCH,
+                textHints = listOf(query, "搜尋", "search"),
+                descHints = listOf("搜尋", "search"),
+                settleDelayMs = 1_800L,
+                maxWaitMs = 4_500L
+            ),
+            UiStepRule(
+                stepId = "ytm_tap_play",
+                description = "點擊播放「$query」",
+                action = UiStepAction.CLICK_NODE,
+                // Text-only hints avoid accidentally matching the bottom mini-player's icon-only Play button
+                textHints = listOf("播放", "play", "隨機播放", "shuffle", "全部播放", "play all"),
+                viewIdHints = listOf("music_play_button", "play_button"),
+                textPayload = query,
+                settleDelayMs = 500L,
+                maxWaitMs = 6_000L
+            )
+        )
+        return MultiStepUiWorkflow(
+            id = UUID.randomUUID().toString(),
+            label = "RVX Music 播放「$query」",
+            targetPackage = packageName,
             steps = steps,
             expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
         )

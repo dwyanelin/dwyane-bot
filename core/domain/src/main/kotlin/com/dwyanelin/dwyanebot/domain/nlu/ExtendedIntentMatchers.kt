@@ -269,8 +269,8 @@ object ExtendedIntentMatchers {
             pctValue != null -> "volume_set:$pctValue" to "已將媒體音量調至 $pctValue%"
             isVolUp -> "volume_up" to "已調高音量"
             isVolDown -> "volume_down" to "已調低音量"
-            text.contains("熱點") -> "hotspot" to "正在開啟行動熱點設定"
-            text.contains("飛航") -> "airplane" to "正在開啟飛航模式設定"
+            text.contains("熱點") -> "hotspot" to "已開啟行動熱點設定頁，請點擊開關"
+            text.contains("飛航") -> "airplane" to "已開啟飛航模式設定頁，請點擊開關"
             else -> null
         }
 
