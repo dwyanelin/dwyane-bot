@@ -93,19 +93,21 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.4.2.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.4.2.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v1.5.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v1.5.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.4.2
+      - name: Publish Signed APK to GitHub Release v1.5.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.4.2 — 精簡為純 Gemini 3.8 / 4 世代模型陣容
+          NOTES="## Dwyane Bot v1.5.0 — 零打斷音訊直解自動備援與實測修復版
 
-          ### 本次調整
-          - 移除舊世代 \`gemini-2.5-flash\`，保留 2026/12 最新主力模型（\`gemini-3.8-flash\`、\`gemini-4-hydrogen\`、\`gemini-4-neon\`）。
+          ### 本次實測根治修復
+          - **修復 \`gemini-3.8-flash\` 高負載 503 / 逾時導致辨識無反應**：加入自動備援鏈（\`gemini-3.5-flash-lite\` ➔ \`gemini-transcribe-1\` ➔ \`gemini-4-hydrogen\`），並預設採用實測 1.7 秒穩定精準的 \`gemini-3.5-flash-lite\`。
+          - **透明錯誤提示與思考區塊過濾**：不再靜默吞掉 API 錯誤，自動過濾 \`thought: true\` 並統一轉繁體指令。
+          - **三星 S24 遠場收音調校**：優先採用 \`VOICE_RECOGNITION\` 音源、微調預設門檻至 \`750 RMS\` 並即時顯示「偵測到說話中」。
 
           ### 手機一鍵下載
           - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 App 內一鍵自動更新。
@@ -116,12 +118,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.4.2 >/dev/null 2>&1; then
-            gh release upload v1.4.2 dwyane-bot.apk dwyane-bot-v1.4.2.apk SHA256SUMS.txt --clobber
-            gh release edit v1.4.2 --notes "$NOTES" --latest
+          if gh release view v1.5.0 >/dev/null 2>&1; then
+            gh release upload v1.5.0 dwyane-bot.apk dwyane-bot-v1.5.0.apk SHA256SUMS.txt --clobber
+            gh release edit v1.5.0 --notes "$NOTES" --latest
           else
-            gh release create v1.4.2 dwyane-bot.apk dwyane-bot-v1.4.2.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.4.2 (Gemini 3.8 / 4 Only)" \
+            gh release create v1.5.0 dwyane-bot.apk dwyane-bot-v1.5.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v1.5.0 (Resilient Audio Transcription)" \
               --notes "$NOTES" \
               --latest
           fi

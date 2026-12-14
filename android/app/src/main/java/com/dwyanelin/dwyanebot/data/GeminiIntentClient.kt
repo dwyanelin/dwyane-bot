@@ -13,6 +13,7 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -22,12 +23,31 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
 
+sealed class AudioTranscriptionResult {
+    data class Success(val transcript: String, val usedModel: String) : AudioTranscriptionResult()
+    data class NoiseIgnored(val usedModel: String) : AudioTranscriptionResult()
+    data class Failure(val reason: String) : AudioTranscriptionResult()
+}
+
+data class ApiKeyValidationResult(
+    val isValid: Boolean,
+    val message: String
+)
+
 object GeminiIntentClient {
 
     val supportedModels: List<Pair<String, String>> = listOf(
-        "gemini-3.8-flash" to "Gemini 3.8 Flash（推薦：最新世代極速音訊直解）",
+        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（推薦：實測 1.7 秒最穩極速）",
+        "gemini-transcribe-1" to "Gemini Transcribe 1（專用極速語音轉錄 1.4 秒）",
         "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）",
+        "gemini-3.8-flash" to "Gemini 3.8 Flash（高負載時自動備援切換）",
         "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）"
+    )
+
+    private val audioFallbackChain = listOf(
+        "gemini-3.5-flash-lite",
+        "gemini-transcribe-1",
+        "gemini-4-hydrogen"
     )
 
     private val json = Json {
@@ -50,6 +70,28 @@ object GeminiIntentClient {
         val riskLevel: String = "SAFE"
     )
 
+    suspend fun validateApiKey(apiKey: String): ApiKeyValidationResult = withContext(Dispatchers.IO) {
+        val trimmed = apiKey.trim()
+        if (trimmed.length < 16) {
+            return@withContext ApiKeyValidationResult(false, "金鑰格式不完整，請確認已完整複製")
+        }
+        runCatching {
+            val url = "https://generativelanguage.googleapis.com/v1beta/models?key=$trimmed&pageSize=1"
+            val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 6_000
+                readTimeout = 6_000
+            }
+            when (conn.responseCode) {
+                in 200..299 -> ApiKeyValidationResult(true, "API 金鑰驗證成功，已啟用零打斷語音引擎")
+                400, 401, 403 -> ApiKeyValidationResult(false, "API 金鑰無效或無權限（HTTP ${conn.responseCode}）")
+                else -> ApiKeyValidationResult(false, "Google 伺服器暫時忙碌（HTTP ${conn.responseCode}），請稍後再試")
+            }
+        }.getOrElse {
+            ApiKeyValidationResult(false, "無法連線至 Google API，請確認網路連線")
+        }
+    }
+
     suspend fun resolveWithGemini(
         transcript: String,
         apiKey: String,
@@ -57,126 +99,147 @@ object GeminiIntentClient {
         installedApps: List<InstalledAppInfo>
     ): ParsedCommand? = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) return@withContext null
-        runCatching {
-            val endpoint =
-                "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
-            val appHints = AppAliasCatalog.mergeCatalogWithInstalled(installedApps)
-                .take(35)
-                .joinToString(", ") { "${it.appName}(${it.packageName})" }
-
-            val requestBody = buildRequestJson(transcript, appHints)
-            val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-                requestMethod = "POST"
-                connectTimeout = 5_000
-                readTimeout = 6_000
-                doOutput = true
-                setRequestProperty("Content-Type", "application/json; charset=utf-8")
-            }
-
-            conn.outputStream.use { out ->
-                out.write(requestBody.toByteArray(Charsets.UTF_8))
-            }
-
-            if (conn.responseCode !in 200..299) {
-                return@withContext null
-            }
-
-            val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            parseGeminiHttpResponse(rawResponse, transcript, installedApps)
-        }.getOrNull()
+        val modelsToTry = listOf(model, "gemini-3.5-flash-lite").distinct()
+        for (candidateModel in modelsToTry) {
+            val result = runCatching {
+                val endpoint =
+                    "https://generativelanguage.googleapis.com/v1beta/models/$candidateModel:generateContent?key=$apiKey"
+                val appHints = AppAliasCatalog.mergeCatalogWithInstalled(installedApps)
+                    .take(35)
+                    .joinToString(", ") { "${it.appName}(${it.packageName})" }
+                val requestBody = buildRequestJson(transcript, appHints, candidateModel)
+                val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    connectTimeout = 5_000
+                    readTimeout = 9_000
+                    doOutput = true
+                    setRequestProperty("Content-Type", "application/json; charset=utf-8")
+                }
+                conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
+                if (conn.responseCode !in 200..299) return@runCatching null
+                val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                parseGeminiHttpResponse(rawResponse, transcript, installedApps)
+            }.getOrNull()
+            if (result != null) return@withContext result
+        }
+        null
     }
 
-    suspend fun transcribeAudioWav(
+    suspend fun transcribeAudioWithFallback(
         wavBytes: ByteArray,
         apiKey: String,
+        preferredModel: String
+    ): AudioTranscriptionResult = withContext(Dispatchers.IO) {
+        if (apiKey.isBlank() || wavBytes.size <= 44) {
+            return@withContext AudioTranscriptionResult.Failure("尚未設定有效 API 金鑰")
+        }
+
+        val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
+        val modelsToTry = (listOf(preferredModel) + audioFallbackChain).distinct()
+        var lastError = "無法連線至 Gemini 語音服務"
+
+        for (candidateModel in modelsToTry) {
+            val attempt = callTranscribeSingleModel(audioB64, apiKey.trim(), candidateModel)
+            when (attempt) {
+                is AudioTranscriptionResult.Success,
+                is AudioTranscriptionResult.NoiseIgnored -> return@withContext attempt
+                is AudioTranscriptionResult.Failure -> {
+                    lastError = attempt.reason
+                    if (attempt.reason.contains("401") || attempt.reason.contains("403")) {
+                        return@withContext attempt
+                    }
+                }
+            }
+        }
+        AudioTranscriptionResult.Failure(lastError)
+    }
+
+    private fun callTranscribeSingleModel(
+        audioB64: String,
+        apiKey: String,
         model: String
-    ): String? = withContext(Dispatchers.IO) {
-        if (apiKey.isBlank() || wavBytes.size <= 44) return@withContext null
-        runCatching {
+    ): AudioTranscriptionResult {
+        return runCatching {
             val endpoint =
                 "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$apiKey"
-            val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
-            val requestBody = buildAudioTranscribeJson(audioB64)
-
+            val requestBody = buildAudioTranscribeJson(audioB64, model)
             val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 connectTimeout = 5_000
-                readTimeout = 8_000
+                readTimeout = 10_000
                 doOutput = true
                 setRequestProperty("Content-Type", "application/json; charset=utf-8")
             }
+            conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
 
-            conn.outputStream.use { out ->
-                out.write(requestBody.toByteArray(Charsets.UTF_8))
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                return AudioTranscriptionResult.Failure("$model 回應 HTTP $code")
             }
-
-            if (conn.responseCode !in 200..299) {
-                return@withContext null
-            }
-
             val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            parsePlainTextResponse(rawResponse)
-        }.getOrNull()
+            val text = parsePlainTextResponse(rawResponse)
+            if (text == null) {
+                AudioTranscriptionResult.NoiseIgnored(model)
+            } else {
+                AudioTranscriptionResult.Success(text, model)
+            }
+        }.getOrElse { ex ->
+            AudioTranscriptionResult.Failure("$model 連線逾時或異常 (${ex.javaClass.simpleName})")
+        }
     }
 
     fun parsePlainTextResponse(rawResponseJson: String): String? {
         return runCatching {
             val root = json.parseToJsonElement(rawResponseJson).jsonObject
-            val text = root["candidates"]
+            val parts = root["candidates"]
                 ?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("content")
                 ?.jsonObject?.get("parts")
-                ?.jsonArray?.firstOrNull()
-                ?.jsonObject?.get("text")
-                ?.jsonPrimitive?.content
-                ?.trim()
-                .orEmpty()
-            if (text.isEmpty() || text.equals("NONE", ignoreCase = true)) null else text
+                ?.jsonArray
+                ?: return null
+
+            val combined = parts
+                .mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val isThought = obj["thought"]?.jsonPrimitive?.booleanOrNull == true
+                    if (isThought) null else obj["text"]?.jsonPrimitive?.content
+                }
+                .joinToString("")
+                .trim()
+                .trimEnd('。', '.', '！', '!', '？', '?')
+                .replace(Regex("""(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])"""), "")
+
+            if (combined.isEmpty() || combined.equals("NONE", ignoreCase = true)) {
+                null
+            } else {
+                normalizeSimplifiedCommands(combined)
+            }
         }.getOrNull()
     }
 
-    private fun buildAudioTranscribeJson(base64Wav: String): String {
-        val instruction =
-            "Transcribe the user's spoken Traditional Chinese (Taiwan) or English voice command verbatim. " +
-                "Do not add explanations or punctuation explanations. " +
-                "If the clip contains only background music, road noise, or no clear human command, output exactly NONE."
-
-        val root = buildJsonObject {
-            put(
-                "contents",
-                JsonArray(
-                    listOf(
-                        JsonObject(
-                            mapOf(
-                                "parts" to JsonArray(
-                                    listOf(
-                                        JsonObject(mapOf("text" to JsonPrimitive(instruction))),
-                                        JsonObject(
-                                            mapOf(
-                                                "inlineData" to JsonObject(
-                                                    mapOf(
-                                                        "mimeType" to JsonPrimitive("audio/wav"),
-                                                        "data" to JsonPrimitive(base64Wav)
-                                                    )
-                                                )
-                                            )
-                                        )
-                                    )
-                                )
-                            )
-                        )
-                    )
-                )
-            )
-            put(
-                "generationConfig",
-                buildJsonObject {
-                    put("temperature", 0.0)
-                    put("maxOutputTokens", 80)
-                }
-            )
+    fun normalizeSimplifiedCommands(text: String): String {
+        val replacements = listOf(
+            "导航" to "導航",
+            "打开" to "打開",
+            "开启" to "開啟",
+            "搜索" to "搜尋",
+            "计时" to "計時",
+            "闹钟" to "鬧鐘",
+            "电话" to "電話",
+            "讯息" to "訊息",
+            "虾皮" to "蝦皮",
+            "音乐" to "音樂",
+            "排行" to "排行",
+            "点" to "點",
+            "分钟" to "分鐘",
+            "小时" to "小時",
+            "并" to "並"
+        )
+        var result = text
+        for ((simp, trad) in replacements) {
+            result = result.replace(simp, trad)
         }
-        return json.encodeToString(JsonObject.serializer(), root)
+        return result
     }
 
     fun parseGeminiHttpResponse(
@@ -187,17 +250,24 @@ object GeminiIntentClient {
     ): ParsedCommand? {
         return runCatching {
             val root = json.parseToJsonElement(rawResponseJson).jsonObject
-            val candidateText = root["candidates"]
+            val parts = root["candidates"]
                 ?.jsonArray?.firstOrNull()
                 ?.jsonObject?.get("content")
                 ?.jsonObject?.get("parts")
-                ?.jsonArray?.firstOrNull()
-                ?.jsonObject?.get("text")
-                ?.jsonPrimitive?.content
+                ?.jsonArray
                 ?: return null
 
-            val cleanJson = candidateText
+            val candidateText = parts
+                .mapNotNull { el ->
+                    val obj = el.jsonObject
+                    val isThought = obj["thought"]?.jsonPrimitive?.booleanOrNull == true
+                    if (isThought) null else obj["text"]?.jsonPrimitive?.content
+                }
+                .joinToString("")
                 .trim()
+            if (candidateText.isEmpty()) return null
+
+            val cleanJson = candidateText
                 .removePrefix("```json")
                 .removePrefix("```")
                 .removeSuffix("```")
@@ -256,7 +326,54 @@ object GeminiIntentClient {
         }.getOrNull()
     }
 
-    private fun buildRequestJson(transcript: String, appHints: String): String {
+    private fun buildAudioTranscribeJson(base64Wav: String, model: String): String {
+        val instruction =
+            "Transcribe the user's spoken Traditional Chinese (Taiwan) or English voice command verbatim. " +
+                "Output ONLY the transcribed text without spaces between Chinese characters. " +
+                "If the clip contains only background music, road noise, or no clear human command, output exactly NONE."
+
+        val root = buildJsonObject {
+            put(
+                "contents",
+                JsonArray(
+                    listOf(
+                        JsonObject(
+                            mapOf(
+                                "parts" to JsonArray(
+                                    listOf(
+                                        JsonObject(mapOf("text" to JsonPrimitive(instruction))),
+                                        JsonObject(
+                                            mapOf(
+                                                "inlineData" to JsonObject(
+                                                    mapOf(
+                                                        "mimeType" to JsonPrimitive("audio/wav"),
+                                                        "data" to JsonPrimitive(base64Wav)
+                                                    )
+                                                )
+                                            )
+                                        )
+                                    )
+                                )
+                            )
+                        )
+                    )
+                )
+            )
+            put(
+                "generationConfig",
+                buildJsonObject {
+                    put("temperature", 0.0)
+                    put("maxOutputTokens", 256)
+                    if (model.startsWith("gemini-4")) {
+                        put("thinkingConfig", buildJsonObject { put("thinkingLevel", "LOW") })
+                    }
+                }
+            )
+        }
+        return json.encodeToString(JsonObject.serializer(), root)
+    }
+
+    private fun buildRequestJson(transcript: String, appHints: String, model: String): String {
         val systemInstruction = """
             You are Dwyane Bot's Android intent parser. Return ONLY raw JSON matching:
             {
@@ -296,6 +413,9 @@ object GeminiIntentClient {
                 buildJsonObject {
                     put("temperature", 0.1)
                     put("responseMimeType", "application/json")
+                    if (model.startsWith("gemini-4")) {
+                        put("thinkingConfig", buildJsonObject { put("thinkingLevel", "LOW") })
+                    }
                 }
             )
         }

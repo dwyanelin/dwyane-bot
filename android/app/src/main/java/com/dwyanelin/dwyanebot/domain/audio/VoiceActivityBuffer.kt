@@ -27,6 +27,9 @@ class VoiceActivityBuffer(
     private var speechSamplesCount = 0
     private var trailingSilenceSamples = 0
 
+    val isCurrentlySpeaking: Boolean
+        get() = isSpeaking
+
     fun feedFrame(frame: ShortArray, length: Int = frame.size): ShortArray? {
         if (length <= 0) return null
         val rms = computeRms(frame, length)
