@@ -63,14 +63,16 @@ object AccessibilityNodeMatcher {
     fun findResultNodeByText(root: AccessibilityNodeInfo?, targetText: String): AccessibilityNodeInfo? {
         if (root == null || targetText.isBlank()) return null
         val needle = targetText.trim().lowercase()
+        val tokens = needle.split(Regex("\\s+")).filter { it.length >= 2 }
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
         var partialMatch: AccessibilityNodeInfo? = null
+        var tokenMatch: AccessibilityNodeInfo? = null
 
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             val viewId = node.viewIdResourceName?.lowercase().orEmpty()
-            if (viewId.contains("mini_player") || viewId.contains("miniplayer")) {
+            if (viewId.contains("mini_player") || viewId.contains("miniplayer") || viewId.contains("floaty_bar")) {
                 continue
             }
             val isSearchHeader = viewId.contains("search")
@@ -80,14 +82,19 @@ object AccessibilityNodeMatcher {
                 if (text == needle || desc == needle) return node
                 if (partialMatch == null && (text.contains(needle) || desc.contains(needle))) {
                     partialMatch = node
+                } else if (tokenMatch == null && matchesAnyToken(text, desc, tokens)) {
+                    tokenMatch = node
                 }
             }
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
         }
-        return partialMatch
+        return partialMatch ?: tokenMatch
     }
+
+    private fun matchesAnyToken(text: String, desc: String, tokens: List<String>): Boolean =
+        tokens.any { tok -> text.contains(tok) || desc.contains(tok) }
 
     fun injectText(node: AccessibilityNodeInfo, payload: String): Boolean {
         node.performAction(AccessibilityNodeInfo.ACTION_CLICK)

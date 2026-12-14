@@ -251,6 +251,22 @@ class DomainBehavioralCoverageTest {
         assertTrue(rvxMusicWorkflow.steps[3].viewIdHints.isEmpty())
         assertTrue("mini_player" in rvxMusicWorkflow.steps[3].excludeViewIdHints)
         assertTrue("隨機播放" in rvxMusicWorkflow.steps[3].descHints)
+
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_RVX_VIDEO))
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_REVANCED_VIDEO))
+        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage("custom.mod.youtube"))
+        assertFalse(AppWorkflowRecipes.isModdedYouTubeVideoPackage("com.google.android.youtube"))
+        assertFalse(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_RVX_MUSIC))
+
+        val rvxVideoWorkflow = AppWorkflowRecipes.buildYouTubeVideoSearchPlayWorkflow(
+            packageName = AppWorkflowRecipes.PKG_RVX_VIDEO,
+            query = "周杰倫晴天"
+        )
+        assertEquals(AppWorkflowRecipes.PKG_RVX_VIDEO, rvxVideoWorkflow.targetPackage)
+        assertEquals(4, rvxVideoWorkflow.steps.size)
+        assertEquals("ytv_tap_first_video", rvxVideoWorkflow.steps[3].stepId)
+        assertTrue("floaty_bar" in rvxVideoWorkflow.steps[3].excludeViewIdHints)
+        assertTrue("觀看次數" in rvxVideoWorkflow.steps[3].descHints)
     }
 
     @Test
