@@ -10,7 +10,7 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
   - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and engineering specs (`AGENTS.md`, `ROADMAP.md`, `docs/*.md`) in **English** (keeping user-facing Traditional Chinese UI strings and voice command examples intact).
 - **Documentation Index (Single Source of Truth)**:
   - `ROADMAP.md`: Multi-version overview and future milestones.
-  - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, updater, and PWA.
+  - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, and in-app updater.
   - `docs/v2-spec.md`: v2.0.0 Notion dual-target API writer, RVX media routing, alarm labels, local device controls, and webhooks.
   - `docs/v2.1-spec.md`: v2.1.0 local multi-step Accessibility workflow engine (IG DM, LINE, Shopee, Uber Eats), contact aliases, and UI alignment capture tool.
   - `docs/ARCHITECTURE.md`: Current end-to-end system architecture and module boundaries.
@@ -27,9 +27,8 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
    - **Zero-Interrupt Audio Failover**: Use a clean 2-model dedicated speech pair (`gemini-transcribe-1` primary → `gemini-3.5-transcribe` previous-gen fallback) and update live UI status before each model attempt; route text-only JSON NLU away from transcribe-only models to `gemini-3.5-flash-lite`.
    - **Closed-App Automation Safety**: Never automate financial checkout/payment buttons (e.g., Uber Eats stops at store search); messaging automations (IG/LINE) MUST go through the 3-second cancellable confirmation gate.
 
-## 3. Tech Stack & Architecture (Monorepo)
+## 3. Tech Stack & Architecture (Native Android)
 - **Android Flagship (`android/`)**: Native Kotlin 2.0, Jetpack Compose, Material 3 (Dark Theme), Coroutines + `StateFlow`, `EncryptedSharedPreferences` (Android Keystore), `ForegroundService` (`microphone`), `QuickVoiceTileService`, `DwyaneAccessibilityService`, Detekt, Android Lint, JUnit4.
-- **Web PWA & Download Hub (`web/`)**: React 19, Strict TypeScript, Tailwind CSS, Vite PWA, Web Speech API + Screen Wake Lock API, ESLint 9, Vitest + Testing Library.
 - **Layering & Clean Boundaries**:
   - `android/.../domain/` (`model/`, `nlu/`, `audio/`, `update/`, `automation/`): Pure business rules, deterministic parsers, recipes, and value objects. Keep free of Compose UI and Android Context whenever possible so JUnit tests run in milliseconds.
   - `android/.../data/`: External adapters (`PreferencesRepository`, `GeminiIntentClient`, `NotionClient`, `WebhookClient`, `AppUpdateManager`, `InstalledAppsProvider`).
@@ -44,23 +43,21 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
 ## 5. Quality Gates, Git Workflow & CI/CD SOP
 - **Static Analysis & Limits**:
   - Android: Detekt (`maxIssues: 0`, `MaxLineLength: 140`, `LongMethod: 140`, `LargeClass: 600`, `LongParameterList: 10`), Android Lint (`abortOnError = true`), JUnit4 unit tests.
-  - Web: `npm run lint`, `npm run typecheck`, `npm run test:coverage`, `npm run build`.
   - Keep files modular; split large classes/composables proactively rather than suppressing warnings.
 - **Trunk-Based PR Workflow**:
   - Work on short-lived branches (`feat/...`, `fix/...`, `docs/...`, `refactor/...`) with Conventional Commits.
   - Always create PR bodies via `gh pr create --body-file - <<'EOF'` (avoid zsh backtick interpolation).
-  - **Standing PO Merge Policy**: Once all PR CI checks (`Android`, `Web`, `GitGuardian`) are green, squash-merge immediately into `main` with `--delete-branch` and verify the `deploy.yml` CD run succeeds.
+  - **Standing PO Merge Policy**: Once all PR CI checks (`Android`, `GitGuardian`) are green, squash-merge immediately into `main` with `--delete-branch` and verify the `deploy.yml` CD run succeeds.
 - **Local Pre-Commit Hook (`.githooks/pre-commit`)**:
   - Enable once per clone via `git config core.hooksPath .githooks`.
-  - Always blocks secret/keystore leaks; smartly runs Web checks when `web/` is staged and Android Detekt + unit tests when `android/` is staged. Never bypass with `--no-verify`.
-- **CD & GitHub Pages Recovery Rule**:
-  - Merging to `main` runs `.github/workflows/deploy.yml` (GitHub Pages PWA + signed Release APK verified with `apksigner` + `SHA256SUMS.txt`).
-  - NEVER run `gh run rerun --failed` for a transient GitHub Pages failure (`Multiple artifacts named "github-pages"` bug); always dispatch a fresh run via `gh workflow run deploy.yml --ref main`.
+  - Always blocks secret/keystore leaks and runs Android Detekt + unit tests when `android/` is staged. Never bypass with `--no-verify`.
+- **CD Release Pipeline (`.github/workflows/deploy.yml`)**:
+  - Merging to `main` builds a signed Release APK verified with `apksigner`, generates `SHA256SUMS.txt`, and publishes it to GitHub Releases automatically.
 
 ## 6. Security & Privacy Hard Rules (Public Repository)
 - This repository is **PUBLIC**. **NEVER** commit, print into git history, or embed in tests/PRs/artifacts:
   - Gemini API keys (`AIza...`, `AQ....`), Notion tokens (`ntn_...`, `secret_...`), Webhook secrets
   - Android Release Keystores (`.jks`, `.keystore`, `.p12`) or signing passwords
   - Personal credentials or unredacted private messages
-- On-device secrets live strictly in Android Keystore `EncryptedSharedPreferences` (Android) or local browser storage (Web); zero third-party analytics or cloud tracking servers.
+- On-device secrets live strictly in Android Keystore `EncryptedSharedPreferences`; zero third-party analytics or cloud tracking servers.
 - UI Tree diagnostic snapshots MUST redact long text nodes (> 24 chars) before copying to the clipboard.

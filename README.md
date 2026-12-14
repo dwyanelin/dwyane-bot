@@ -11,10 +11,8 @@
 
 ## 手機立即下載與使用
 
-| 平台 | 直接安裝連結 | 適用對象與特色 |
-| :--- | :--- | :--- |
-| **Android 原生旗艦版 APK** | **[點此直接下載最新簽章版 `dwyane-bot.apk`](https://github.com/dwyanelin/dwyane-bot/releases/latest/download/dwyane-bot.apk)** | 背景前景語音待命、下拉快捷磚、Notion 背景直寫、RVX / RVX Music 影音路由、本機系統控制、IG / LINE / 蝦皮 / Uber Eats 多步驟無障礙自動操作、App 內一鍵自動更新 |
-| **跨平台 PWA 隨開即用版 & 下載中心** | **[https://dwyanelin.github.io/dwyane-bot/](https://dwyanelin.github.io/dwyane-bot/)** | 支援 Android / iPhone (Safari 加入主畫面) / 桌面瀏覽器；內建電腦掃碼 QR Code、螢幕常亮免鎖屏（Wake Lock）與深層連結跳轉 |
+- **[點此直接下載最新簽章版 Android APK (`dwyane-bot.apk`)](https://github.com/dwyanelin/dwyane-bot/releases/latest/download/dwyane-bot.apk)**
+- 支援背景前景語音待命、下拉快捷磚、Notion 背景直寫、RVX / RVX Music 影音路由、本機系統控制、IG / LINE / 蝦皮 / Uber Eats 多步驟無障礙自動操作，以及 App 內一鍵自動更新。
 
 ---
 
@@ -50,14 +48,7 @@
 ```bash
 git config core.hooksPath .githooks
 ```
-每次 `git commit` 會自動執行機密防呆掃描，並依改動路徑智慧觸發 Web（ESLint + TypeScript + Vitest）或 Android（Detekt + JUnit 單元測試）檢查。
-
-### Web PWA (`web/`)
-```bash
-cd web
-npm ci
-npm run lint && npm run typecheck && npm run test:coverage && npm run build
-```
+每次 `git commit` 會自動執行機密防呆掃描，並在改動 `android/` 時觸發 Detekt 與 JUnit 單元測試檢查。
 
 ### Android Native App (`android/`)
 ```bash
@@ -69,5 +60,5 @@ cd android
 
 ## CI/CD 自動化流水線
 
-- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動平行執行 Web（Audit、ESLint、TypeScript、Vitest 覆蓋率、PWA 建置）與 Android（Detekt、Android Lint、JUnit 單元測試、APK 建置）＋ GitGuardian 機密掃描。
-- **CD Release & Pages (`.github/workflows/deploy.yml`)**：合併至 `main` 後自動部署 **GitHub Pages**，並以 GitHub Secrets 完成 **Android Release APK 數位簽章、`apksigner` 驗章與 `SHA256SUMS.txt`**，自動發佈至 **GitHub Releases**。
+- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動執行 Android（Detekt、Android Lint、JUnit 單元測試、APK 建置）＋ GitGuardian 機密掃描。
+- **CD Release (`.github/workflows/deploy.yml`)**：合併至 `main` 後以 GitHub Secrets 完成 **Android Release APK 數位簽章、`apksigner` 驗章與 `SHA256SUMS.txt`**，自動發佈至 **GitHub Releases** 供手機直接下載或 App 內更新。
