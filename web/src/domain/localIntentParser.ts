@@ -134,13 +134,18 @@ function parseAlarm(
   if (!clock) return null;
 
   const paddedMin = String(clock.minute).padStart(2, '0');
+  const labelMatch = /(?:提醒我|叫我|備註|標籤(?:是|為)?)\s*(.+)$/.exec(text);
+  const label = labelMatch?.[1]?.trim() || undefined;
   return {
     actionType: 'SET_ALARM',
     rawTranscript: raw,
     cleanedCommand: text,
+    query: label,
     hour: clock.hour24,
     minute: clock.minute,
-    spokenReply: `好的，已記錄 ${clock.hour24}:${paddedMin} 的鬧鐘提醒`,
+    spokenReply: label
+      ? `好的，已記錄 ${clock.hour24}:${paddedMin} 的鬧鐘：${label}`
+      : `好的，已記錄 ${clock.hour24}:${paddedMin} 的鬧鐘提醒`,
     confidence: 0.95,
     riskLevel: 'SAFE',
     sourceEngine

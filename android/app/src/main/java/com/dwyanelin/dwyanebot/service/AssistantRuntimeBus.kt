@@ -7,14 +7,18 @@ import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.data.AppUpdateManager
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.data.InstalledAppsProvider
+import com.dwyanelin.dwyanebot.data.NotionClient
 import com.dwyanelin.dwyanebot.data.PreferencesRepository
+import com.dwyanelin.dwyanebot.data.WebhookClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
+import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 import com.dwyanelin.dwyanebot.domain.nlu.CompoundCommandPlanner
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
 import com.dwyanelin.dwyanebot.domain.nlu.PlannedCommandStep
@@ -108,6 +112,12 @@ object AssistantRuntimeBus {
     private val _apiKeyState = MutableStateFlow(ApiKeyUiState())
     val apiKeyState: StateFlow<ApiKeyUiState> = _apiKeyState.asStateFlow()
 
+    private val _notionTokenState = MutableStateFlow(ApiKeyUiState())
+    val notionTokenState: StateFlow<ApiKeyUiState> = _notionTokenState.asStateFlow()
+
+    private val _webhooks = MutableStateFlow<List<WebhookShortcut>>(emptyList())
+    val webhooks: StateFlow<List<WebhookShortcut>> = _webhooks.asStateFlow()
+
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
@@ -121,7 +131,9 @@ object AssistantRuntimeBus {
         _settings.value = preferencesRepository.loadSettings()
         _macros.value = preferencesRepository.loadMacros()
         _history.value = preferencesRepository.loadHistory()
+        _webhooks.value = preferencesRepository.loadWebhooks()
         refreshApiKeyState()
+        refreshNotionTokenState()
 
         scope.launch(Dispatchers.IO) {
             _installedApps.value = installedAppsProvider.queryInstalledApps()
@@ -192,6 +204,59 @@ object AssistantRuntimeBus {
         _apiKeyState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
         _snackbarMessage.value = "已移除 API 金鑰並取消套用，恢復免費本地引擎"
         onRemoved()
+    }
+
+    fun refreshNotionTokenState() {
+        val token = preferencesRepository.getNotionToken()
+        _notionTokenState.value = ApiKeyUiState(
+            isApplied = token.isNotBlank(),
+            maskedKey = GeminiIntentClient.maskApiKey(token)
+        )
+    }
+
+    fun validateAndApplyNotionToken(rawToken: String) {
+        val trimmed = rawToken.trim()
+        if (_notionTokenState.value.isValidating) return
+        scope.launch {
+            _notionTokenState.value = _notionTokenState.value.copy(
+                isValidating = true,
+                errorMessage = null
+            )
+            val result = NotionClient.validateToken(trimmed)
+            if (result.isValid) {
+                preferencesRepository.setNotionToken(trimmed)
+                _notionTokenState.value = ApiKeyUiState(
+                    isApplied = true,
+                    maskedKey = GeminiIntentClient.maskApiKey(trimmed),
+                    isValidating = false,
+                    errorMessage = null
+                )
+                _snackbarMessage.value = result.message
+            } else {
+                _notionTokenState.value = _notionTokenState.value.copy(
+                    isValidating = false,
+                    errorMessage = result.message
+                )
+            }
+        }
+    }
+
+    fun removeAppliedNotionToken() {
+        preferencesRepository.setNotionToken("")
+        _notionTokenState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
+        _snackbarMessage.value = "已移除 Notion Token 並取消直寫綁定"
+    }
+
+    fun saveWebhooks(updated: List<WebhookShortcut>) {
+        _webhooks.value = updated
+        preferencesRepository.saveWebhooks(updated)
+    }
+
+    fun testWebhook(shortcut: WebhookShortcut) {
+        scope.launch {
+            val res = WebhookClient.fireWebhook(shortcut, shortcut.triggerPhrase)
+            _snackbarMessage.value = res.message
+        }
     }
 
     fun checkForAppUpdate(silent: Boolean = false, force: Boolean = !silent) {
@@ -330,7 +395,9 @@ object AssistantRuntimeBus {
                 rawTranscript = commandText,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
-                nowEpochMs = startMs
+                nowEpochMs = startMs,
+                settings = _settings.value,
+                webhooks = _webhooks.value
             )
 
             if (plannedSteps.size > 1) {
@@ -342,7 +409,9 @@ object AssistantRuntimeBus {
                 rawTranscript = commandText,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
-                nowEpochMs = startMs
+                nowEpochMs = startMs,
+                settings = _settings.value,
+                webhooks = _webhooks.value
             )
 
             val apiKey = preferencesRepository.getGeminiApiKey()
@@ -390,7 +459,8 @@ object AssistantRuntimeBus {
                     cmd.uiAutomationTask.copy(expiresAtEpochMs = System.currentTimeMillis() + 8_000L)
                 )
             }
-            if (!intentDispatcher.dispatch(cmd)) {
+            val (stepOk, _) = dispatchCommandAsync(cmd)
+            if (!stepOk) {
                 allOk = false
             }
             if (step.delayAfterMs > 0L) {
@@ -458,39 +528,81 @@ object AssistantRuntimeBus {
         latencyMs: Long,
         alreadySpoke: Boolean = false
     ) {
-        _status.value = AssistantStatus.EXECUTING
-        if (!alreadySpoke) {
-            speakIfEnabled(command.spokenReply)
-        }
+        scope.launch {
+            _status.value = AssistantStatus.EXECUTING
+            val isAsyncCloud = command.actionType == CommandActionType.NOTION_WRITE ||
+                command.actionType == CommandActionType.WEBHOOK
+            if (!alreadySpoke && !isAsyncCloud) {
+                speakIfEnabled(command.spokenReply)
+            }
 
-        if (_settings.value.autoAccessibilityEnabled && command.uiAutomationTask != null) {
-            enqueueUiAutomation(
-                command.uiAutomationTask.copy(
-                    expiresAtEpochMs = System.currentTimeMillis() + 8_000L
+            if (_settings.value.autoAccessibilityEnabled && command.uiAutomationTask != null) {
+                enqueueUiAutomation(
+                    command.uiAutomationTask.copy(
+                        expiresAtEpochMs = System.currentTimeMillis() + 8_000L
+                    )
                 )
+            }
+
+            val (ok, resultBanner) = dispatchCommandAsync(command)
+            val resolvedReply = resultBanner ?: if (ok) {
+                command.spokenReply
+            } else {
+                "找不到對應應用程式，已改用網頁開啟"
+            }
+            if (isAsyncCloud) {
+                speakIfEnabled(resolvedReply)
+            }
+            _statusBanner.value = resolvedReply
+
+            val entry = CommandHistoryEntry(
+                id = UUID.randomUUID().toString(),
+                timestampEpochMs = System.currentTimeMillis(),
+                rawTranscript = command.rawTranscript,
+                resolvedSummary = resolvedReply,
+                actionType = command.actionType,
+                sourceEngine = command.sourceEngine,
+                latencyMs = latencyMs,
+                succeeded = ok
             )
+            preferencesRepository.appendHistory(entry)
+            _history.value = preferencesRepository.loadHistory()
+
+            _status.value = if (_isStandbyActive.value) {
+                AssistantStatus.STANDBY_LISTENING
+            } else {
+                AssistantStatus.IDLE
+            }
         }
+    }
 
-        val ok = intentDispatcher.dispatch(command)
-        _statusBanner.value = if (ok) command.spokenReply else "找不到對應應用程式，已改用網頁開啟"
-
-        val entry = CommandHistoryEntry(
-            id = UUID.randomUUID().toString(),
-            timestampEpochMs = System.currentTimeMillis(),
-            rawTranscript = command.rawTranscript,
-            resolvedSummary = command.spokenReply,
-            actionType = command.actionType,
-            sourceEngine = command.sourceEngine,
-            latencyMs = latencyMs,
-            succeeded = ok
-        )
-        preferencesRepository.appendHistory(entry)
-        _history.value = preferencesRepository.loadHistory()
-
-        _status.value = if (_isStandbyActive.value) {
-            AssistantStatus.STANDBY_LISTENING
-        } else {
-            AssistantStatus.IDLE
+    private suspend fun dispatchCommandAsync(command: ParsedCommand): Pair<Boolean, String?> {
+        return when (command.actionType) {
+            CommandActionType.NOTION_WRITE -> {
+                val isTodo = command.targetAppName != LocalIntentParser.NOTION_TARGET_IDEA
+                val targetUrl = if (isTodo) {
+                    _settings.value.notionTodoTarget
+                } else {
+                    _settings.value.notionIdeaTarget.ifBlank { _settings.value.notionTodoTarget }
+                }
+                val res = NotionClient.appendItem(
+                    token = preferencesRepository.getNotionToken(),
+                    targetUrlOrId = targetUrl,
+                    content = command.query ?: command.cleanedCommand,
+                    isTodo = isTodo
+                )
+                res.succeeded to res.message
+            }
+            CommandActionType.WEBHOOK -> {
+                val hook = _webhooks.value.firstOrNull { it.id == command.query }
+                if (hook == null) {
+                    false to "找不到對應的 Webhook 捷徑"
+                } else {
+                    val res = WebhookClient.fireWebhook(hook, command.rawTranscript)
+                    res.succeeded to res.message
+                }
+            }
+            else -> intentDispatcher.dispatch(command) to null
         }
     }
 

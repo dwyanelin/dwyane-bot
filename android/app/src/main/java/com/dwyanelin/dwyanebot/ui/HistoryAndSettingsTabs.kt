@@ -140,12 +140,7 @@ fun HistoryTab(
 @Composable
 fun SettingsAndGuideTab(
     uiState: SettingsUiState,
-    onUpdateSettings: (AppSettings, String?) -> Unit,
-    onApplyApiKey: (String) -> Unit,
-    onRemoveApiKey: () -> Unit,
-    onOpenAccessibilitySettings: () -> Unit,
-    onOpenSecuritySettings: () -> Unit,
-    onCheckOrInstallUpdate: () -> Unit
+    callbacks: SettingsCallbacks
 ) {
     val settings = uiState.settings
     var wakeWordsDraft by remember(settings.wakePhrases) {
@@ -159,29 +154,65 @@ fun SettingsAndGuideTab(
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        SmartUnlockGuideCard(onOpenSecuritySettings = onOpenSecuritySettings)
+        SmartUnlockGuideCard(onOpenSecuritySettings = callbacks.onOpenSecuritySettings)
+
+        NotionIntegrationCard(
+            notionTokenState = uiState.notionTokenState,
+            settings = settings,
+            onApplyToken = callbacks.onApplyNotionToken,
+            onRemoveToken = callbacks.onRemoveNotionToken,
+            onSaveTargets = { todoUrl, ideaUrl ->
+                callbacks.onUpdateSettings(
+                    settings.copy(notionTodoTarget = todoUrl, notionIdeaTarget = ideaUrl),
+                    "已儲存 Notion 目標網址"
+                )
+            }
+        )
+
+        MediaDefaultsCard(
+            settings = settings,
+            installedApps = uiState.installedApps,
+            onSelectVideoPackage = { pkg, name ->
+                callbacks.onUpdateSettings(
+                    settings.copy(defaultVideoPackage = pkg),
+                    "已將預設影片 App 設為 $name"
+                )
+            },
+            onSelectMusicPackage = { pkg, name ->
+                callbacks.onUpdateSettings(
+                    settings.copy(defaultMusicPackage = pkg),
+                    "已將預設音樂 App 設為 $name"
+                )
+            }
+        )
 
         GeminiKeyCard(
             apiKeyState = uiState.apiKeyState,
             selectedModel = settings.geminiModel,
             onSelectModel = { model ->
-                onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
+                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
             },
-            onApplyKey = onApplyApiKey,
-            onRemoveKey = onRemoveApiKey
+            onApplyKey = callbacks.onApplyApiKey,
+            onRemoveKey = callbacks.onRemoveApiKey
         )
 
         AudioEngineSettingsCard(
             settings = settings,
             hasGeminiKey = uiState.apiKeyState.isApplied,
-            onUpdateSettings = { updated -> onUpdateSettings(updated, null) }
+            onUpdateSettings = { updated -> callbacks.onUpdateSettings(updated, null) }
+        )
+
+        WebhookShortcutsCard(
+            webhooks = uiState.webhooks,
+            onSaveWebhooks = callbacks.onSaveWebhooks,
+            onTestWebhook = callbacks.onTestWebhook
         )
 
         SettingToggleCard(
             title = "語音播報回饋 (TTS)",
             subtitle = "不看螢幕也能聽見 Dwyane 回報執行進度",
             checked = settings.ttsEnabled,
-            onCheckedChange = { onUpdateSettings(settings.copy(ttsEnabled = it), null) }
+            onCheckedChange = { callbacks.onUpdateSettings(settings.copy(ttsEnabled = it), null) }
         )
 
         SettingToggleCard(
@@ -189,7 +220,7 @@ fun SettingsAndGuideTab(
             subtitle = "撥打電話或傳送訊息前保留 3 秒緩衝，防止背景雜音誤觸",
             checked = settings.safetyConfirmationEnabled,
             onCheckedChange = {
-                onUpdateSettings(settings.copy(safetyConfirmationEnabled = it), null)
+                callbacks.onUpdateSettings(settings.copy(safetyConfirmationEnabled = it), null)
             }
         )
 
@@ -197,9 +228,9 @@ fun SettingsAndGuideTab(
             enabledInPrefs = settings.autoAccessibilityEnabled,
             serviceActive = uiState.accessibilityActive,
             onTogglePref = {
-                onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
+                callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
             },
-            onOpenSettings = onOpenAccessibilitySettings
+            onOpenSettings = callbacks.onOpenAccessibilitySettings
         )
 
         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -219,7 +250,10 @@ fun SettingsAndGuideTab(
                             .map { it.trim() }
                             .filter { it.isNotEmpty() }
                         if (parsed.isNotEmpty()) {
-                            onUpdateSettings(settings.copy(wakePhrases = parsed), "已儲存自訂喚醒詞")
+                            callbacks.onUpdateSettings(
+                                settings.copy(wakePhrases = parsed),
+                                "已儲存自訂喚醒詞"
+                            )
                         }
                     }
                 ) {
@@ -230,7 +264,7 @@ fun SettingsAndGuideTab(
 
         AppVersionUpdateCard(
             updateState = uiState.updateState,
-            onCheckOrInstallUpdate = onCheckOrInstallUpdate
+            onCheckOrInstallUpdate = callbacks.onCheckOrInstallUpdate
         )
     }
 }

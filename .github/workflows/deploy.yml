@@ -93,20 +93,22 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.5.3.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.5.3.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.0.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.0.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.5.3
+      - name: Publish Signed APK to GitHub Release v2.0.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.5.3 — 本地語音避讓／恢復狀態即時同步 ＋ 移除 Gemini 4 Neon 選項
+          NOTES="## Dwyane Bot v2.0.0 — Notion 官方 API 背景直寫 ＋ RVX 影音路由 ＋ 帶標籤鬧鐘 ＋ 本機控制／Webhook
 
-          ### 本次修復與精簡
-          - **修復本地語音 UI 狀態卡在「背景影音避讓」Bug**：當背景 YouTube 停止播放、系統語音引擎自動恢復聆聽時，介面與引擎標籤會立即切回「本地語音待命中（可正常使用）」，並排除 App 自身 TTS 語音播報誤判成背景影音播放的情況。
-          - **移除無免費額度的 \`gemini-4-neon\` 模型選項**：Android 與 Web 設定頁同步移除 \`gemini-4-neon\`（舊設定會自動遷移至 \`gemini-transcribe-1\`）。
+          ### 本次 V2 重大升級
+          - **Notion 官方 API 雙目標自適應直寫**：在設定頁驗證 Notion Token 並貼上「To-Do」與「靈感」頁面或資料庫網址，開口說「打開 Notion 紀錄我等等要去藥局的 To-Do List」或「存靈感進 Notion…」，0.5 秒在背景自動辨識 Page（加勾選框／清單）或 Database（自動對齊 Title 欄位新增一筆），不跳離目前畫面！
+          - **帶自訂提醒標籤的語音鬧鐘**：說「定個下午 5 點的鬧鐘提醒我要去蝦皮店到店」，自動將「要去蝦皮店到店」寫入系統鬧鐘標籤。
+          - **RVX / RVX Music 完整支援與預設影音切換**：自動掃描手機已安裝的 RVX、RVX Music、ReVanced、YouTube、Spotify，設定頁一鍵選預設影片／音樂 App，並支援語音即時指定「用 RVX 播放…」。
+          - **本機系統控制 ＋ 智慧家電 Webhook 介面**：直接控制音量／百分比／靜音、手電筒、勿擾模式，快速開啟熱點／飛航／藍牙／Wi-Fi 設定，並新增通用 Webhook 語音捷徑（相容 Home Assistant / IFTTT / Make / n8n）。
 
           ### 手機一鍵下載
           - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 App 內一鍵自動更新。
@@ -117,12 +119,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.5.3 >/dev/null 2>&1; then
-            gh release upload v1.5.3 dwyane-bot.apk dwyane-bot-v1.5.3.apk SHA256SUMS.txt --clobber
-            gh release edit v1.5.3 --notes "$NOTES" --latest
+          if gh release view v2.0.0 >/dev/null 2>&1; then
+            gh release upload v2.0.0 dwyane-bot.apk dwyane-bot-v2.0.0.apk SHA256SUMS.txt --clobber
+            gh release edit v2.0.0 --notes "$NOTES" --latest
           else
-            gh release create v1.5.3 dwyane-bot.apk dwyane-bot-v1.5.3.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.5.3 (Local Speech UI State Recovery & Remove Neon)" \
+            gh release create v2.0.0 dwyane-bot.apk dwyane-bot-v2.0.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.0.0 (Notion API, RVX Routing, Alarm Labels & Device Control)" \
               --notes "$NOTES" \
               --latest
           fi

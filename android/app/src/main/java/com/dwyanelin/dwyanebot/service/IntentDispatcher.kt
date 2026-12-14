@@ -27,6 +27,9 @@ class IntentDispatcher(context: Context) {
             CommandActionType.ASK_AI -> dispatchAskAi(command)
             CommandActionType.OPEN_APP -> dispatchOpenApp(command)
             CommandActionType.WEB_SEARCH -> dispatchWebSearch(command.query ?: command.cleanedCommand)
+            CommandActionType.DEVICE_CONTROL -> DeviceControlExecutor(appContext).execute(command)
+            CommandActionType.NOTION_WRITE,
+            CommandActionType.WEBHOOK -> true
         }
     }
 
@@ -43,10 +46,11 @@ class IntentDispatcher(context: Context) {
     private fun dispatchAlarm(command: ParsedCommand): Boolean {
         val hour = command.hour ?: 7
         val minute = command.minute ?: 0
+        val label = command.query?.takeIf { it.isNotBlank() } ?: "Dwyane 語音鬧鐘"
         val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
             putExtra(AlarmClock.EXTRA_HOUR, hour)
             putExtra(AlarmClock.EXTRA_MINUTES, minute)
-            putExtra(AlarmClock.EXTRA_MESSAGE, "Dwyane 語音鬧鐘")
+            putExtra(AlarmClock.EXTRA_MESSAGE, label)
             putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         }
         return startSafely(intent)
@@ -76,45 +80,39 @@ class IntentDispatcher(context: Context) {
     private fun dispatchMediaSearch(command: ParsedCommand): Boolean {
         val query = command.query ?: command.cleanedCommand
         val encoded = Uri.encode(query)
+        val pkg = command.targetPackage.orEmpty()
 
-        if (command.targetPackage == "com.google.android.apps.youtube.music") {
-            if (dispatchDirectMediaPlay(query, "com.google.android.apps.youtube.music")) {
-                return true
-            }
+        val isYtMusicFamily = pkg == "com.google.android.apps.youtube.music" ||
+            pkg.contains("youtube.music")
+        if (isYtMusicFamily) {
+            if (dispatchDirectMediaPlay(query, pkg)) return true
             val ytMusicSearch = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://music.youtube.com/search?q=$encoded")
-            ).apply {
-                setPackage("com.google.android.apps.youtube.music")
-            }
+            ).apply { setPackage(pkg) }
             if (startSafely(ytMusicSearch)) return true
             return startSafely(
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$encoded"))
             )
         }
 
-        if (command.targetPackage == "com.spotify.music") {
-            if (dispatchDirectMediaPlay(query, "com.spotify.music")) {
-                return true
-            }
+        if (pkg == "com.spotify.music") {
+            if (dispatchDirectMediaPlay(query, pkg)) return true
             val spotifyIntent = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("spotify:search:$encoded")
-            ).apply {
-                setPackage("com.spotify.music")
-            }
+            ).apply { setPackage(pkg) }
             if (startSafely(spotifyIntent)) return true
             return startSafely(
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://open.spotify.com/search/$encoded"))
             )
         }
 
+        val targetVideoPkg = pkg.ifBlank { "com.google.android.youtube" }
         val ytSearchIntent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=$encoded")
-        ).apply {
-            setPackage("com.google.android.youtube")
-        }
+        ).apply { setPackage(targetVideoPkg) }
         if (startSafely(ytSearchIntent)) return true
 
         return startSafely(

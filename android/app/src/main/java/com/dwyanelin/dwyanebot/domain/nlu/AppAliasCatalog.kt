@@ -8,9 +8,34 @@ object AppAliasCatalog {
         InstalledAppInfo("LINE", "jp.naver.line.android", listOf("line", "賴", "頼", "line訊息")),
         InstalledAppInfo("YouTube", "com.google.android.youtube", listOf("youtube", "yt", "油管")),
         InstalledAppInfo(
+            "RVX (YouTube)",
+            "app.rvx.android.youtube",
+            listOf("rvx", "rvx youtube", "revanced extended")
+        ),
+        InstalledAppInfo(
+            "ReVanced YouTube",
+            "app.revanced.android.youtube",
+            listOf("revanced", "revanced youtube")
+        ),
+        InstalledAppInfo(
             "YouTube Music",
             "com.google.android.apps.youtube.music",
             listOf("youtube music", "yt music", "音樂")
+        ),
+        InstalledAppInfo(
+            "RVX Music",
+            "app.rvx.android.apps.youtube.music",
+            listOf("rvx music", "rvx音樂", "revanced extended music")
+        ),
+        InstalledAppInfo(
+            "ReVanced Music",
+            "app.revanced.android.apps.youtube.music",
+            listOf("revanced music", "revanced音樂")
+        ),
+        InstalledAppInfo(
+            "Notion",
+            "notion.id",
+            listOf("notion", "筆記", "待辦", "todo")
         ),
         InstalledAppInfo(
             "Google Maps",
@@ -112,5 +137,42 @@ object AppAliasCatalog {
             }
         }
         return byPkg.values.toList()
+    }
+
+    val knownVideoPackages: Set<String> = setOf(
+        "app.rvx.android.youtube",
+        "app.revanced.android.youtube",
+        "com.google.android.youtube"
+    )
+
+    val knownMusicPackages: Set<String> = setOf(
+        "app.rvx.android.apps.youtube.music",
+        "app.revanced.android.apps.youtube.music",
+        "com.google.android.apps.youtube.music",
+        "com.spotify.music"
+    )
+
+    fun detectInstalledVideoApps(installedApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
+        val detected = installedApps.filter { app ->
+            val pkg = app.packageName.lowercase()
+            val name = app.appName.lowercase()
+            val isNotMusic = !pkg.contains("music") && !name.contains("music")
+            app.packageName in knownVideoPackages ||
+                (isNotMusic && (pkg.contains("youtube") || name.contains("rvx")))
+        }
+        return detected.ifEmpty {
+            builtInApps.filter { it.packageName in knownVideoPackages }
+        }
+    }
+
+    fun detectInstalledMusicApps(installedApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
+        val detected = installedApps.filter { app ->
+            app.packageName in knownMusicPackages ||
+                app.packageName.contains("youtube.music", ignoreCase = true) ||
+                app.appName.contains("rvx music", ignoreCase = true)
+        }
+        return detected.ifEmpty {
+            builtInApps.filter { it.packageName in knownMusicPackages }
+        }
     }
 }

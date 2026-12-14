@@ -1,0 +1,408 @@
+package com.dwyanelin.dwyanebot.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import com.dwyanelin.dwyanebot.data.NotionClient
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
+import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
+import com.dwyanelin.dwyanebot.domain.nlu.AppAliasCatalog
+import com.dwyanelin.dwyanebot.service.ApiKeyUiState
+import java.util.UUID
+
+@Composable
+fun NotionIntegrationCard(
+    notionTokenState: ApiKeyUiState,
+    settings: AppSettings,
+    onApplyToken: (String) -> Unit,
+    onRemoveToken: () -> Unit,
+    onSaveTargets: (todoUrl: String, ideaUrl: String) -> Unit
+) {
+    var tokenDraft by remember { mutableStateOf("") }
+    var tokenVisible by remember { mutableStateOf(false) }
+    var todoUrlDraft by remember(settings.notionTodoTarget) {
+        mutableStateOf(settings.notionTodoTarget)
+    }
+    var ideaUrlDraft by remember(settings.notionIdeaTarget) {
+        mutableStateOf(settings.notionIdeaTarget)
+    }
+
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Notion 官方 API 背景直寫（To-Do & 靈感）", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "於 notion.so/profile/integrations 建立免費 Integration Token，" +
+                    "並在目標頁面右上角「Connections」加入授權，開口說「打開 Notion 紀錄去藥局的 To-Do」或「存靈感進 Notion…」即可 0.5 秒背景直寫！",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AnimatedContent(
+                targetState = notionTokenState.isApplied,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "notion_token_state"
+            ) { applied ->
+                if (applied) {
+                    VerifiedNotionTokenCard(
+                        maskedToken = notionTokenState.maskedKey,
+                        onRemove = {
+                            tokenDraft = ""
+                            onRemoveToken()
+                        }
+                    )
+                } else {
+                    NotionTokenInputForm(
+                        draft = tokenDraft,
+                        visible = tokenVisible,
+                        isValidating = notionTokenState.isValidating,
+                        errorMessage = notionTokenState.errorMessage,
+                        onDraftChange = { tokenDraft = it },
+                        onToggleVisibility = { tokenVisible = !tokenVisible },
+                        onApply = { onApplyToken(tokenDraft) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+            OutlinedTextField(
+                value = todoUrlDraft,
+                onValueChange = { todoUrlDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("To-Do 頁面或資料庫網址（自動辨識 Page / DB）") },
+                supportingText = {
+                    val idPreview = NotionClient.extractNotionId(todoUrlDraft)
+                    val hint = if (todoUrlDraft.isBlank()) {
+                        "直接貼上 Notion 頁面或 Database 分享連結即可"
+                    } else if (idPreview != null) {
+                        "已解析目標 ID：${idPreview.take(8)}…"
+                    } else {
+                        "無法解析 Notion 32 碼 ID，請確認連結完整"
+                    }
+                    Text(hint)
+                }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = ideaUrlDraft,
+                onValueChange = { ideaUrlDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("靈感筆記頁面或資料庫網址（選填，留空則共用 To-Do）") }
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(
+                onClick = { onSaveTargets(todoUrlDraft.trim(), ideaUrlDraft.trim()) },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("儲存 Notion 目標網址")
+            }
+        }
+    }
+}
+
+@Composable
+private fun VerifiedNotionTokenCard(
+    maskedToken: String,
+    onRemove: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = Color(0xFF0C2A25),
+        border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
+        tonalElevation = 2.dp
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = Icons.Default.VerifiedUser,
+                contentDescription = "已驗證",
+                tint = Color(0xFF34D399),
+                modifier = Modifier.size(24.dp)
+            )
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "Notion Token 已驗證套用",
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = Color(0xFFD1FAE5)
+                )
+                Text(
+                    text = maskedToken,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = Color(0xFFA7F3D0)
+                )
+            }
+            IconButton(onClick = onRemove) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "移除 Notion Token",
+                    tint = Color(0xFFA7F3D0)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun NotionTokenInputForm(
+    draft: String,
+    visible: Boolean,
+    isValidating: Boolean,
+    errorMessage: String?,
+    onDraftChange: (String) -> Unit,
+    onToggleVisibility: () -> Unit,
+    onApply: () -> Unit
+) {
+    Column {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = onDraftChange,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            singleLine = true,
+            enabled = !isValidating,
+            isError = errorMessage != null,
+            visualTransformation = if (visible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            label = { Text("貼上 Notion Internal Integration Secret (ntn_...)") },
+            supportingText = if (errorMessage != null) {
+                { Text(text = errorMessage, color = MaterialTheme.colorScheme.error) }
+            } else {
+                null
+            },
+            trailingIcon = {
+                IconButton(onClick = onToggleVisibility) {
+                    Icon(
+                        imageVector = if (visible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                        contentDescription = if (visible) "隱藏 Token" else "顯示 Token"
+                    )
+                }
+            }
+        )
+        Spacer(modifier = Modifier.height(8.dp))
+        Button(
+            onClick = onApply,
+            enabled = draft.isNotBlank() && !isValidating,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (isValidating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("正在向 Notion 驗證 Token…")
+            } else {
+                Text("驗證並套用 Notion Token")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun MediaDefaultsCard(
+    settings: AppSettings,
+    installedApps: List<InstalledAppInfo>,
+    onSelectVideoPackage: (String, String) -> Unit,
+    onSelectMusicPackage: (String, String) -> Unit
+) {
+    val videoApps = remember(installedApps) {
+        AppAliasCatalog.detectInstalledVideoApps(installedApps)
+    }
+    val musicApps = remember(installedApps) {
+        AppAliasCatalog.detectInstalledMusicApps(installedApps)
+    }
+
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("預設影音與音樂 App（支援 RVX / RVX Music）", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "已自動掃描你手機上的影音／音樂 App；語音說「播放…」時優先開啟所選 App，也可隨時喊「用 RVX 播…」指定覆寫。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("預設影片 App：", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                videoApps.forEach { app ->
+                    val selected = settings.defaultVideoPackage == app.packageName ||
+                        (settings.defaultVideoPackage.isBlank() && app.packageName == "com.google.android.youtube")
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectVideoPackage(app.packageName, app.appName) },
+                        label = { Text(app.appName) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Text("預設音樂 App：", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                musicApps.forEach { app ->
+                    val selected = settings.defaultMusicPackage == app.packageName ||
+                        (settings.defaultMusicPackage.isBlank() &&
+                            app.packageName == "com.google.android.apps.youtube.music")
+                    FilterChip(
+                        selected = selected,
+                        onClick = { onSelectMusicPackage(app.packageName, app.appName) },
+                        label = { Text(app.appName) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun WebhookShortcutsCard(
+    webhooks: List<WebhookShortcut>,
+    onSaveWebhooks: (List<WebhookShortcut>) -> Unit,
+    onTestWebhook: (WebhookShortcut) -> Unit
+) {
+    var phraseDraft by remember { mutableStateOf("") }
+    var urlDraft by remember { mutableStateOf("") }
+
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("智慧家電／自動化 Webhook 擴充介面", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "預留給 Home Assistant、IFTTT、Make 或 n8n：綁定語音觸發詞與 Webhook URL，說出口令即自動觸發。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            webhooks.forEach { hook ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "口令：${hook.triggerPhrase}", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = hook.url,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1
+                        )
+                    }
+                    IconButton(onClick = { onTestWebhook(hook) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "測試觸發")
+                    }
+                    IconButton(onClick = { onSaveWebhooks(webhooks.filterNot { it.id == hook.id }) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "刪除 Webhook")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = phraseDraft,
+                onValueChange = { phraseDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("語音觸發口令（例如：開客廳冷氣）") }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = urlDraft,
+                onValueChange = { urlDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("Webhook URL（https://...）") }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    if (phraseDraft.isNotBlank() && urlDraft.isNotBlank()) {
+                        val added = WebhookShortcut(
+                            id = UUID.randomUUID().toString(),
+                            triggerPhrase = phraseDraft.trim(),
+                            url = urlDraft.trim()
+                        )
+                        onSaveWebhooks(webhooks + added)
+                        phraseDraft = ""
+                        urlDraft = ""
+                    }
+                },
+                enabled = phraseDraft.isNotBlank() && urlDraft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("新增 Webhook 語音捷徑")
+            }
+        }
+    }
+}
