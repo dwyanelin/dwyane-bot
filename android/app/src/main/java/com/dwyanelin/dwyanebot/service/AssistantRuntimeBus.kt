@@ -3,17 +3,18 @@ package com.dwyanelin.dwyanebot.service
 import android.content.Context
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.data.AppUpdateManager
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.data.InstalledAppsProvider
 import com.dwyanelin.dwyanebot.data.NotionClient
 import com.dwyanelin.dwyanebot.data.PreferencesRepository
 import com.dwyanelin.dwyanebot.data.WebhookClient
+import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
+import com.dwyanelin.dwyanebot.domain.model.ContactAlias
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
@@ -23,7 +24,7 @@ import com.dwyanelin.dwyanebot.domain.nlu.CompoundCommandPlanner
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
 import com.dwyanelin.dwyanebot.domain.nlu.PlannedCommandStep
 import com.dwyanelin.dwyanebot.domain.nlu.SafetyGatePolicy
-import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
+import com.dwyanelin.dwyanebot.BuildConfig
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -35,26 +36,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.util.Locale
 import java.util.UUID
-
-data class PendingConfirmation(
-    val command: ParsedCommand,
-    val secondsRemaining: Int
-)
-
-data class AppUpdateUiState(
-    val currentVersion: String = BuildConfig.VERSION_NAME,
-    val availableUpdate: AppUpdateInfo? = null,
-    val isChecking: Boolean = false,
-    val downloadProgress: Int? = null,
-    val statusMessage: String? = null
-)
-
-data class ApiKeyUiState(
-    val isApplied: Boolean = false,
-    val maskedKey: String = "",
-    val isValidating: Boolean = false,
-    val errorMessage: String? = null
-)
 
 object AssistantRuntimeBus {
 
@@ -100,6 +81,8 @@ object AssistantRuntimeBus {
     private val _pendingUiAutomation = MutableStateFlow<UiAutomationTask?>(null)
     val pendingUiAutomation: StateFlow<UiAutomationTask?> = _pendingUiAutomation.asStateFlow()
 
+    private val _pendingMultiStepWorkflow = MutableStateFlow<MultiStepUiWorkflow?>(null)
+
     private val _statusBanner = MutableStateFlow<String?>(null)
     val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
 
@@ -118,6 +101,9 @@ object AssistantRuntimeBus {
     private val _webhooks = MutableStateFlow<List<WebhookShortcut>>(emptyList())
     val webhooks: StateFlow<List<WebhookShortcut>> = _webhooks.asStateFlow()
 
+    private val _contactAliases = MutableStateFlow<List<ContactAlias>>(emptyList())
+    val contactAliases: StateFlow<List<ContactAlias>> = _contactAliases.asStateFlow()
+
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
@@ -132,6 +118,7 @@ object AssistantRuntimeBus {
         _macros.value = preferencesRepository.loadMacros()
         _history.value = preferencesRepository.loadHistory()
         _webhooks.value = preferencesRepository.loadWebhooks()
+        _contactAliases.value = preferencesRepository.loadContactAliases()
         refreshApiKeyState()
         refreshNotionTokenState()
 
@@ -161,6 +148,35 @@ object AssistantRuntimeBus {
 
     fun showSnackbar(message: String) {
         _snackbarMessage.value = message
+    }
+
+    fun updateStatusBanner(message: String) {
+        _statusBanner.value = message
+    }
+
+    fun saveContactAliases(updated: List<ContactAlias>) {
+        _contactAliases.value = updated
+        preferencesRepository.saveContactAliases(updated)
+    }
+
+    fun enqueueMultiStepWorkflow(workflow: MultiStepUiWorkflow?) {
+        _pendingMultiStepWorkflow.value = workflow
+    }
+
+    fun hasPendingMultiStepWorkflow(): Boolean {
+        val wf = _pendingMultiStepWorkflow.value ?: return false
+        return System.currentTimeMillis() <= wf.expiresAtEpochMs
+    }
+
+    fun consumeMultiStepWorkflowIfValid(packageName: String): MultiStepUiWorkflow? {
+        val wf = _pendingMultiStepWorkflow.value ?: return null
+        if (System.currentTimeMillis() > wf.expiresAtEpochMs) {
+            _pendingMultiStepWorkflow.value = null
+            return null
+        }
+        if (wf.targetPackage != packageName) return null
+        _pendingMultiStepWorkflow.value = null
+        return wf
     }
 
     fun refreshApiKeyState() {
@@ -397,7 +413,8 @@ object AssistantRuntimeBus {
                 installedApps = _installedApps.value,
                 nowEpochMs = startMs,
                 settings = _settings.value,
-                webhooks = _webhooks.value
+                webhooks = _webhooks.value,
+                contactAliases = _contactAliases.value
             )
 
             if (plannedSteps.size > 1) {
@@ -411,7 +428,8 @@ object AssistantRuntimeBus {
                 installedApps = _installedApps.value,
                 nowEpochMs = startMs,
                 settings = _settings.value,
-                webhooks = _webhooks.value
+                webhooks = _webhooks.value,
+                contactAliases = _contactAliases.value
             )
 
             val apiKey = preferencesRepository.getGeminiApiKey()
@@ -454,12 +472,14 @@ object AssistantRuntimeBus {
         for (step in steps) {
             val cmd = step.command
             _lastParsedCommand.value = cmd
-            if (_settings.value.autoAccessibilityEnabled && cmd.uiAutomationTask != null) {
-                enqueueUiAutomation(
-                    cmd.uiAutomationTask.copy(expiresAtEpochMs = System.currentTimeMillis() + 8_000L)
-                )
-            }
-            val (stepOk, _) = dispatchCommandAsync(cmd)
+            prepareAccessibilityAutomation(cmd)
+            val (stepOk, _) = CommandExecutionCoordinator.dispatchCommandAsync(
+                command = cmd,
+                settings = _settings.value,
+                webhooks = _webhooks.value,
+                preferencesRepository = preferencesRepository,
+                intentDispatcher = intentDispatcher
+            )
             if (!stepOk) {
                 allOk = false
             }
@@ -536,15 +556,15 @@ object AssistantRuntimeBus {
                 speakIfEnabled(command.spokenReply)
             }
 
-            if (_settings.value.autoAccessibilityEnabled && command.uiAutomationTask != null) {
-                enqueueUiAutomation(
-                    command.uiAutomationTask.copy(
-                        expiresAtEpochMs = System.currentTimeMillis() + 8_000L
-                    )
-                )
-            }
+            prepareAccessibilityAutomation(command)
 
-            val (ok, resultBanner) = dispatchCommandAsync(command)
+            val (ok, resultBanner) = CommandExecutionCoordinator.dispatchCommandAsync(
+                command = command,
+                settings = _settings.value,
+                webhooks = _webhooks.value,
+                preferencesRepository = preferencesRepository,
+                intentDispatcher = intentDispatcher
+            )
             val resolvedReply = resultBanner ?: if (ok) {
                 command.spokenReply
             } else {
@@ -576,33 +596,22 @@ object AssistantRuntimeBus {
         }
     }
 
-    private suspend fun dispatchCommandAsync(command: ParsedCommand): Pair<Boolean, String?> {
-        return when (command.actionType) {
-            CommandActionType.NOTION_WRITE -> {
-                val isTodo = command.targetAppName != LocalIntentParser.NOTION_TARGET_IDEA
-                val targetUrl = if (isTodo) {
-                    _settings.value.notionTodoTarget
-                } else {
-                    _settings.value.notionIdeaTarget.ifBlank { _settings.value.notionTodoTarget }
-                }
-                val res = NotionClient.appendItem(
-                    token = preferencesRepository.getNotionToken(),
-                    targetUrlOrId = targetUrl,
-                    content = command.query ?: command.cleanedCommand,
-                    isTodo = isTodo
+    private fun prepareAccessibilityAutomation(command: ParsedCommand) {
+        val workflow = CommandExecutionCoordinator.buildWorkflowForCommand(command)
+        if (workflow != null) {
+            if (isAccessibilityServiceEnabled()) {
+                enqueueMultiStepWorkflow(workflow)
+            } else {
+                showSnackbar("尚未開啟系統無障礙服務，已先開啟目標 App（啟用後即可全自動操作）")
+            }
+            return
+        }
+        if (_settings.value.autoAccessibilityEnabled && command.uiAutomationTask != null) {
+            enqueueUiAutomation(
+                command.uiAutomationTask.copy(
+                    expiresAtEpochMs = System.currentTimeMillis() + 8_000L
                 )
-                res.succeeded to res.message
-            }
-            CommandActionType.WEBHOOK -> {
-                val hook = _webhooks.value.firstOrNull { it.id == command.query }
-                if (hook == null) {
-                    false to "找不到對應的 Webhook 捷徑"
-                } else {
-                    val res = WebhookClient.fireWebhook(hook, command.rawTranscript)
-                    res.succeeded to res.message
-                }
-            }
-            else -> intentDispatcher.dispatch(command) to null
+            )
         }
     }
 

@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import com.dwyanelin.dwyanebot.data.NotionClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
+import com.dwyanelin.dwyanebot.domain.model.ContactAlias
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 import com.dwyanelin.dwyanebot.domain.nlu.AppAliasCatalog
@@ -402,6 +403,107 @@ fun WebhookShortcutsCard(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("新增 Webhook 語音捷徑")
+            }
+        }
+    }
+}
+
+@Composable
+fun ContactAliasesCard(
+    aliases: List<ContactAlias>,
+    onSaveAliases: (List<ContactAlias>) -> Unit
+) {
+    var spokenDraft by remember { mutableStateOf("") }
+    var igDraft by remember { mutableStateOf("") }
+    var lineDraft by remember { mutableStateOf("") }
+
+    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("IG / LINE 常用聯絡人別名表", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "把語音稱呼（例如 Stacy）對應到精準的 IG 帳號或 LINE 顯示名稱，喊「打開 IG 跟 Stacy 說我快到了」100% 不會搜錯人！",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+
+            aliases.forEach { alias ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = alias.spokenName, fontWeight = FontWeight.SemiBold)
+                        val detail = buildString {
+                            if (alias.instagramHandle.isNotBlank()) append("IG: ${alias.instagramHandle}")
+                            if (alias.instagramHandle.isNotBlank() && alias.lineDisplayName.isNotBlank()) {
+                                append(" · ")
+                            }
+                            if (alias.lineDisplayName.isNotBlank()) append("LINE: ${alias.lineDisplayName}")
+                        }.ifBlank { "使用原名稱搜尋" }
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    IconButton(onClick = { onSaveAliases(aliases.filterNot { it.id == alias.id }) }) {
+                        Icon(Icons.Default.Delete, contentDescription = "刪除聯絡人別名")
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = spokenDraft,
+                onValueChange = { spokenDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("語音稱呼（例如：Stacy）") }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = igDraft,
+                onValueChange = { igDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("IG 帳號或顯示名稱（例如：stacy_chen99）") }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedTextField(
+                value = lineDraft,
+                onValueChange = { lineDraft = it },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                singleLine = true,
+                label = { Text("LINE 顯示名稱（選填，例如：Stacy Lin）") }
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    if (spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank())) {
+                        val added = ContactAlias(
+                            id = UUID.randomUUID().toString(),
+                            spokenName = spokenDraft.trim(),
+                            instagramHandle = igDraft.trim().removePrefix("@"),
+                            lineDisplayName = lineDraft.trim()
+                        )
+                        onSaveAliases(aliases + added)
+                        spokenDraft = ""
+                        igDraft = ""
+                        lineDraft = ""
+                    }
+                },
+                enabled = spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank()),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text("新增聯絡人對應")
             }
         }
     }

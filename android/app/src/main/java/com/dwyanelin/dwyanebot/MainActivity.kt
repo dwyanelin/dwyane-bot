@@ -41,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
 import com.dwyanelin.dwyanebot.service.AssistantRuntimeBus
+import com.dwyanelin.dwyanebot.service.DwyaneAccessibilityService
 import com.dwyanelin.dwyanebot.service.VoiceStandbyService
 import com.dwyanelin.dwyanebot.ui.CommandCenterTab
 import com.dwyanelin.dwyanebot.ui.CommandCenterUiState
@@ -135,6 +136,7 @@ private fun DwyaneBotAppRoot(
     val apiKeyState by AssistantRuntimeBus.apiKeyState.collectAsState()
     val notionTokenState by AssistantRuntimeBus.notionTokenState.collectAsState()
     val webhooks by AssistantRuntimeBus.webhooks.collectAsState()
+    val contactAliases by AssistantRuntimeBus.contactAliases.collectAsState()
     val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -237,6 +239,7 @@ private fun DwyaneBotAppRoot(
                         notionTokenState = notionTokenState,
                         installedApps = installedApps,
                         webhooks = webhooks,
+                        contactAliases = contactAliases,
                         updateState = updateState
                     )
                 )
@@ -284,6 +287,20 @@ private fun SettingsTabHost(
             },
             onTestWebhook = { hook ->
                 AssistantRuntimeBus.testWebhook(hook)
+            },
+            onSaveContactAliases = { updated ->
+                AssistantRuntimeBus.saveContactAliases(updated)
+                AssistantRuntimeBus.showSnackbar("已更新聯絡人別名對應表")
+            },
+            onCaptureUiSnapshot = {
+                val started = DwyaneAccessibilityService.requestDelayedUiSnapshot()
+                AssistantRuntimeBus.showSnackbar(
+                    if (started) {
+                        "請在 5 秒內切到目標 App，系統將自動擷取元件並複製到剪貼簿"
+                    } else {
+                        "無障礙服務尚未就緒，請先確認已啟用"
+                    }
+                )
             },
             onOpenAccessibilitySettings = {
                 activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))

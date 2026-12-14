@@ -2,6 +2,7 @@ package com.dwyanelin.dwyanebot.domain.nlu
 
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.ContactAlias
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
@@ -35,7 +36,10 @@ object CompoundCommandPlanner {
             .map { it.trim().trimStart('，', ',', '、', '再') }
             .filter { it.length >= 2 }
 
-        val finalParts = if (parts.size >= 2) parts else listOf(expanded)
+        val isSortModifierTail = parts.size == 2 &&
+            listOf("排序", "熱銷", "月銷", "銷量").any { parts[1].contains(it) } &&
+            expanded.contains("蝦皮")
+        val finalParts = if (parts.size >= 2 && !isSortModifierTail) parts else listOf(expanded)
         return finalParts to (matchedMacro != null)
     }
 
@@ -45,7 +49,8 @@ object CompoundCommandPlanner {
         installedApps: List<InstalledAppInfo> = emptyList(),
         nowEpochMs: Long = System.currentTimeMillis(),
         settings: AppSettings = AppSettings(),
-        webhooks: List<WebhookShortcut> = emptyList()
+        webhooks: List<WebhookShortcut> = emptyList(),
+        contactAliases: List<ContactAlias> = emptyList()
     ): List<PlannedCommandStep> {
         val (clauses, fromMacro) = splitClauses(rawTranscript, macros)
         if (clauses.isEmpty()) return emptyList()
@@ -57,7 +62,8 @@ object CompoundCommandPlanner {
                 installedApps = installedApps,
                 nowEpochMs = nowEpochMs,
                 settings = settings,
-                webhooks = webhooks
+                webhooks = webhooks,
+                contactAliases = contactAliases
             )
             if (fromMacro) cmd.copy(sourceEngine = "MACRO") else cmd
         }

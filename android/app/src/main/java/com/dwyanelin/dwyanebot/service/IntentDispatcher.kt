@@ -145,7 +145,13 @@ class IntentDispatcher(context: Context) {
 
     private fun dispatchMessage(command: ParsedCommand): Boolean {
         val pkg = command.targetPackage
+        if (pkg == "com.instagram.android") {
+            if (launchPackageByName(pkg)) return true
+        }
         if (pkg == "jp.naver.line.android") {
+            if (AssistantRuntimeBus.hasPendingMultiStepWorkflow() && launchPackageByName(pkg)) {
+                return true
+            }
             val body = command.messageBody
             if (!body.isNullOrBlank()) {
                 val shareLine = Intent(

@@ -1,30 +1,180 @@
 package com.dwyanelin.dwyanebot.service
 
 import android.accessibilityservice.AccessibilityService
-import android.os.Bundle
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
+import com.dwyanelin.dwyanebot.domain.automation.UiStepAction
+import com.dwyanelin.dwyanebot.domain.automation.UiStepRule
 
 class DwyaneAccessibilityService : AccessibilityService() {
 
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private var activeWorkflow: MultiStepUiWorkflow? = null
+    private var currentStepIndex = 0
+    private var stepStartedAtMs = 0L
+    private var nextAllowedStepAtMs = 0L
+
+    private val workflowTick = object : Runnable {
+        override fun run() {
+            if (activeWorkflow != null) {
+                advanceActiveWorkflow()
+                if (activeWorkflow != null) {
+                    mainHandler.postDelayed(this, 350L)
+                }
+            }
+        }
+    }
+
+    override fun onServiceConnected() {
+        super.onServiceConnected()
+        instance = this
+    }
+
+    override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
+        if (instance === this) instance = null
+        super.onDestroy()
+    }
+
+    override fun onInterrupt() = Unit
+
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
+
+        if (activeWorkflow == null) {
+            val queuedWorkflow = AssistantRuntimeBus.consumeMultiStepWorkflowIfValid(pkg)
+            if (queuedWorkflow != null) {
+                startWorkflow(queuedWorkflow)
+                return
+            }
+        } else if (activeWorkflow?.targetPackage == pkg) {
+            advanceActiveWorkflow()
+            return
+        }
+
+        handleLegacySingleStepTask(pkg)
+    }
+
+    fun scheduleUiSnapshotCapture(delayMs: Long = 5_000L) {
+        mainHandler.postDelayed({
+            val root = rootInActiveWindow
+            val pkg = root?.packageName?.toString() ?: "unknown"
+            val report = AccessibilityNodeMatcher.captureRedactedUiSnapshot(root, pkg)
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            clipboard?.setPrimaryClip(ClipData.newPlainText("Dwyane UI Snapshot", report))
+            AssistantRuntimeBus.showSnackbar("已擷取 $pkg 畫面元件結構並複製到剪貼簿！")
+            AssistantRuntimeBus.speakIfEnabled("已複製目前畫面元件結構")
+        }, delayMs)
+    }
+
+    private fun startWorkflow(workflow: MultiStepUiWorkflow) {
+        activeWorkflow = workflow
+        currentStepIndex = 0
+        stepStartedAtMs = System.currentTimeMillis()
+        nextAllowedStepAtMs = stepStartedAtMs + 450L
+        AssistantRuntimeBus.updateStatusBanner("開始執行自動化：${workflow.label}")
+        mainHandler.removeCallbacks(workflowTick)
+        mainHandler.postDelayed(workflowTick, 450L)
+    }
+
+    private fun advanceActiveWorkflow() {
+        val workflow = activeWorkflow ?: return
+        val now = System.currentTimeMillis()
+        if (now > workflow.expiresAtEpochMs) {
+            finishWorkflow(succeeded = false, reason = "${workflow.label} 執行逾時，已安全停止")
+            return
+        }
+        if (now < nextAllowedStepAtMs) return
+
+        val step = workflow.steps.getOrNull(currentStepIndex) ?: run {
+            finishWorkflow(succeeded = true, reason = "已完成：${workflow.label}")
+            return
+        }
+
+        val root = rootInActiveWindow ?: return
+        if (root.packageName?.toString() != workflow.targetPackage) return
+
+        val stepSucceeded = executeStep(root, step)
+        if (stepSucceeded) {
+            currentStepIndex++
+            stepStartedAtMs = now
+            nextAllowedStepAtMs = now + step.settleDelayMs
+            if (currentStepIndex >= workflow.steps.size) {
+                finishWorkflow(succeeded = true, reason = "已完成：${workflow.label}")
+            } else {
+                val next = workflow.steps[currentStepIndex]
+                AssistantRuntimeBus.updateStatusBanner(
+                    "步驟 ${currentStepIndex + 1}/${workflow.steps.size}：${next.description}"
+                )
+            }
+            return
+        }
+
+        if (now - stepStartedAtMs > step.maxWaitMs) {
+            if (step.optional) {
+                currentStepIndex++
+                stepStartedAtMs = now
+                nextAllowedStepAtMs = now + 200L
+            } else {
+                finishWorkflow(
+                    succeeded = false,
+                    reason = "步驟「${step.description}」未找到對應按鈕（可至設定頁擷取畫面元件對齊）"
+                )
+            }
+        }
+    }
+
+    private fun executeStep(root: AccessibilityNodeInfo, step: UiStepRule): Boolean {
+        return when (step.action) {
+            UiStepAction.CLICK_NODE,
+            UiStepAction.CLICK_OPTIONAL -> {
+                val target = AccessibilityNodeMatcher.findMatchingNode(root, step) ?: return false
+                AccessibilityNodeMatcher.clickNodeOrAncestor(this, target)
+            }
+            UiStepAction.INPUT_TEXT -> {
+                val payload = step.textPayload ?: return false
+                val editable = AccessibilityNodeMatcher.findEditableNode(root, step) ?: return false
+                AccessibilityNodeMatcher.injectText(editable, payload)
+            }
+            UiStepAction.SUBMIT_SEARCH -> {
+                AccessibilityNodeMatcher.submitImeOrClick(this, root, step)
+            }
+            UiStepAction.CLICK_RESULT_TEXT -> {
+                val needle = step.textPayload ?: return false
+                val target = AccessibilityNodeMatcher.findResultNodeByText(root, needle) ?: return false
+                AccessibilityNodeMatcher.clickNodeOrAncestor(this, target)
+            }
+        }
+    }
+
+    private fun finishWorkflow(succeeded: Boolean, reason: String) {
+        activeWorkflow = null
+        currentStepIndex = 0
+        mainHandler.removeCallbacks(workflowTick)
+        AssistantRuntimeBus.updateStatusBanner(reason)
+        if (succeeded) {
+            AssistantRuntimeBus.speakIfEnabled(reason)
+        }
+    }
+
+    private fun handleLegacySingleStepTask(pkg: String) {
         val task = AssistantRuntimeBus.consumeUiAutomationIfValid(pkg) ?: return
         val root = rootInActiveWindow ?: return
 
         val textToInject = task.searchQuery ?: task.inputText
         if (textToInject != null) {
-            val editableNode = findEditableOrSearchNode(root)
-            if (editableNode != null) {
-                editableNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
-                editableNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
-                val args = Bundle().apply {
-                    putCharSequence(
-                        AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE,
-                        textToInject
-                    )
-                }
-                editableNode.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+            val editable = AccessibilityNodeMatcher.findEditableNode(
+                root,
+                UiStepRule(stepId = "legacy_input", description = "", action = UiStepAction.INPUT_TEXT)
+            )
+            if (editable != null) {
+                AccessibilityNodeMatcher.injectText(editable, textToInject)
             }
             return
         }
@@ -49,26 +199,14 @@ class DwyaneAccessibilityService : AccessibilityService() {
         return null
     }
 
-    override fun onInterrupt() = Unit
+    companion object {
+        @Volatile
+        private var instance: DwyaneAccessibilityService? = null
 
-    private fun findEditableOrSearchNode(node: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-        if (node == null) return null
-        if (node.isEditable) return node
-
-        val desc = node.contentDescription?.toString()?.lowercase().orEmpty()
-        val text = node.text?.toString()?.lowercase().orEmpty()
-        val viewId = node.viewIdResourceName?.lowercase().orEmpty()
-        val looksLikeSearchTrigger = desc.contains("搜尋") || desc.contains("search") ||
-            text.contains("搜尋") || viewId.contains("search")
-
-        if (looksLikeSearchTrigger && node.isClickable) {
-            node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        fun requestDelayedUiSnapshot(): Boolean {
+            val service = instance ?: return false
+            service.scheduleUiSnapshotCapture(5_000L)
+            return true
         }
-
-        for (i in 0 until node.childCount) {
-            val found = findEditableOrSearchNode(node.getChild(i))
-            if (found != null) return found
-        }
-        return null
     }
 }

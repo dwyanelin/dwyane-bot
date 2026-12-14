@@ -1,0 +1,112 @@
+package com.dwyanelin.dwyanebot.service
+
+import com.dwyanelin.dwyanebot.BuildConfig
+import com.dwyanelin.dwyanebot.data.NotionClient
+import com.dwyanelin.dwyanebot.data.PreferencesRepository
+import com.dwyanelin.dwyanebot.data.WebhookClient
+import com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes
+import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
+import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
+import com.dwyanelin.dwyanebot.domain.nlu.ExtendedIntentMatchers
+import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
+import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
+
+data class PendingConfirmation(
+    val command: ParsedCommand,
+    val secondsRemaining: Int
+)
+
+data class AppUpdateUiState(
+    val currentVersion: String = BuildConfig.VERSION_NAME,
+    val availableUpdate: AppUpdateInfo? = null,
+    val isChecking: Boolean = false,
+    val downloadProgress: Int? = null,
+    val statusMessage: String? = null
+)
+
+data class ApiKeyUiState(
+    val isApplied: Boolean = false,
+    val maskedKey: String = "",
+    val isValidating: Boolean = false,
+    val errorMessage: String? = null
+)
+
+/**
+ * Coordinates workflow planning and async cloud/local command dispatching
+ * for AssistantRuntimeBus to keep runtime bus state management concise.
+ */
+object CommandExecutionCoordinator {
+
+    fun buildWorkflowForCommand(command: ParsedCommand): MultiStepUiWorkflow? {
+        val pkg = command.targetPackage ?: return null
+        return when {
+            command.actionType == CommandActionType.SEND_MESSAGE &&
+                pkg == AppWorkflowRecipes.PKG_INSTAGRAM &&
+                !command.recipient.isNullOrBlank() ->
+                AppWorkflowRecipes.buildInstagramDmWorkflow(
+                    recipient = command.recipient,
+                    message = command.messageBody,
+                    autoSend = true
+                )
+            command.actionType == CommandActionType.SEND_MESSAGE &&
+                pkg == AppWorkflowRecipes.PKG_LINE &&
+                !command.recipient.isNullOrBlank() ->
+                AppWorkflowRecipes.buildLineMessageWorkflow(
+                    recipient = command.recipient,
+                    message = command.messageBody,
+                    autoSend = true
+                )
+            command.actionType == CommandActionType.OPEN_APP &&
+                pkg == AppWorkflowRecipes.PKG_SHOPEE &&
+                !command.query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildShopeeSearchWorkflow(
+                    productQuery = command.query,
+                    sortByTopSales = command.targetAppName == ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES
+                )
+            command.actionType == CommandActionType.OPEN_APP &&
+                pkg == AppWorkflowRecipes.PKG_UBER_EATS &&
+                !command.query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildUberEatsSearchWorkflow(storeQuery = command.query)
+            else -> null
+        }
+    }
+
+    suspend fun dispatchCommandAsync(
+        command: ParsedCommand,
+        settings: AppSettings,
+        webhooks: List<WebhookShortcut>,
+        preferencesRepository: PreferencesRepository,
+        intentDispatcher: IntentDispatcher
+    ): Pair<Boolean, String?> {
+        return when (command.actionType) {
+            CommandActionType.NOTION_WRITE -> {
+                val isTodo = command.targetAppName != LocalIntentParser.NOTION_TARGET_IDEA
+                val targetUrl = if (isTodo) {
+                    settings.notionTodoTarget
+                } else {
+                    settings.notionIdeaTarget.ifBlank { settings.notionTodoTarget }
+                }
+                val res = NotionClient.appendItem(
+                    token = preferencesRepository.getNotionToken(),
+                    targetUrlOrId = targetUrl,
+                    content = command.query ?: command.cleanedCommand,
+                    isTodo = isTodo
+                )
+                res.succeeded to res.message
+            }
+            CommandActionType.WEBHOOK -> {
+                val hook = webhooks.firstOrNull { it.id == command.query }
+                if (hook == null) {
+                    false to "找不到對應的 Webhook 捷徑"
+                } else {
+                    val res = WebhookClient.fireWebhook(hook, command.rawTranscript)
+                    res.succeeded to res.message
+                }
+            }
+            else -> intentDispatcher.dispatch(command) to null
+        }
+    }
+}
