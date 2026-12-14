@@ -96,7 +96,8 @@ object ExtendedIntentMatchers {
     fun parseClosedAppShoppingIntent(
         raw: String,
         text: String,
-        engine: String
+        engine: String,
+        nowEpochMs: Long = System.currentTimeMillis()
     ): ParsedCommand? {
         val shopeeMatch = Regex(
             """^(?:打開|開啟|用|在|去)?\s*(?:蝦皮購物|蝦皮|shopee)\s*(?:搜尋|搜索|找|查|買)\s*(.+)$""",
@@ -131,7 +132,13 @@ object ExtendedIntentMatchers {
                     query = cleanQuery,
                     spokenReply = reply,
                     confidence = 0.96,
-                    sourceEngine = engine
+                    sourceEngine = engine,
+                    uiAutomationTask = UiAutomationTask(
+                        targetPackage = AppWorkflowRecipes.PKG_SHOPEE,
+                        searchQuery = cleanQuery,
+                        autoSubmit = false,
+                        expiresAtEpochMs = nowEpochMs + 8_000L
+                    )
                 )
             }
         }
@@ -152,7 +159,13 @@ object ExtendedIntentMatchers {
                     query = storeQuery,
                     spokenReply = "正在開啟 Uber Eats 搜尋店家：$storeQuery",
                     confidence = 0.96,
-                    sourceEngine = engine
+                    sourceEngine = engine,
+                    uiAutomationTask = UiAutomationTask(
+                        targetPackage = AppWorkflowRecipes.PKG_UBER_EATS,
+                        searchQuery = storeQuery,
+                        autoSubmit = false,
+                        expiresAtEpochMs = nowEpochMs + 8_000L
+                    )
                 )
             }
         }

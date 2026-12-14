@@ -51,9 +51,12 @@ object LocalIntentParser {
         parseMessageIntent(original, workingText, contactAliases, engineTag, nowEpochMs)?.let {
             return it
         }
-        ExtendedIntentMatchers.parseClosedAppShoppingIntent(original, workingText, engineTag)?.let {
-            return it
-        }
+        ExtendedIntentMatchers.parseClosedAppShoppingIntent(
+            original,
+            workingText,
+            engineTag,
+            nowEpochMs
+        )?.let { return it }
         ExtendedIntentMatchers.parseMediaIntent(
             original,
             workingText,
