@@ -309,9 +309,11 @@ object AppWorkflowRecipes {
                 stepId = "ytm_tap_play",
                 description = "點擊播放「$query」",
                 action = UiStepAction.CLICK_NODE,
-                // Text-only hints avoid accidentally matching the bottom mini-player's icon-only Play button
-                textHints = listOf("播放", "play", "隨機播放", "shuffle", "全部播放", "play all"),
-                viewIdHints = listOf("music_play_button", "play_button"),
+                textHints = listOf("播放", "隨機播放", "play", "shuffle", "全部播放", "play all"),
+                descHints = listOf("播放", "隨機播放", "play", "shuffle", "全部播放", "play all"),
+                // Never use substring "play_button" (matches mini_player_play_pause_replay_button);
+                // skip the entire mini_player subtree so we never resume the previously paused track.
+                excludeViewIdHints = listOf("mini_player", "miniplayer", "play_pause", "player_control"),
                 textPayload = query,
                 settleDelayMs = 500L,
                 maxWaitMs = 6_000L
