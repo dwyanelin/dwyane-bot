@@ -169,6 +169,11 @@ fun SettingsAndGuideTab(
             }
         )
 
+        ContactAliasesCard(
+            aliases = uiState.contactAliases,
+            onSaveAliases = callbacks.onSaveContactAliases
+        )
+
         MediaDefaultsCard(
             settings = settings,
             installedApps = uiState.installedApps,
@@ -230,7 +235,8 @@ fun SettingsAndGuideTab(
             onTogglePref = {
                 callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
             },
-            onOpenSettings = callbacks.onOpenAccessibilitySettings
+            onOpenSettings = callbacks.onOpenAccessibilitySettings,
+            onCaptureUiSnapshot = callbacks.onCaptureUiSnapshot
         )
 
         Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
@@ -436,13 +442,14 @@ private fun AccessibilitySetupCard(
     enabledInPrefs: Boolean,
     serviceActive: Boolean,
     onTogglePref: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    onCaptureUiSnapshot: () -> Unit
 ) {
     Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
-                    Text("App 內自動填入搜尋輔助 (選配)", fontWeight = FontWeight.SemiBold)
+                    Text("多步驟無障礙自動操作（IG / LINE / 蝦皮 / Uber Eats）", fontWeight = FontWeight.SemiBold)
                     Text(
                         text = if (serviceActive) "系統無障礙服務已啟用" else "尚未於系統無障礙設定中開啟",
                         style = MaterialTheme.typography.bodySmall,
@@ -452,8 +459,16 @@ private fun AccessibilitySetupCard(
                 Switch(checked = enabledInPrefs, onCheckedChange = onTogglePref)
             }
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedButton(onClick = onOpenSettings) {
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text("開啟 Android 無障礙設定頁")
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onCaptureUiSnapshot,
+                enabled = serviceActive,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("5 秒後擷取目前畫面元件（App 改版對齊用）")
             }
         }
     }

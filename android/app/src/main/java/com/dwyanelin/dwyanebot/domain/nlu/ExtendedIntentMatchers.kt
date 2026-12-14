@@ -1,9 +1,12 @@
 package com.dwyanelin.dwyanebot.domain.nlu
 
+import com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.ContactAlias
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
+import com.dwyanelin.dwyanebot.domain.model.SafetyRiskLevel
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 
@@ -12,6 +15,149 @@ import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
  * native device controls, and RVX / ReVanced / default media routing.
  */
 object ExtendedIntentMatchers {
+
+    const val TAG_SHOPEE_TOP_SALES = "SHOPEE_TOP_SALES"
+    const val TAG_SHOPEE_SEARCH = "SHOPEE_SEARCH"
+    const val TAG_UBEREATS_SEARCH = "UBEREATS_SEARCH"
+
+    fun parseSocialMessageIntent(
+        raw: String,
+        text: String,
+        contactAliases: List<ContactAlias>,
+        engine: String
+    ): ParsedCommand? {
+        val igRegex = Regex(
+            """^(?:(?:打開|開啟|用|進)\s*(?:IG|Instagram|哀居)\s*)?""" +
+                """(?:跟|對|給|傳(?:IG|Instagram)?(?:私訊|訊息)?給|私訊|密)\s*""" +
+                """([^說傳發:：,，]+?)(?:\s*(?:說|傳|發|講|內容是|:|：)\s*(.+))?$""",
+            RegexOption.IGNORE_CASE
+        )
+        val igMatch = igRegex.find(text)
+        val mentionsIg = listOf("ig", "instagram", "哀居").any { text.lowercase().contains(it) }
+        if (mentionsIg && igMatch != null) {
+            val spokenName = igMatch.groupValues[1].trim()
+            val body = igMatch.groupValues[2].trim().ifEmpty { null }
+            val resolved = resolveContactTarget(spokenName, contactAliases, isInstagram = true)
+            val preview = if (body != null) "：$body" else ""
+            return ParsedCommand(
+                actionType = CommandActionType.SEND_MESSAGE,
+                rawTranscript = raw,
+                cleanedCommand = text,
+                targetAppName = "Instagram",
+                targetPackage = AppWorkflowRecipes.PKG_INSTAGRAM,
+                recipient = resolved,
+                messageBody = body,
+                spokenReply = "準備用 IG 傳給 $spokenName$preview，3 秒後送出，說取消可中斷",
+                confidence = 0.96,
+                riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
+                sourceEngine = engine
+            )
+        }
+
+        val lineMatch = Regex(
+            """^(?:(?:打開|開啟|用|進)\s*(?:LINE|賴|頼)\s*)(?:跟|對|給|傳(?:LINE|賴|訊息)?給|發訊息給|密)\s*([^說傳發:：,，]+?)(?:\s*(?:說|傳|發|講|內容是|:|：)\s*(.+))?$""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (lineMatch != null) {
+            val spokenName = lineMatch.groupValues[1].trim()
+            val body = lineMatch.groupValues[2].trim().ifEmpty { null }
+            val resolved = resolveContactTarget(spokenName, contactAliases, isInstagram = false)
+            val preview = if (body != null) "：$body" else ""
+            return ParsedCommand(
+                actionType = CommandActionType.SEND_MESSAGE,
+                rawTranscript = raw,
+                cleanedCommand = text,
+                targetAppName = "LINE",
+                targetPackage = AppWorkflowRecipes.PKG_LINE,
+                recipient = resolved,
+                messageBody = body,
+                spokenReply = "準備用 LINE 傳給 $spokenName$preview，3 秒後送出，說取消可中斷",
+                confidence = 0.96,
+                riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
+                sourceEngine = engine
+            )
+        }
+        return null
+    }
+
+    fun resolveContactTarget(
+        spokenName: String,
+        aliases: List<ContactAlias>,
+        isInstagram: Boolean
+    ): String {
+        val needle = spokenName.trim().lowercase()
+        val matched = aliases.firstOrNull {
+            it.spokenName.trim().lowercase() == needle
+        } ?: return spokenName.trim()
+        val mapped = if (isInstagram) matched.instagramHandle else matched.lineDisplayName
+        return mapped.trim().ifEmpty { spokenName.trim() }
+    }
+
+    fun parseClosedAppShoppingIntent(
+        raw: String,
+        text: String,
+        engine: String
+    ): ParsedCommand? {
+        val shopeeMatch = Regex(
+            """^(?:打開|開啟|用|在|去)?\s*(?:蝦皮購物|蝦皮|shopee)\s*(?:搜尋|搜索|找|查|買)\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (shopeeMatch != null) {
+            val tail = shopeeMatch.groupValues[1].trim()
+            val lowerTail = tail.lowercase()
+            val sortTopSales = listOf("熱銷", "月銷", "銷量", "熱賣", "top sales").any {
+                lowerTail.contains(it)
+            }
+            val cleanQuery = tail
+                .replace(
+                    Regex(
+                        """(?:\s*(?:並|並且|然後|再|且)?\s*(?:使用|用|依|依照|照|按|切換|切到|排)?\s*(?:月銷|最熱銷|熱銷|熱賣|銷量)+(?:\s*(?:排序|排列|排))?)$"""
+                    ),
+                    ""
+                )
+                .trim(' ', '，', ',', '的')
+            if (cleanQuery.isNotEmpty()) {
+                val reply = if (sortTopSales) {
+                    "正在開啟蝦皮搜尋「$cleanQuery」並切換月銷最熱銷排序"
+                } else {
+                    "正在開啟蝦皮搜尋「$cleanQuery」"
+                }
+                return ParsedCommand(
+                    actionType = CommandActionType.OPEN_APP,
+                    rawTranscript = raw,
+                    cleanedCommand = text,
+                    targetAppName = if (sortTopSales) TAG_SHOPEE_TOP_SALES else TAG_SHOPEE_SEARCH,
+                    targetPackage = AppWorkflowRecipes.PKG_SHOPEE,
+                    query = cleanQuery,
+                    spokenReply = reply,
+                    confidence = 0.96,
+                    sourceEngine = engine
+                )
+            }
+        }
+
+        val uberEatsMatch = Regex(
+            """^(?:打開|開啟|用|在|去)?\s*(?:uber\s*eats|ubereats|優食)\s*(?:搜尋|搜索|找|查|點|吃)\s*(?:店家|餐廳)?\s*(.+)$""",
+            RegexOption.IGNORE_CASE
+        ).find(text)
+        if (uberEatsMatch != null) {
+            val storeQuery = uberEatsMatch.groupValues[1].trim()
+            if (storeQuery.isNotEmpty()) {
+                return ParsedCommand(
+                    actionType = CommandActionType.OPEN_APP,
+                    rawTranscript = raw,
+                    cleanedCommand = text,
+                    targetAppName = TAG_UBEREATS_SEARCH,
+                    targetPackage = AppWorkflowRecipes.PKG_UBER_EATS,
+                    query = storeQuery,
+                    spokenReply = "正在開啟 Uber Eats 搜尋店家：$storeQuery",
+                    confidence = 0.96,
+                    sourceEngine = engine
+                )
+            }
+        }
+        return null
+    }
 
     fun parseWebhookIntent(
         raw: String,

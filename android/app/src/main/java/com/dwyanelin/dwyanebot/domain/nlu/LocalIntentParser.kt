@@ -2,6 +2,7 @@ package com.dwyanelin.dwyanebot.domain.nlu
 
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.ContactAlias
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.SafetyRiskLevel
@@ -24,7 +25,8 @@ object LocalIntentParser {
         installedApps: List<InstalledAppInfo> = emptyList(),
         nowEpochMs: Long = System.currentTimeMillis(),
         settings: AppSettings = AppSettings(),
-        webhooks: List<WebhookShortcut> = emptyList()
+        webhooks: List<WebhookShortcut> = emptyList(),
+        contactAliases: List<ContactAlias> = emptyList()
     ): ParsedCommand {
         val original = rawTranscript.trim()
         val macroMatch = matchMacro(original, macros)
@@ -40,7 +42,18 @@ object LocalIntentParser {
             return it
         }
         parseCallIntent(original, workingText, engineTag)?.let { return it }
-        parseMessageIntent(original, workingText, engineTag, nowEpochMs)?.let { return it }
+        ExtendedIntentMatchers.parseSocialMessageIntent(
+            original,
+            workingText,
+            contactAliases,
+            engineTag
+        )?.let { return it }
+        parseMessageIntent(original, workingText, contactAliases, engineTag, nowEpochMs)?.let {
+            return it
+        }
+        ExtendedIntentMatchers.parseClosedAppShoppingIntent(original, workingText, engineTag)?.let {
+            return it
+        }
         ExtendedIntentMatchers.parseMediaIntent(
             original,
             workingText,
@@ -229,6 +242,7 @@ object LocalIntentParser {
     private fun parseMessageIntent(
         raw: String,
         text: String,
+        contactAliases: List<ContactAlias>,
         engine: String,
         nowEpochMs: Long
     ): ParsedCommand? {
@@ -236,7 +250,12 @@ object LocalIntentParser {
             """^(?:(?:打開|開啟|用)\s*(?:LINE|line|賴|頼)\s*)?(?:傳(?:LINE|line|賴|訊息)?給|密|發訊息給)\s*([^說:：,，]+?)(?:\s*(?:說|內容是|:|：)\s*(.+))?$"""
         ).find(text) ?: return null
 
-        val recipient = lineMsgMatch.groupValues[1].trim()
+        val spokenRecipient = lineMsgMatch.groupValues[1].trim()
+        val recipient = ExtendedIntentMatchers.resolveContactTarget(
+            spokenRecipient,
+            contactAliases,
+            isInstagram = false
+        )
         val body = lineMsgMatch.groupValues[2].trim().ifEmpty { null }
         val usesSms = text.contains("簡訊")
 
@@ -262,7 +281,7 @@ object LocalIntentParser {
             targetPackage = targetPkg,
             recipient = recipient,
             messageBody = body,
-            spokenReply = "準備開啟 $appName 聯絡 $recipient",
+            spokenReply = "準備開啟 $appName 聯絡 $spokenRecipient",
             confidence = 0.92,
             riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
             sourceEngine = engine,
