@@ -100,6 +100,14 @@ data class InstalledAppInfo(
 )
 
 @Serializable
+data class ContactAlias(
+    val id: String,
+    val spokenName: String,
+    val instagramHandle: String = "",
+    val lineDisplayName: String = ""
+)
+
+@Serializable
 data class WebhookShortcut(
     val id: String,
     val triggerPhrase: String,
