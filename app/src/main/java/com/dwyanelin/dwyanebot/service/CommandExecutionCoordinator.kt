@@ -79,6 +79,13 @@ object CommandExecutionCoordinator {
                     packageName = pkg,
                     query = query
                 )
+            command.actionType == CommandActionType.MEDIA_SEARCH &&
+                AppWorkflowRecipes.isModdedYouTubeVideoPackage(pkg) &&
+                !query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildYouTubeVideoSearchPlayWorkflow(
+                    packageName = pkg,
+                    query = query
+                )
             else -> null
         }
     }

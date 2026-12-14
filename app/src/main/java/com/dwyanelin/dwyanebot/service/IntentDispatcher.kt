@@ -127,6 +127,12 @@ class IntentDispatcher(context: Context) {
         }
 
         val targetVideoPkg = pkg.ifBlank { "com.google.android.youtube" }
+        if (AppWorkflowRecipes.isModdedYouTubeVideoPackage(targetVideoPkg) &&
+            AssistantRuntimeBus.hasPendingMultiStepWorkflow() &&
+            launchPackageByName(targetVideoPkg)
+        ) {
+            return true
+        }
         val ytSearchIntent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=$encoded")
