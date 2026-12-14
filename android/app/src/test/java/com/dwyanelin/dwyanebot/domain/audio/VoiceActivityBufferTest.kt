@@ -71,6 +71,20 @@ class VoiceActivityBufferTest {
         """.trimIndent()
         assertEquals("導航去台北101", GeminiIntentClient.parsePlainTextResponse(validJson))
 
+        val simplifiedAndThoughtJson = """
+            {
+              "candidates":[{
+                "content":{
+                  "parts":[
+                    {"thought":true,"text":"internal reasoning"},
+                    {"text":"导 航 到 101。"}
+                  ]
+                }
+              }]
+            }
+        """.trimIndent()
+        assertEquals("導航到 101", GeminiIntentClient.parsePlainTextResponse(simplifiedAndThoughtJson))
+
         val noiseJson = """
             {"candidates":[{"content":{"parts":[{"text":"NONE"}]}}]}
         """.trimIndent()

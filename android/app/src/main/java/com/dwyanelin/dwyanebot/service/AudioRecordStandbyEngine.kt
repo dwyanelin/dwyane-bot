@@ -10,6 +10,7 @@ import android.media.MediaRecorder
 import android.media.audiofx.AcousticEchoCanceler
 import android.media.audiofx.NoiseSuppressor
 import androidx.core.content.ContextCompat
+import com.dwyanelin.dwyanebot.data.AudioTranscriptionResult
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.domain.audio.VoiceActivityBuffer
 import kotlinx.coroutines.CoroutineScope
@@ -92,19 +93,21 @@ class AudioRecordStandbyEngine(
             speechThresholdRms = vadThresholdRms
         )
         val frameBuffer = ShortArray(800) // 50ms per frame at 16kHz
+        var wasSpeaking = false
 
         try {
             recorder.startRecording()
+            onStatusUpdate("零打斷待命中（不暫停 YouTube）— 請直接說話…")
             while (scope.isActive && captureJob?.isActive == true) {
-                val readCount = recorder.read(frameBuffer, 0, frameBuffer.size)
-                val utterancePcm = if (readCount > 0) {
-                    vad.feedFrame(frameBuffer, readCount)
-                } else {
-                    null
-                }
-                if (utterancePcm != null) {
-                    handleCapturedUtterance(utterancePcm, sampleRate, apiKey, model)
-                }
+                wasSpeaking = readAndProcessFrame(
+                    recorder,
+                    frameBuffer,
+                    vad,
+                    wasSpeaking,
+                    sampleRate,
+                    apiKey,
+                    model
+                )
             }
         } finally {
             runCatching { recorder.stop() }
@@ -114,31 +117,57 @@ class AudioRecordStandbyEngine(
         }
     }
 
+    private suspend fun readAndProcessFrame(
+        recorder: AudioRecord,
+        frameBuffer: ShortArray,
+        vad: VoiceActivityBuffer,
+        wasSpeaking: Boolean,
+        sampleRate: Int,
+        apiKey: String,
+        model: String
+    ): Boolean {
+        val readCount = recorder.read(frameBuffer, 0, frameBuffer.size)
+        if (readCount <= 0) return wasSpeaking
+
+        val utterancePcm = vad.feedFrame(frameBuffer, readCount)
+        val speakingNow = vad.isCurrentlySpeaking
+        if (speakingNow && !wasSpeaking) {
+            onStatusUpdate("偵測到說話中，正在收音…")
+        }
+        if (utterancePcm != null) {
+            handleCapturedUtterance(utterancePcm, sampleRate, apiKey, model)
+            return false
+        }
+        return speakingNow
+    }
+
     private suspend fun handleCapturedUtterance(
         utterancePcm: ShortArray,
         sampleRate: Int,
         apiKey: String,
         model: String
     ) {
-        onStatusUpdate("偵測到語音，正在由 $model 極速辨識…")
+        onStatusUpdate("收到語音，正在由 $model 辨識（高負載將自動備援）…")
         val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
-        val transcript = GeminiIntentClient.transcribeAudioWav(
-            wavBytes = wavBytes,
-            apiKey = apiKey,
-            model = model
-        )
-        if (!transcript.isNullOrBlank()) {
-            onTranscriptReady(transcript)
-        } else {
-            onStatusUpdate("零打斷待命中（已忽略背景雜音或音樂）")
+        when (val result = GeminiIntentClient.transcribeAudioWithFallback(wavBytes, apiKey, model)) {
+            is AudioTranscriptionResult.Success -> {
+                onStatusUpdate("已透過 ${result.usedModel} 辨識：${result.transcript}")
+                onTranscriptReady(result.transcript)
+            }
+            is AudioTranscriptionResult.NoiseIgnored -> {
+                onStatusUpdate("零打斷待命中（${result.usedModel} 已略過背景音）")
+            }
+            is AudioTranscriptionResult.Failure -> {
+                onStatusUpdate("辨識異常：${result.reason}（請確認網路或 API 金鑰）")
+            }
         }
     }
 
     @SuppressLint("MissingPermission")
     private fun createRecorderWithFallback(sampleRate: Int, bufferBytes: Int): AudioRecord? {
         val sources = listOf(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             MediaRecorder.AudioSource.VOICE_RECOGNITION,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION,
             MediaRecorder.AudioSource.MIC
         )
         for (source in sources) {

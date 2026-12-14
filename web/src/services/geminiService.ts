@@ -32,7 +32,7 @@ const VALID_ACTIONS = new Set<CommandActionType>([
 export async function resolveIntentWithGemini(
   transcript: string,
   apiKey: string,
-  model = 'gemini-3.8-flash'
+  model = 'gemini-3.5-flash-lite'
 ): Promise<ParsedCommand | null> {
   if (!apiKey.trim()) return null;
 
