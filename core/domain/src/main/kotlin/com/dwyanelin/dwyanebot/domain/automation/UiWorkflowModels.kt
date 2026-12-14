@@ -15,6 +15,7 @@ data class UiStepRule(
     val textHints: List<String> = emptyList(),
     val descHints: List<String> = emptyList(),
     val viewIdHints: List<String> = emptyList(),
+    val excludeViewIdHints: List<String> = emptyList(),
     val textPayload: String? = null,
     val settleDelayMs: Long = 700L,
     val maxWaitMs: Long = 6_500L,
