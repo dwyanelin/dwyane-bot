@@ -1,6 +1,18 @@
 import { useState } from 'react';
-import { BookOpen, ExternalLink, KeyRound, RotateCcw, Trash2 } from 'lucide-react';
+import {
+  BookOpen,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  X
+} from 'lucide-react';
 import type { CommandHistoryEntry, WebAppSettings } from '../domain/types';
+import { maskApiKey, validateGeminiApiKey } from '../services/geminiService';
 
 interface HistoryPanelProps {
   history: CommandHistoryEntry[];
@@ -79,6 +91,14 @@ interface SettingsAndBlueprintPanelProps {
   onSaveApiKey: (key: string) => void;
 }
 
+const SUPPORTED_MODELS = [
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（推薦最穩 1.7s）' },
+  { id: 'gemini-transcribe-1', label: 'Gemini Transcribe 1（專用轉錄）' },
+  { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（最新代理）' },
+  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（高負載自動備援）' },
+  { id: 'gemini-4-neon', label: 'Gemini 4 Neon（深度推理）' }
+] as const;
+
 export function SettingsAndBlueprintPanel({
   settings,
   initialApiKey,
@@ -86,21 +106,163 @@ export function SettingsAndBlueprintPanel({
   onSaveApiKey
 }: SettingsAndBlueprintPanelProps) {
   const [wakeInput, setWakeInput] = useState(settings.wakePhrases.join(', '));
-  const [apiKeyInput, setApiKeyInput] = useState(initialApiKey);
-  const [savedNotice, setSavedNotice] = useState('');
+  const [appliedKey, setAppliedKey] = useState(initialApiKey);
+  const [apiKeyDraft, setApiKeyDraft] = useState('');
+  const [showKeyText, setShowKeyText] = useState(false);
+  const [isValidatingKey, setIsValidatingKey] = useState(false);
+  const [keyError, setKeyError] = useState<string | null>(null);
+  const [toast, setToast] = useState<{ text: string; tone: 'success' | 'neutral' } | null>(null);
 
-  const flashSaved = (msg: string) => {
-    setSavedNotice(msg);
-    window.setTimeout(() => setSavedNotice(''), 2500);
+  const showToast = (text: string, tone: 'success' | 'neutral' = 'success') => {
+    setToast({ text, tone });
+    window.setTimeout(() => setToast(null), 3200);
+  };
+
+  const handleApplyKey = async () => {
+    const candidate = apiKeyDraft.trim();
+    if (!candidate || isValidatingKey) return;
+    setIsValidatingKey(true);
+    setKeyError(null);
+    const result = await validateGeminiApiKey(candidate);
+    setIsValidatingKey(false);
+    if (result.isValid) {
+      onSaveApiKey(candidate);
+      setAppliedKey(candidate);
+      setApiKeyDraft('');
+      showToast(result.message, 'success');
+    } else {
+      setKeyError(result.message);
+    }
+  };
+
+  const handleRemoveKey = () => {
+    onSaveApiKey('');
+    setAppliedKey('');
+    setApiKeyDraft('');
+    setKeyError(null);
+    showToast('已移除 API 金鑰並取消套用，恢復免費本地引擎', 'neutral');
   };
 
   return (
     <div className="space-y-5">
-      {savedNotice && (
-        <div className="rounded-2xl border border-emerald-500/40 bg-emerald-950/50 px-4 py-2.5 text-xs font-semibold text-emerald-300">
-          {savedNotice}
+      {toast && (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`fixed bottom-20 left-1/2 z-50 w-[90%] max-w-md -translate-x-1/2 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-md ${
+            toast.tone === 'success'
+              ? 'border-emerald-400/50 bg-emerald-950/90 text-emerald-200'
+              : 'border-slate-600 bg-slate-900/95 text-slate-200'
+          }`}
+        >
+          {toast.text}
         </div>
       )}
+
+      <section className="space-y-3 rounded-3xl border border-slate-800 bg-slate-900/75 p-5">
+        <div className="flex items-center gap-2">
+          <KeyRound className="h-4 w-4 text-sky-400" />
+          <h2 className="text-base font-bold text-white">Gemini AI 金鑰與模型設定</h2>
+        </div>
+        <p className="text-xs text-slate-400">
+          不填金鑰也能 100% 免費使用內建繁中引擎；驗證並套用 Google AI Studio 金鑰後，即可切換最新模型並於 Android 解鎖「零打斷音訊直解引擎」。
+        </p>
+
+        {appliedKey ? (
+          <div className="flex items-center justify-between gap-3 rounded-2xl border border-emerald-400/40 bg-emerald-950/40 p-3.5">
+            <div className="flex min-w-0 items-center gap-3">
+              <ShieldCheck className="h-6 w-6 shrink-0 text-emerald-400" />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <p className="text-sm font-bold text-emerald-100">Gemini API 金鑰已套用</p>
+                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                    已驗證
+                  </span>
+                </div>
+                <p className="mt-0.5 truncate font-mono text-xs text-emerald-300">
+                  {maskApiKey(appliedKey)}
+                </p>
+                <p className="text-[11px] text-emerald-400/80">唯讀鎖定 · 僅存於你的裝置本機</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              aria-label="移除並取消套用 API 金鑰"
+              onClick={handleRemoveKey}
+              className="rounded-xl p-2 text-emerald-200 transition hover:bg-emerald-900/60 hover:text-white"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <div className="relative flex gap-2">
+              <input
+                type={showKeyText ? 'text' : 'password'}
+                value={apiKeyDraft}
+                disabled={isValidatingKey}
+                onChange={(e) => {
+                  setApiKeyDraft(e.target.value);
+                  setKeyError(null);
+                }}
+                placeholder="貼上 Gemini API Key（AIzaSy... 或 AQ....）"
+                className={`flex-1 rounded-xl border bg-slate-950 py-2.5 pl-3 pr-10 text-xs text-white focus:outline-none ${
+                  keyError
+                    ? 'border-rose-500 focus:border-rose-400'
+                    : 'border-slate-800 focus:border-sky-400'
+                }`}
+              />
+              <button
+                type="button"
+                aria-label={showKeyText ? '隱藏金鑰' : '顯示金鑰'}
+                onClick={() => setShowKeyText((prev) => !prev)}
+                className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-200"
+              >
+                {showKeyText ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+            {keyError && <p className="text-xs text-rose-400">{keyError}</p>}
+            <button
+              type="button"
+              disabled={!apiKeyDraft.trim() || isValidatingKey}
+              onClick={() => void handleApplyKey()}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-xs font-bold text-slate-950 transition hover:bg-sky-400 disabled:opacity-50"
+            >
+              {isValidatingKey ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <span>正在向 Google 驗證金鑰…</span>
+                </>
+              ) : (
+                <span>驗證並套用金鑰</span>
+              )}
+            </button>
+          </div>
+        )}
+
+        <div className="pt-1">
+          <p className="text-xs font-medium text-sky-300">選擇偏好模型（高負載將自動備援切換）：</p>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {SUPPORTED_MODELS.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                onClick={() => {
+                  onUpdateSettings({ ...settings, geminiModel: m.id });
+                  showToast(`已切換模型為 ${m.id}`, 'success');
+                }}
+                className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                  settings.geminiModel === m.id
+                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
+                    : 'border-slate-700 bg-slate-950 text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </section>
 
       <section className="space-y-3 rounded-3xl border border-slate-800 bg-slate-900/75 p-5">
         <h2 className="text-base font-bold text-white">偏好與防誤觸設定</h2>
@@ -168,66 +330,12 @@ export function SettingsAndBlueprintPanel({
                   .filter(Boolean);
                 if (parsed.length > 0) {
                   onUpdateSettings({ ...settings, wakePhrases: parsed });
-                  flashSaved('已更新自訂喚醒詞！');
+                  showToast('已更新自訂喚醒詞！', 'success');
                 }
               }}
               className="rounded-xl bg-sky-500 px-4 py-2 text-xs font-bold text-slate-950"
             >
               儲存
-            </button>
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3.5">
-          <div className="flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-sky-400" />
-            <p className="text-sm font-semibold text-white">
-              選配：Gemini AI 模型與金鑰設定
-            </p>
-          </div>
-          <p className="mt-1 text-xs text-slate-400">
-            不填金鑰也能 100% 免費使用內建繁中引擎！若填入個人 Google AI Studio API Key，可自由切換模型並開啟複雜口語推理（Android v1.1.0 更可解鎖不中斷 YouTube 的零打斷音訊直解引擎）。
-          </p>
-          <div className="mt-2.5 flex flex-wrap gap-1.5">
-            {[
-              { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（推薦極速）' },
-              { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（最新代理）' },
-              { id: 'gemini-4-neon', label: 'Gemini 4 Neon（深度推理）' }
-            ].map((m) => (
-              <button
-                key={m.id}
-                type="button"
-                onClick={() => {
-                  onUpdateSettings({ ...settings, geminiModel: m.id });
-                  flashSaved(`已切換模型為 ${m.id}`);
-                }}
-                className={`rounded-lg border px-2.5 py-1 text-[11px] font-medium transition ${
-                  settings.geminiModel === m.id
-                    ? 'border-sky-400 bg-sky-500/20 text-sky-200'
-                    : 'border-slate-700 bg-slate-900 text-slate-400 hover:text-slate-200'
-                }`}
-              >
-                {m.label}
-              </button>
-            ))}
-          </div>
-          <div className="mt-2 flex gap-2">
-            <input
-              type="password"
-              value={apiKeyInput}
-              onChange={(e) => setApiKeyInput(e.target.value)}
-              placeholder="AIzaSy..."
-              className="flex-1 rounded-xl border border-slate-800 bg-slate-900 px-3 py-2 text-xs text-white"
-            />
-            <button
-              type="button"
-              onClick={() => {
-                onSaveApiKey(apiKeyInput);
-                flashSaved('已儲存 Gemini API 金鑰設定！');
-              }}
-              className="rounded-xl bg-indigo-500 px-4 py-2 text-xs font-bold text-white hover:bg-indigo-400"
-            >
-              儲存金鑰
             </button>
           </div>
         </div>

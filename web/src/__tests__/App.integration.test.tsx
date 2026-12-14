@@ -57,4 +57,32 @@ describe('Dwyane Bot Full App Integration', () => {
     fireEvent.click(screen.getByRole('button', { name: '執行紀錄' }));
     expect(screen.getByText('下班模式')).toBeInTheDocument();
   });
+
+  it('validates and locks Gemini API key into read-only card with one-tap X removal', async () => {
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce({
+      ok: true,
+      status: 200
+    } as Response);
+
+    render(<App />);
+    fireEvent.click(screen.getByRole('button', { name: '設定與藍圖' }));
+
+    const keyInput = screen.getByPlaceholderText(/貼上 Gemini API Key/);
+    fireEvent.change(keyInput, { target: { value: 'AQ.FakeTestKeyForUiVerification9876' } });
+    fireEvent.click(screen.getByRole('button', { name: '驗證並套用金鑰' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Gemini API 金鑰已套用')).toBeInTheDocument();
+    });
+    expect(screen.queryByPlaceholderText(/貼上 Gemini API Key/)).not.toBeInTheDocument();
+    expect(screen.getByText('AQ.Fak••••••••9876')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent(/API 金鑰驗證成功/);
+
+    fireEvent.click(screen.getByRole('button', { name: '移除並取消套用 API 金鑰' }));
+
+    await waitFor(() => {
+      expect(screen.getByPlaceholderText(/貼上 Gemini API Key/)).toBeInTheDocument();
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(/已移除 API 金鑰並取消套用/);
+  });
 });
