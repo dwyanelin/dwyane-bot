@@ -1,9 +1,11 @@
 package com.dwyanelin.dwyanebot.domain.nlu
 
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 
 data class PlannedCommandStep(
     val command: ParsedCommand,
@@ -41,7 +43,9 @@ object CompoundCommandPlanner {
         rawTranscript: String,
         macros: List<VoiceMacro> = emptyList(),
         installedApps: List<InstalledAppInfo> = emptyList(),
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        settings: AppSettings = AppSettings(),
+        webhooks: List<WebhookShortcut> = emptyList()
     ): List<PlannedCommandStep> {
         val (clauses, fromMacro) = splitClauses(rawTranscript, macros)
         if (clauses.isEmpty()) return emptyList()
@@ -51,7 +55,9 @@ object CompoundCommandPlanner {
                 rawTranscript = clause,
                 macros = emptyList(),
                 installedApps = installedApps,
-                nowEpochMs = nowEpochMs
+                nowEpochMs = nowEpochMs,
+                settings = settings,
+                webhooks = webhooks
             )
             if (fromMacro) cmd.copy(sourceEngine = "MACRO") else cmd
         }
@@ -68,7 +74,10 @@ object CompoundCommandPlanner {
                 isLast -> 0L
                 cmd.actionType == CommandActionType.MEDIA_SEARCH -> 2_800L
                 cmd.actionType == CommandActionType.SET_TIMER ||
-                    cmd.actionType == CommandActionType.SET_ALARM -> 600L
+                    cmd.actionType == CommandActionType.SET_ALARM ||
+                    cmd.actionType == CommandActionType.NOTION_WRITE ||
+                    cmd.actionType == CommandActionType.DEVICE_CONTROL ||
+                    cmd.actionType == CommandActionType.WEBHOOK -> 600L
                 else -> 1_600L
             }
             PlannedCommandStep(command = cmd, delayAfterMs = delayMs)
@@ -77,7 +86,10 @@ object CompoundCommandPlanner {
 
     private fun executionPriority(actionType: CommandActionType): Int = when (actionType) {
         CommandActionType.SET_TIMER,
-        CommandActionType.SET_ALARM -> 0
+        CommandActionType.SET_ALARM,
+        CommandActionType.NOTION_WRITE,
+        CommandActionType.DEVICE_CONTROL,
+        CommandActionType.WEBHOOK -> 0
         CommandActionType.MEDIA_SEARCH -> 1
         CommandActionType.NAVIGATE -> 3
         else -> 2

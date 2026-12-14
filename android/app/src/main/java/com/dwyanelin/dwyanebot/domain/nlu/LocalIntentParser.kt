@@ -1,13 +1,18 @@
 package com.dwyanelin.dwyanebot.domain.nlu
 
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.SafetyRiskLevel
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 
 object LocalIntentParser {
+
+    const val NOTION_TARGET_TODO = "NOTION_TODO"
+    const val NOTION_TARGET_IDEA = "NOTION_IDEA"
 
     private val politePrefixes = listOf(
         "請幫我", "麻煩幫我", "可以幫我", "幫我", "請", "麻煩", "我要", "我想", "現在"
@@ -17,19 +22,32 @@ object LocalIntentParser {
         rawTranscript: String,
         macros: List<VoiceMacro> = emptyList(),
         installedApps: List<InstalledAppInfo> = emptyList(),
-        nowEpochMs: Long = System.currentTimeMillis()
+        nowEpochMs: Long = System.currentTimeMillis(),
+        settings: AppSettings = AppSettings(),
+        webhooks: List<WebhookShortcut> = emptyList()
     ): ParsedCommand {
         val original = rawTranscript.trim()
         val macroMatch = matchMacro(original, macros)
         val workingText = macroMatch?.targetCommand ?: stripPolitePrefix(original)
         val engineTag = if (macroMatch != null) "MACRO" else "LOCAL_NLU"
 
+        ExtendedIntentMatchers.parseWebhookIntent(original, workingText, webhooks)?.let { return it }
+        ExtendedIntentMatchers.parseNotionIntent(original, workingText, engineTag)?.let { return it }
         parseTimerIntent(original, workingText, engineTag)?.let { return it }
         parseAlarmIntent(original, workingText, engineTag)?.let { return it }
         parseNavigationIntent(original, workingText, engineTag)?.let { return it }
+        ExtendedIntentMatchers.parseDeviceControlIntent(original, workingText, engineTag)?.let {
+            return it
+        }
         parseCallIntent(original, workingText, engineTag)?.let { return it }
         parseMessageIntent(original, workingText, engineTag, nowEpochMs)?.let { return it }
-        parseMediaIntent(original, workingText, engineTag)?.let { return it }
+        ExtendedIntentMatchers.parseMediaIntent(
+            original,
+            workingText,
+            installedApps,
+            settings,
+            engineTag
+        )?.let { return it }
         parseCameraOrSettingsIntent(original, workingText, engineTag)?.let { return it }
         parseAskAiIntent(original, workingText, engineTag)?.let { return it }
         parseOpenAppIntent(original, workingText, installedApps, engineTag, nowEpochMs)?.let {
@@ -109,16 +127,38 @@ object LocalIntentParser {
 
         val clock = ChineseNumberParser.extractClockTime(text) ?: return null
         val paddedMin = clock.minute.toString().padStart(2, '0')
+        val label = extractAlarmLabel(text)
+        val reply = if (label != null) {
+            "好的，已設定 ${clock.hour24}:$paddedMin 的鬧鐘：$label"
+        } else {
+            "好的，已設定 ${clock.hour24}:$paddedMin 的鬧鐘"
+        }
         return ParsedCommand(
             actionType = CommandActionType.SET_ALARM,
             rawTranscript = raw,
             cleanedCommand = text,
+            query = label,
             hour = clock.hour24,
             minute = clock.minute,
-            spokenReply = "好的，已設定 ${clock.hour24}:$paddedMin 的鬧鐘",
+            spokenReply = reply,
             confidence = 0.95,
             sourceEngine = engine
         )
+    }
+
+    private fun extractAlarmLabel(text: String): String? {
+        val cueMatch = Regex("""(?:提醒我|叫我|備註|標籤(?:是|為)?)\s*(.+)$""").find(text)
+        if (cueMatch != null) {
+            val extracted = cueMatch.groupValues[1]
+                .trim()
+                .removePrefix("要")
+                .ifEmpty { cueMatch.groupValues[1].trim() }
+            if (extracted.isNotEmpty() && extracted != "起床") {
+                return cueMatch.groupValues[1].trim()
+            }
+            if (extracted == "起床") return "起床"
+        }
+        return null
     }
 
     private fun parseNavigationIntent(
@@ -228,90 +268,6 @@ object LocalIntentParser {
             sourceEngine = engine,
             uiAutomationTask = uiTask
         )
-    }
-
-    private fun parseMediaIntent(
-        raw: String,
-        text: String,
-        engine: String
-    ): ParsedCommand? {
-        val ytMusicMatch = Regex(
-            """^(?:(?:打開|開啟|用|在)\s*(?:YouTube\s*Music|YT\s*Music|youtube音樂|yt音樂)\s*)(?:播放|放|聽|搜尋|找)?\s*(.+)$""",
-            RegexOption.IGNORE_CASE
-        ).find(text)
-        if (ytMusicMatch != null) {
-            val musicQuery = ytMusicMatch.groupValues[1].trim()
-            return ParsedCommand(
-                actionType = CommandActionType.MEDIA_SEARCH,
-                rawTranscript = raw,
-                cleanedCommand = text,
-                targetAppName = "YouTube Music",
-                targetPackage = "com.google.android.apps.youtube.music",
-                query = musicQuery,
-                spokenReply = "正在 YouTube Music 播放：$musicQuery",
-                confidence = 0.96,
-                sourceEngine = engine,
-                uiAutomationTask = UiAutomationTask(
-                    targetPackage = "com.google.android.apps.youtube.music",
-                    autoSubmit = true
-                )
-            )
-        }
-
-        val spotifyMatch = Regex(
-            """^(?:(?:打開|開啟|用|在)\s*(?:Spotify|spotify|聲破天)\s*)(?:播放|放|聽|搜尋|找)?\s*(.+)$"""
-        ).find(text)
-        if (spotifyMatch != null) {
-            val mediaQuery = spotifyMatch.groupValues[1].trim()
-            return ParsedCommand(
-                actionType = CommandActionType.MEDIA_SEARCH,
-                rawTranscript = raw,
-                cleanedCommand = text,
-                targetAppName = "Spotify",
-                targetPackage = "com.spotify.music",
-                query = mediaQuery,
-                spokenReply = "正在 Spotify 播放搜尋：$mediaQuery",
-                confidence = 0.95,
-                sourceEngine = engine
-            )
-        }
-
-        val ytMatch = Regex(
-            """^(?:(?:打開|開啟|用|在)\s*(?:YouTube|youtube|YT|yt|油管)\s*)(?:播放|放|看|搜尋|找)?\s*(.+)$"""
-        ).find(text)
-        if (ytMatch != null) {
-            val videoQuery = ytMatch.groupValues[1].trim()
-            return ParsedCommand(
-                actionType = CommandActionType.MEDIA_SEARCH,
-                rawTranscript = raw,
-                cleanedCommand = text,
-                targetAppName = "YouTube",
-                targetPackage = "com.google.android.youtube",
-                query = videoQuery,
-                spokenReply = "正在 YouTube 搜尋：$videoQuery",
-                confidence = 0.95,
-                sourceEngine = engine
-            )
-        }
-
-        val genericMusicMatch = Regex("""^(?:播放|放一首|我想聽|聽)\s*(.+?)(?:的歌|音樂)?$""").find(text)
-        if (genericMusicMatch != null && !text.contains("打開")) {
-            val song = genericMusicMatch.groupValues[1].trim()
-            if (song.isNotEmpty()) {
-                return ParsedCommand(
-                    actionType = CommandActionType.MEDIA_SEARCH,
-                    rawTranscript = raw,
-                    cleanedCommand = text,
-                    targetAppName = "YouTube",
-                    targetPackage = "com.google.android.youtube",
-                    query = song,
-                    spokenReply = "正在為你播放：$song",
-                    confidence = 0.88,
-                    sourceEngine = engine
-                )
-            }
-        }
-        return null
     }
 
     private fun parseCameraOrSettingsIntent(
