@@ -1,0 +1,54 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Smart path-filtered pre-commit quality & secret guard for Dwyane Bot.
+# Enable once per clone via: git config core.hooksPath .githooks
+
+if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/.local/jdk/temurin-17/Contents/Home" ]; then
+    export JAVA_HOME="$HOME/.local/jdk/temurin-17/Contents/Home"
+fi
+
+if [ -z "${ANDROID_HOME:-}" ] && [ -d "$HOME/Library/Android/sdk" ]; then
+    export ANDROID_HOME="$HOME/Library/Android/sdk"
+fi
+
+export PATH="${JAVA_HOME:+$JAVA_HOME/bin:}$PATH"
+
+STAGED_FILES="$(git diff --cached --name-only --diff-filter=ACM)"
+if [ -z "$STAGED_FILES" ]; then
+    exit 0
+fi
+
+# 1. Always guard against accidental secret or keystore commits
+for file in $STAGED_FILES; do
+    case "$file" in
+        local.properties|android/local.properties|*.jks|*.keystore|*.p12|.env|*.env)
+            echo "ERROR [pre-commit]: Refusing to commit sensitive file: $file" >&2
+            exit 1
+            ;;
+    esac
+done
+
+ADDED_DIFF="$(git diff --cached -U0 -- . ':!.githooks/pre-commit' | grep -E '^\+[^+]' || true)"
+if echo "$ADDED_DIFF" | grep -Eq '(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{20,}|ntn_[0-9A-Za-z]{20,}|secret_[0-9A-Za-z]{20,})'; then
+    echo "ERROR [pre-commit]: Potential API key or Notion token detected in staged diff!" >&2
+    exit 1
+fi
+
+# 2. Run Web checks only when web/ files are staged
+if echo "$STAGED_FILES" | grep -q '^web/'; then
+    echo "[pre-commit] Staged web/ changes detected -> running ESLint, typecheck & Vitest..."
+    (cd web && npm run lint && npm run typecheck && npm test)
+fi
+
+# 3. Run Android Detekt & Unit Tests only when android/ files are staged
+if echo "$STAGED_FILES" | grep -q '^android/'; then
+    if [ -n "${JAVA_HOME:-}" ] && [ -n "${ANDROID_HOME:-}" ]; then
+        echo "[pre-commit] Staged android/ changes detected -> running Detekt & unit tests..."
+        (cd android && ./gradlew detekt testDebugUnitTest --daemon)
+    else
+        echo "[pre-commit] Skipping local Android Gradle check (JAVA_HOME or ANDROID_HOME not set; CI will enforce)."
+    fi
+fi
+
+echo "[pre-commit] All checks passed."
