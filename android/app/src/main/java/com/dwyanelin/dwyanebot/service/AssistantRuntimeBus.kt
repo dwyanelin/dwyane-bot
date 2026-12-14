@@ -494,6 +494,8 @@ object AssistantRuntimeBus {
         }
     }
 
+    fun isTtsSpeaking(): Boolean = tts?.isSpeaking == true
+
     fun speakIfEnabled(message: String) {
         if (!_settings.value.ttsEnabled || !ttsReady || message.isBlank()) return
         tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dwyane_utterance")

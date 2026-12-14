@@ -24,6 +24,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.dwyanelin.dwyanebot.MainActivity
 import com.dwyanelin.dwyanebot.R
+import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.ListeningMode
 import com.dwyanelin.dwyanebot.domain.nlu.WakeWordDetector
 import kotlinx.coroutines.CoroutineScope
@@ -39,6 +40,7 @@ class VoiceStandbyService : Service() {
     private var audioRecordEngine: AudioRecordStandbyEngine? = null
     private var shouldContinueListening = false
     private var isSingleShot = false
+    private var isYieldingToMedia = false
     private var awakeWindowUntilMs = 0L
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -114,12 +116,11 @@ class VoiceStandbyService : Service() {
             )
         } else {
             audioRecordEngine?.stop()
-            val label = if (settings.autoYieldDuringMediaPlayback) {
-                "系統語音引擎（播音樂時自動避讓保護）"
-            } else {
-                "系統語音引擎（標準模式）"
-            }
-            AssistantRuntimeBus.updateActiveEngineLabel(label)
+            isYieldingToMedia = false
+            AssistantRuntimeBus.updateActiveEngineLabel(
+                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+            )
+            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
             promoteToForeground("隨時待命中 — 說出「嘿 Dwyane」即可下達指令")
             startSystemRecognizerCycle(delayMs = 100L)
         }
@@ -127,9 +128,13 @@ class VoiceStandbyService : Service() {
 
     private fun stopStandbyAndSelf() {
         shouldContinueListening = false
+        isYieldingToMedia = false
         mainHandler.removeCallbacksAndMessages(null)
         audioRecordEngine?.stop()
         destroyRecognizer()
+        if (AssistantRuntimeBus.liveTranscript.value == MEDIA_YIELD_MESSAGE) {
+            AssistantRuntimeBus.updateLiveTranscript("")
+        }
         AssistantRuntimeBus.updateStandbyState(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
@@ -140,17 +145,46 @@ class VoiceStandbyService : Service() {
         return audioManager?.isMusicActive == true
     }
 
+    private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
+        ListeningMode.ALWAYS_ON -> "本地語音待命中（可正常使用）— 請直接說出指令…"
+        else -> "本地語音待命中（可正常使用）— 說「嘿 Dwyane」即可喚醒…"
+    }
+
+    private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
+        yieldingNow -> "系統語音引擎（影音播放中 · 已自動避讓）"
+        autoYield -> "系統語音引擎（播音樂時自動避讓保護）"
+        else -> "系統語音引擎（標準模式）"
+    }
+
+    private fun restoreReadyStateIfYielded(settings: AppSettings) {
+        val currentText = AssistantRuntimeBus.liveTranscript.value
+        if (isYieldingToMedia || currentText.isBlank() || currentText == MEDIA_YIELD_MESSAGE) {
+            isYieldingToMedia = false
+            AssistantRuntimeBus.updateActiveEngineLabel(
+                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+            )
+            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
+        }
+    }
+
     private fun startSystemRecognizerCycle(delayMs: Long) {
         mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
             if (!shouldContinueListening && !isSingleShot) return@postDelayed
 
+            if (!isSingleShot && AssistantRuntimeBus.isTtsSpeaking()) {
+                scheduleRestartIfActive(700L)
+                return@postDelayed
+            }
+
             val settings = AssistantRuntimeBus.settings.value
             if (!isSingleShot && settings.autoYieldDuringMediaPlayback && isMediaCurrentlyPlaying()) {
                 destroyRecognizer()
-                AssistantRuntimeBus.updateLiveTranscript(
-                    "偵測到背景影音播放中，已自動避讓不打斷（長按電源鍵可單次收音，或於設定填入 Gemini 金鑰啟用零打斷引擎）"
+                isYieldingToMedia = true
+                AssistantRuntimeBus.updateActiveEngineLabel(
+                    systemEngineLabel(autoYield = true, yieldingNow = true)
                 )
+                AssistantRuntimeBus.updateLiveTranscript(MEDIA_YIELD_MESSAGE)
                 scheduleRestartIfActive(2_500L)
                 return@postDelayed
             }
@@ -161,6 +195,7 @@ class VoiceStandbyService : Service() {
                 return@postDelayed
             }
 
+            restoreReadyStateIfYielded(settings)
             destroyRecognizer()
             val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
             recognizer.setRecognitionListener(createRecognitionListener())
@@ -181,7 +216,11 @@ class VoiceStandbyService : Service() {
     }
 
     private fun createRecognitionListener(): RecognitionListener = object : RecognitionListener {
-        override fun onReadyForSpeech(params: Bundle?) = Unit
+        override fun onReadyForSpeech(params: Bundle?) {
+            if (!isSingleShot) {
+                restoreReadyStateIfYielded(AssistantRuntimeBus.settings.value)
+            }
+        }
         override fun onBeginningOfSpeech() = Unit
         override fun onRmsChanged(rmsdB: Float) = Unit
         override fun onBufferReceived(buffer: ByteArray?) = Unit
@@ -344,6 +383,8 @@ class VoiceStandbyService : Service() {
     companion object {
         private const val CHANNEL_ID = "dwyane_voice_standby_channel"
         private const val NOTIFICATION_ID = 1008
+        private const val MEDIA_YIELD_MESSAGE =
+            "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快捷磚觸發）"
         const val ACTION_START_STANDBY = "com.dwyanelin.dwyanebot.START_STANDBY"
         const val ACTION_STOP_STANDBY = "com.dwyanelin.dwyanebot.STOP_STANDBY"
         const val ACTION_SINGLE_SHOT = "com.dwyanelin.dwyanebot.SINGLE_SHOT"
