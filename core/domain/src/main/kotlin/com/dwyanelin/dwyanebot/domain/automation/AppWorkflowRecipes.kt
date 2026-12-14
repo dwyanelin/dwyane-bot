@@ -14,7 +14,10 @@ object AppWorkflowRecipes {
     const val PKG_UBER_EATS = "com.ubercab.eats"
     const val PKG_RVX_MUSIC = "app.rvx.android.apps.youtube.music"
     const val PKG_REVANCED_MUSIC = "app.revanced.android.apps.youtube.music"
+    const val PKG_RVX_VIDEO = "app.rvx.android.youtube"
+    const val PKG_REVANCED_VIDEO = "app.revanced.android.youtube"
     private const val PKG_STOCK_YT_MUSIC = "com.google.android.apps.youtube.music"
+    private const val PKG_STOCK_YT_VIDEO = "com.google.android.youtube"
     private const val WORKFLOW_TTL_MS = 28_000L
 
     fun isModdedYouTubeMusicPackage(packageName: String): Boolean {
@@ -22,6 +25,13 @@ object AppWorkflowRecipes {
         return lower == PKG_RVX_MUSIC ||
             lower == PKG_REVANCED_MUSIC ||
             (lower.contains("youtube.music") && lower != PKG_STOCK_YT_MUSIC)
+    }
+
+    fun isModdedYouTubeVideoPackage(packageName: String): Boolean {
+        val lower = packageName.lowercase()
+        return lower == PKG_RVX_VIDEO ||
+            lower == PKG_REVANCED_VIDEO ||
+            (!lower.contains("music") && lower.contains("youtube") && lower != PKG_STOCK_YT_VIDEO)
     }
 
     fun buildInstagramDmWorkflow(
@@ -322,6 +332,78 @@ object AppWorkflowRecipes {
         return MultiStepUiWorkflow(
             id = UUID.randomUUID().toString(),
             label = "RVX Music 播放「$query」",
+            targetPackage = packageName,
+            steps = steps,
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
+        )
+    }
+
+    /**
+     * Multi-step search-and-play workflow for modded YouTube video clients (RVX / ReVanced)
+     * that searches the query and taps the first video result while ignoring bottom mini-players.
+     */
+    fun buildYouTubeVideoSearchPlayWorkflow(
+        packageName: String,
+        query: String,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): MultiStepUiWorkflow {
+        val steps = listOf(
+            UiStepRule(
+                stepId = "ytv_tap_search",
+                description = "點開 RVX 搜尋欄",
+                action = UiStepAction.CLICK_OPTIONAL,
+                textHints = listOf("搜尋", "search"),
+                descHints = listOf("搜尋", "search"),
+                viewIdHints = listOf("menu_search", "search_button"),
+                excludeViewIdHints = listOf("voice_search", "clear", "mini_player", "miniplayer", "floaty_bar"),
+                settleDelayMs = 650L,
+                maxWaitMs = 3_800L,
+                optional = true
+            ),
+            UiStepRule(
+                stepId = "ytv_type_query",
+                description = "輸入影片關鍵字 $query",
+                action = UiStepAction.INPUT_TEXT,
+                textHints = listOf("搜尋 youtube", "搜尋", "search"),
+                viewIdHints = listOf("search_edit_text", "search_src_text", "edit_text"),
+                textPayload = query,
+                settleDelayMs = 550L,
+                maxWaitMs = 5_000L
+            ),
+            UiStepRule(
+                stepId = "ytv_submit_search",
+                description = "送出搜尋 $query",
+                action = UiStepAction.SUBMIT_SEARCH,
+                textHints = listOf(query, "搜尋", "search"),
+                descHints = listOf("搜尋", "search"),
+                settleDelayMs = 1_800L,
+                maxWaitMs = 4_500L
+            ),
+            UiStepRule(
+                stepId = "ytv_tap_first_video",
+                description = "點擊播放第一部「$query」影片",
+                action = UiStepAction.CLICK_NODE,
+                textHints = listOf("觀看次數", "views"),
+                descHints = listOf("觀看次數", "views", "播放影片", "play video"),
+                excludeViewIdHints = listOf(
+                    "mini_player",
+                    "miniplayer",
+                    "floaty_bar",
+                    "player_control",
+                    "play_pause",
+                    "watch_fragment",
+                    "toolbar",
+                    "chip_cloud",
+                    "pivot_bar"
+                ),
+                textPayload = query,
+                settleDelayMs = 500L,
+                maxWaitMs = 6_000L
+            )
+        )
+        return MultiStepUiWorkflow(
+            id = UUID.randomUUID().toString(),
+            label = "RVX 播放「$query」",
             targetPackage = packageName,
             steps = steps,
             expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
