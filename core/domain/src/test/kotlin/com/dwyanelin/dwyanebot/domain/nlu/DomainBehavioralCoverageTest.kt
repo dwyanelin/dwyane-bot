@@ -248,7 +248,9 @@ class DomainBehavioralCoverageTest {
         assertTrue(rvxMusicWorkflow.steps[0].optional)
         assertEquals("周杰倫", rvxMusicWorkflow.steps[1].textPayload)
         assertEquals("ytm_tap_play", rvxMusicWorkflow.steps[3].stepId)
-        assertTrue(rvxMusicWorkflow.steps[3].descHints.isEmpty())
+        assertTrue(rvxMusicWorkflow.steps[3].viewIdHints.isEmpty())
+        assertTrue("mini_player" in rvxMusicWorkflow.steps[3].excludeViewIdHints)
+        assertTrue("隨機播放" in rvxMusicWorkflow.steps[3].descHints)
     }
 
     @Test

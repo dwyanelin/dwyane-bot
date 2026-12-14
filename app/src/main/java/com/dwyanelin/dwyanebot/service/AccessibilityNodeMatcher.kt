@@ -23,6 +23,10 @@ object AccessibilityNodeMatcher {
 
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (rule.excludeViewIdHints.any { it.isNotBlank() && viewId.contains(it.lowercase()) }) {
+                continue
+            }
             val matchScore = scoreNode(node, rule)
             if (matchScore >= 2) {
                 return node
@@ -66,6 +70,9 @@ object AccessibilityNodeMatcher {
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (viewId.contains("mini_player") || viewId.contains("miniplayer")) {
+                continue
+            }
             val isSearchHeader = viewId.contains("search")
             if (!node.isEditable && !isSearchHeader && node.isVisibleToUser) {
                 val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
