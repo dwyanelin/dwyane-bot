@@ -7,6 +7,7 @@ import androidx.security.crypto.MasterKey
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
+import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -95,11 +96,34 @@ class PreferencesRepository(context: Context) {
             .apply()
     }
 
+    fun getNotionToken(): String =
+        securePrefs.getString(KEY_NOTION_TOKEN, "")?.trim().orEmpty()
+
+    fun setNotionToken(token: String) {
+        securePrefs.edit()
+            .putString(KEY_NOTION_TOKEN, token.trim())
+            .apply()
+    }
+
+    fun loadWebhooks(): List<WebhookShortcut> {
+        val raw = standardPrefs.getString(KEY_WEBHOOKS, null) ?: return emptyList()
+        return runCatching { json.decodeFromString<List<WebhookShortcut>>(raw) }
+            .getOrDefault(emptyList())
+    }
+
+    fun saveWebhooks(webhooks: List<WebhookShortcut>) {
+        standardPrefs.edit()
+            .putString(KEY_WEBHOOKS, json.encodeToString(webhooks))
+            .apply()
+    }
+
     companion object {
         private const val KEY_SETTINGS = "app_settings_v1"
         private const val KEY_MACROS = "voice_macros_v1"
         private const val KEY_HISTORY = "command_history_v1"
+        private const val KEY_WEBHOOKS = "webhook_shortcuts_v1"
         private const val KEY_GEMINI_API_KEY = "gemini_api_key"
+        private const val KEY_NOTION_TOKEN = "notion_api_token"
 
         fun defaultMacros(): List<VoiceMacro> = listOf(
             VoiceMacro(

@@ -31,7 +31,10 @@ enum class CommandActionType {
     WEB_SEARCH,
     ASK_AI,
     OPEN_CAMERA,
-    SYSTEM_SETTINGS
+    SYSTEM_SETTINGS,
+    NOTION_WRITE,
+    DEVICE_CONTROL,
+    WEBHOOK
 }
 
 @Serializable
@@ -97,6 +100,17 @@ data class InstalledAppInfo(
 )
 
 @Serializable
+data class WebhookShortcut(
+    val id: String,
+    val triggerPhrase: String,
+    val url: String,
+    val httpMethod: String = "POST",
+    val bearerToken: String = "",
+    val jsonBody: String = "",
+    val enabled: Boolean = true
+)
+
+@Serializable
 data class AppSettings(
     val wakePhrases: List<String> = listOf(
         "嘿 dwyane",
@@ -112,5 +126,9 @@ data class AppSettings(
     val zeroInterruptAudioMode: Boolean = true,
     val autoYieldDuringMediaPlayback: Boolean = true,
     val vadSensitivityRms: Int = 1100,
-    val geminiModel: String = "gemini-transcribe-1"
+    val geminiModel: String = "gemini-transcribe-1",
+    val defaultVideoPackage: String = "",
+    val defaultMusicPackage: String = "",
+    val notionTodoTarget: String = "",
+    val notionIdeaTarget: String = ""
 )

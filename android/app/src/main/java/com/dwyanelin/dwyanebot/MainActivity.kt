@@ -47,6 +47,7 @@ import com.dwyanelin.dwyanebot.ui.CommandCenterUiState
 import com.dwyanelin.dwyanebot.ui.HistoryTab
 import com.dwyanelin.dwyanebot.ui.MacrosAndAppsTab
 import com.dwyanelin.dwyanebot.ui.SettingsAndGuideTab
+import com.dwyanelin.dwyanebot.ui.SettingsCallbacks
 import com.dwyanelin.dwyanebot.ui.SettingsUiState
 import com.dwyanelin.dwyanebot.ui.theme.DwyaneBotTheme
 
@@ -132,6 +133,8 @@ private fun DwyaneBotAppRoot(
     val installedApps by AssistantRuntimeBus.installedApps.collectAsState()
     val updateState by AssistantRuntimeBus.updateState.collectAsState()
     val apiKeyState by AssistantRuntimeBus.apiKeyState.collectAsState()
+    val notionTokenState by AssistantRuntimeBus.notionTokenState.collectAsState()
+    val webhooks by AssistantRuntimeBus.webhooks.collectAsState()
     val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -231,6 +234,9 @@ private fun DwyaneBotAppRoot(
                         settings = settings,
                         accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
                         apiKeyState = apiKeyState,
+                        notionTokenState = notionTokenState,
+                        installedApps = installedApps,
+                        webhooks = webhooks,
                         updateState = updateState
                     )
                 )
@@ -252,32 +258,47 @@ private fun SettingsTabHost(
     }
     SettingsAndGuideTab(
         uiState = uiState,
-        onUpdateSettings = { updated, feedback ->
-            AssistantRuntimeBus.updateSettings(updated)
-            if (!feedback.isNullOrBlank()) {
-                AssistantRuntimeBus.showSnackbar(feedback)
+        callbacks = SettingsCallbacks(
+            onUpdateSettings = { updated, feedback ->
+                AssistantRuntimeBus.updateSettings(updated)
+                if (!feedback.isNullOrBlank()) {
+                    AssistantRuntimeBus.showSnackbar(feedback)
+                }
+                restartStandbyIfActive()
+            },
+            onApplyApiKey = { key ->
+                AssistantRuntimeBus.validateAndApplyApiKey(key, onApplied = restartStandbyIfActive)
+            },
+            onRemoveApiKey = {
+                AssistantRuntimeBus.removeAppliedApiKey(onRemoved = restartStandbyIfActive)
+            },
+            onApplyNotionToken = { token ->
+                AssistantRuntimeBus.validateAndApplyNotionToken(token)
+            },
+            onRemoveNotionToken = {
+                AssistantRuntimeBus.removeAppliedNotionToken()
+            },
+            onSaveWebhooks = { updated ->
+                AssistantRuntimeBus.saveWebhooks(updated)
+                AssistantRuntimeBus.showSnackbar("已更新 Webhook 智慧捷徑")
+            },
+            onTestWebhook = { hook ->
+                AssistantRuntimeBus.testWebhook(hook)
+            },
+            onOpenAccessibilitySettings = {
+                activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+            },
+            onOpenSecuritySettings = {
+                activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            },
+            onCheckOrInstallUpdate = {
+                if (uiState.updateState.availableUpdate != null) {
+                    AssistantRuntimeBus.downloadAndInstallUpdate()
+                } else {
+                    AssistantRuntimeBus.checkForAppUpdate(silent = false)
+                }
             }
-            restartStandbyIfActive()
-        },
-        onApplyApiKey = { key ->
-            AssistantRuntimeBus.validateAndApplyApiKey(key, onApplied = restartStandbyIfActive)
-        },
-        onRemoveApiKey = {
-            AssistantRuntimeBus.removeAppliedApiKey(onRemoved = restartStandbyIfActive)
-        },
-        onOpenAccessibilitySettings = {
-            activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        },
-        onOpenSecuritySettings = {
-            activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-        },
-        onCheckOrInstallUpdate = {
-            if (uiState.updateState.availableUpdate != null) {
-                AssistantRuntimeBus.downloadAndInstallUpdate()
-            } else {
-                AssistantRuntimeBus.checkForAppUpdate(silent = false)
-            }
-        }
+        )
     )
 }
 
