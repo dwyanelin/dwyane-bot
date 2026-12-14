@@ -65,7 +65,9 @@ object AccessibilityNodeMatcher {
 
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
-            if (!node.isEditable && node.isVisibleToUser) {
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            val isSearchHeader = viewId.contains("search")
+            if (!node.isEditable && !isSearchHeader && node.isVisibleToUser) {
                 val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
                 val desc = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
                 if (text == needle || desc == needle) return node

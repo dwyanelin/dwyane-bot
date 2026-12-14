@@ -7,6 +7,7 @@ import android.net.Uri
 import android.provider.AlarmClock
 import android.provider.MediaStore
 import android.provider.Settings
+import com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 
@@ -83,6 +84,21 @@ class IntentDispatcher(context: Context) {
         val query = command.query ?: command.cleanedCommand
         val encoded = Uri.encode(query)
         val pkg = command.targetPackage.orEmpty()
+
+        if (AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg)) {
+            if (AssistantRuntimeBus.hasPendingMultiStepWorkflow() && launchPackageByName(pkg)) {
+                return true
+            }
+            val ytMusicSearch = Intent(
+                Intent.ACTION_VIEW,
+                Uri.parse("https://music.youtube.com/search?q=$encoded")
+            ).apply { setPackage(pkg) }
+            if (startSafely(ytMusicSearch)) return true
+            if (launchPackageByName(pkg)) return true
+            return startSafely(
+                Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$encoded"))
+            )
+        }
 
         val isYtMusicFamily = pkg == "com.google.android.apps.youtube.music" ||
             pkg.contains("youtube.music")
