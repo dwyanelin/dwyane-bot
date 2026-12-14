@@ -111,6 +111,6 @@ data class AppSettings(
     val keepScreenAwakeInForeground: Boolean = false,
     val zeroInterruptAudioMode: Boolean = true,
     val autoYieldDuringMediaPlayback: Boolean = true,
-    val vadSensitivityRms: Int = 1100,
-    val geminiModel: String = "gemini-3.8-flash"
+    val vadSensitivityRms: Int = 750,
+    val geminiModel: String = "gemini-3.5-flash-lite"
 )
