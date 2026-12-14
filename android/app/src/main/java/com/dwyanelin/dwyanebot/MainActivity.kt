@@ -24,6 +24,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -31,6 +34,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -43,6 +47,7 @@ import com.dwyanelin.dwyanebot.ui.CommandCenterUiState
 import com.dwyanelin.dwyanebot.ui.HistoryTab
 import com.dwyanelin.dwyanebot.ui.MacrosAndAppsTab
 import com.dwyanelin.dwyanebot.ui.SettingsAndGuideTab
+import com.dwyanelin.dwyanebot.ui.SettingsUiState
 import com.dwyanelin.dwyanebot.ui.theme.DwyaneBotTheme
 
 class MainActivity : ComponentActivity() {
@@ -126,6 +131,15 @@ private fun DwyaneBotAppRoot(
     val history by AssistantRuntimeBus.history.collectAsState()
     val installedApps by AssistantRuntimeBus.installedApps.collectAsState()
     val updateState by AssistantRuntimeBus.updateState.collectAsState()
+    val apiKeyState by AssistantRuntimeBus.apiKeyState.collectAsState()
+    val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(snackbarMessage) {
+        val msg = snackbarMessage ?: return@LaunchedEffect
+        snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Short)
+        AssistantRuntimeBus.consumeSnackbarMessage()
+    }
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions()
@@ -161,6 +175,7 @@ private fun DwyaneBotAppRoot(
         topBar = {
             TopAppBar(title = { Text(text = "Dwyane Bot", fontWeight = FontWeight.ExtraBold) })
         },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = { DwyaneBottomNavBar(selectedTab = selectedTab, onSelectTab = { selectedTab = it }) }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
@@ -209,40 +224,61 @@ private fun DwyaneBotAppRoot(
                     },
                     onClearHistory = { AssistantRuntimeBus.clearHistory() }
                 )
-                else -> SettingsAndGuideTab(
-                    settings = settings,
-                    initialApiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey(),
-                    accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
-                    updateState = updateState,
-                    onUpdateSettings = { updated ->
-                        AssistantRuntimeBus.updateSettings(updated)
-                        if (isStandbyActive && activity.hasAudioPermission()) {
-                            VoiceStandbyService.startStandby(activity)
-                        }
-                    },
-                    onSaveApiKey = { key ->
-                        AssistantRuntimeBus.preferencesRepository.setGeminiApiKey(key)
-                        if (isStandbyActive && activity.hasAudioPermission()) {
-                            VoiceStandbyService.startStandby(activity)
-                        }
-                    },
-                    onOpenAccessibilitySettings = {
-                        activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                    },
-                    onOpenSecuritySettings = {
-                        activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-                    },
-                    onCheckOrInstallUpdate = {
-                        if (updateState.availableUpdate != null) {
-                            AssistantRuntimeBus.downloadAndInstallUpdate()
-                        } else {
-                            AssistantRuntimeBus.checkForAppUpdate(silent = false)
-                        }
-                    }
+                else -> SettingsTabHost(
+                    activity = activity,
+                    isStandbyActive = isStandbyActive,
+                    uiState = SettingsUiState(
+                        settings = settings,
+                        accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
+                        apiKeyState = apiKeyState,
+                        updateState = updateState
+                    )
                 )
             }
         }
     }
+}
+
+@Composable
+private fun SettingsTabHost(
+    activity: MainActivity,
+    isStandbyActive: Boolean,
+    uiState: SettingsUiState
+) {
+    val restartStandbyIfActive = {
+        if (isStandbyActive && activity.hasAudioPermission()) {
+            VoiceStandbyService.startStandby(activity)
+        }
+    }
+    SettingsAndGuideTab(
+        uiState = uiState,
+        onUpdateSettings = { updated, feedback ->
+            AssistantRuntimeBus.updateSettings(updated)
+            if (!feedback.isNullOrBlank()) {
+                AssistantRuntimeBus.showSnackbar(feedback)
+            }
+            restartStandbyIfActive()
+        },
+        onApplyApiKey = { key ->
+            AssistantRuntimeBus.validateAndApplyApiKey(key, onApplied = restartStandbyIfActive)
+        },
+        onRemoveApiKey = {
+            AssistantRuntimeBus.removeAppliedApiKey(onRemoved = restartStandbyIfActive)
+        },
+        onOpenAccessibilitySettings = {
+            activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        },
+        onOpenSecuritySettings = {
+            activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+        },
+        onCheckOrInstallUpdate = {
+            if (uiState.updateState.availableUpdate != null) {
+                AssistantRuntimeBus.downloadAndInstallUpdate()
+            } else {
+                AssistantRuntimeBus.checkForAppUpdate(silent = false)
+            }
+        }
+    )
 }
 
 @Composable

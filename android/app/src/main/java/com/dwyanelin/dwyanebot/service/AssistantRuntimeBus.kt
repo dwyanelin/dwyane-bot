@@ -45,6 +45,13 @@ data class AppUpdateUiState(
     val statusMessage: String? = null
 )
 
+data class ApiKeyUiState(
+    val isApplied: Boolean = false,
+    val maskedKey: String = "",
+    val isValidating: Boolean = false,
+    val errorMessage: String? = null
+)
+
 object AssistantRuntimeBus {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -98,6 +105,12 @@ object AssistantRuntimeBus {
     private val _updateState = MutableStateFlow(AppUpdateUiState())
     val updateState: StateFlow<AppUpdateUiState> = _updateState.asStateFlow()
 
+    private val _apiKeyState = MutableStateFlow(ApiKeyUiState())
+    val apiKeyState: StateFlow<ApiKeyUiState> = _apiKeyState.asStateFlow()
+
+    private val _snackbarMessage = MutableStateFlow<String?>(null)
+    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+
     fun initialize(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -108,6 +121,7 @@ object AssistantRuntimeBus {
         _settings.value = preferencesRepository.loadSettings()
         _macros.value = preferencesRepository.loadMacros()
         _history.value = preferencesRepository.loadHistory()
+        refreshApiKeyState()
 
         scope.launch(Dispatchers.IO) {
             _installedApps.value = installedAppsProvider.queryInstalledApps()
@@ -127,6 +141,57 @@ object AssistantRuntimeBus {
         scope.launch(Dispatchers.IO) {
             _installedApps.value = installedAppsProvider.queryInstalledApps()
         }
+    }
+
+    fun consumeSnackbarMessage() {
+        _snackbarMessage.value = null
+    }
+
+    fun showSnackbar(message: String) {
+        _snackbarMessage.value = message
+    }
+
+    fun refreshApiKeyState() {
+        val key = preferencesRepository.getGeminiApiKey()
+        _apiKeyState.value = ApiKeyUiState(
+            isApplied = key.isNotBlank(),
+            maskedKey = GeminiIntentClient.maskApiKey(key)
+        )
+    }
+
+    fun validateAndApplyApiKey(rawKey: String, onApplied: () -> Unit) {
+        val trimmed = rawKey.trim()
+        if (_apiKeyState.value.isValidating) return
+        scope.launch {
+            _apiKeyState.value = _apiKeyState.value.copy(
+                isValidating = true,
+                errorMessage = null
+            )
+            val result = GeminiIntentClient.validateApiKey(trimmed)
+            if (result.isValid) {
+                preferencesRepository.setGeminiApiKey(trimmed)
+                _apiKeyState.value = ApiKeyUiState(
+                    isApplied = true,
+                    maskedKey = GeminiIntentClient.maskApiKey(trimmed),
+                    isValidating = false,
+                    errorMessage = null
+                )
+                _snackbarMessage.value = result.message
+                onApplied()
+            } else {
+                _apiKeyState.value = _apiKeyState.value.copy(
+                    isValidating = false,
+                    errorMessage = result.message
+                )
+            }
+        }
+    }
+
+    fun removeAppliedApiKey(onRemoved: () -> Unit) {
+        preferencesRepository.setGeminiApiKey("")
+        _apiKeyState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
+        _snackbarMessage.value = "已移除 API 金鑰並取消套用，恢復免費本地引擎"
+        onRemoved()
     }
 
     fun checkForAppUpdate(silent: Boolean = false, force: Boolean = !silent) {
