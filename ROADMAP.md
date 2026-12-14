@@ -27,8 +27,15 @@ High-level version plan for **Dwyane Bot**. Detailed behavioral contracts, domai
   - Deterministic multi-step recipes for Instagram DM, LINE messaging, Shopee search + monthly top-sales sort (`最熱銷`), and Uber Eats store search (no auto-checkout).
   - One-tap 5-second privacy-redacted UI tree snapshot tool for rapid selector alignment after third-party app UI updates.
 
-## Future Ideas (v2.2+ / v3 — Not Scheduled Yet)
+## v2.2.0 — Google-Standard Architecture, Guardrails & Play Distribution Flavors (Shipped)
+- **Architecture**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Focus**:
+  - Flattened pure Native Android project to repository root (retiring the legacy `android/` subfolder).
+  - Extracted zero-Android-dependency pure JVM module `:core:domain` (models, NLU, VAD, SemVer updater, Accessibility recipes) for millisecond test runs and strict architectural boundaries.
+  - Upgraded engineering guardrails: Kotlin `-Werror`, `ktlint` (Android style), `Detekt` (`maxIssues: 0`), Android Lint, and `:core:domain` Kover coverage gate (`>= 90%` Line, `>= 75%` Branch on business logic).
+  - Introduced `github` and `play` product flavors (`distribution` dimension): `github` keeps in-app APK updates (`REQUEST_INSTALL_PACKAGES`), while `play` produces a policy-verified signed `.aab` without self-update permissions for Google Play Console.
+
+## Future Ideas (v2.3+ / v3 — Not Scheduled Yet)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).
 - Shareable Voice Macro & Webhook bundles for sharing with friends.
 - Additional personal API connectors (e.g., Google Sheets expense logging, Google Calendar event creation, Home Assistant native entity discovery).
-- Optional Gradle multi-module `:core:domain` extraction with Kover branch coverage gate if domain complexity grows further.

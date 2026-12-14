@@ -7,13 +7,14 @@ Thank you for your interest in contributing to Dwyane Bot!
 git config core.hooksPath .githooks
 ```
 
-## Development Workflow (`android/`)
+## Development Workflow (Repository Root)
 ```bash
-cd android
-./gradlew detekt lintDebug testDebugUnitTest assembleDebug
+./gradlew ktlintFormat
+./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug :app:bundlePlayRelease
 ```
 
 ## Engineering Standards
 - Follow **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`).
-- Maintain strict null-safety, immutable `StateFlow`, and clean domain boundaries in Kotlin.
-- Every new NLU intent rule, workflow recipe, or external adapter must include deterministic JUnit4 unit tests in `android/app/src/test`.
+- Keep `:core:domain` strictly free of Android SDK dependencies (`import android.*` is forbidden).
+- Maintain zero Kotlin compiler warnings (`-Werror`), `ktlint` Android style, Detekt zero-issue compliance, and `:core:domain` Kover coverage (`>= 90%` Line, `>= 75%` Branch on business logic).
+- Every new NLU intent rule, workflow recipe, or external adapter must include deterministic JUnit4 unit tests in `core/domain/src/test` or `app/src/test`.

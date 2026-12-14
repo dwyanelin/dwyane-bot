@@ -1,7 +1,7 @@
-# Dwyane Bot — 隨身語音指令行動座艙 (`v2.1.0`)
+# Dwyane Bot — 隨身語音指令行動座艙 (`v2.2.0`)
 
 [![CI Quality Gate](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml)
-[![CD Release & Pages](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
+[![CD Release](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](./LICENSE)
 
 > **放下「拿起手機 ➔ 指紋解鎖 ➔ 找 App ➔ 點開操作」的繁瑣動作。**
@@ -16,7 +16,7 @@
 
 ---
 
-## 核心功能亮點（v1 → v2.1.0）
+## 核心功能與架構亮點（v1 → v2.2.0）
 
 1. **雙軌語音待命引擎（免費開箱即用 ＋ 選配零打斷引擎）**
    - **免費本地原生引擎（預設）**：Android 原生 `Google SpeechRecognizer`（`zh-TW`），台灣國語短指令準度最高，具備背景影音自動避讓保護與即時狀態同步。
@@ -27,6 +27,10 @@
    - 自動掃描手機已安裝的 RVX / RVX Music / ReVanced / YouTube / Spotify 設為預設影音 App；支援帶提醒標籤的鬧鐘（`定個下午5點的鬧鐘提醒我要去蝦皮店到店`）、手電筒／音量／勿擾控制與 Home Assistant / IFTTT / Make 通用 Webhook 捷徑。
 4. **本地多步驟無障礙流程引擎 ＋ 聯絡人別名表（v2.1）**
    - 100% 本機執行（聊天畫面不上傳雲端），支援 **IG 私訊**（`打開 IG 跟 Stacy 說我快到了`）、**LINE 發訊息**（皆含 3 秒語音倒數防誤傳）、**蝦皮搜商品＋切「最熱銷」排序**、**Uber Eats 搜店家**，並內建 **5 秒去敏化畫面元件擷取對齊工具**。
+
+5. **純 JVM `:core:domain` 模組與 `github` / `play` 雙發行架構（v2.2）**
+   - 專案扁平化至根目錄並獨立純 JVM `:core:domain` 模組，搭配 Kotlin `-Werror`、`ktlint`、`Detekt` 與 Kover 覆蓋率硬性守門（核心邏輯 Line ≥ 90%、Branch ≥ 75%）。
+   - `github` flavor 保留 App 內一鍵自動更新（`REQUEST_INSTALL_PACKAGES`），`play` flavor 自動移除該權限並產出符合 Google Play 政策的已簽章 `.aab`。
 
 ---
 
@@ -48,17 +52,16 @@
 ```bash
 git config core.hooksPath .githooks
 ```
-每次 `git commit` 會自動執行機密防呆掃描，並在改動 `android/` 時觸發 Detekt 與 JUnit 單元測試檢查。
+每次 `git commit` 會自動執行機密防呆掃描，並在改動 Kotlin/Gradle 檔案時觸發 `ktlintCheck`、`Detekt` 與 `:core:domain` Kover 覆蓋率檢查。
 
-### Android Native App (`android/`)
+### 本地建置與品質檢查（專案根目錄）
 ```bash
-cd android
-./gradlew detekt lintDebug testDebugUnitTest assembleRelease
+./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug :app:bundlePlayRelease
 ```
 
 ---
 
 ## CI/CD 自動化流水線
 
-- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動執行 Android（Detekt、Android Lint、JUnit 單元測試、APK 建置）＋ GitGuardian 機密掃描。
-- **CD Release (`.github/workflows/deploy.yml`)**：合併至 `main` 後以 GitHub Secrets 完成 **Android Release APK 數位簽章、`apksigner` 驗章與 `SHA256SUMS.txt`**，自動發佈至 **GitHub Releases** 供手機直接下載或 App 內更新。
+- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動執行 `ktlint`、`Detekt`、`:core:domain` Kover 覆蓋率檢查（核心邏輯 Line ≥ 90%、Branch ≥ 75%）、雙 Flavor 單元測試、Android Lint、Play Manifest 政策驗證（禁止 `REQUEST_INSTALL_PACKAGES`）＋ GitGuardian 機密掃描。
+- **CD Release (`.github/workflows/deploy.yml`)**：合併至 `main` 後以 GitHub Secrets 完成 **GitHub 版簽章 APK（`apksigner` 驗章＋`SHA256SUMS.txt`，自動發佈至 GitHub Releases）** 與 **Google Play 版簽章 `.aab`（上傳為 Actions Artifact 供 Play Console 上架）**。
