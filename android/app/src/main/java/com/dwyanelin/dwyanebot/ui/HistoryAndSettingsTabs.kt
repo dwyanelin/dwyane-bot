@@ -475,7 +475,7 @@ private fun GeminiKeyCard(
 
             Spacer(modifier = Modifier.height(14.dp))
             Text(
-                text = "選擇偏好模型（遇高負載 503 / 逾時將自動無縫切換至 3.5 Flash-Lite 備援）：",
+                text = "選擇語音主力模型（高負載將自動切換至官方上一代語音備援 ${GeminiIntentClient.FALLBACK_AUDIO_MODEL}）：",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )

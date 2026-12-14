@@ -41,8 +41,14 @@ class PreferencesRepository(context: Context) {
 
     fun loadSettings(): AppSettings {
         val raw = standardPrefs.getString(KEY_SETTINGS, null) ?: return AppSettings()
-        return runCatching { json.decodeFromString<AppSettings>(raw) }
+        val loaded = runCatching { json.decodeFromString<AppSettings>(raw) }
             .getOrDefault(AppSettings())
+        val validModelIds = GeminiIntentClient.supportedModels.map { it.first }.toSet()
+        return if (loaded.geminiModel in validModelIds) {
+            loaded
+        } else {
+            loaded.copy(geminiModel = GeminiIntentClient.PRIMARY_AUDIO_MODEL)
+        }
     }
 
     fun saveSettings(settings: AppSettings) {

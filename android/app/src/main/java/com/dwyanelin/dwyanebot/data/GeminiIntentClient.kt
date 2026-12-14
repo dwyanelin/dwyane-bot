@@ -36,19 +36,35 @@ data class ApiKeyValidationResult(
 
 object GeminiIntentClient {
 
+    const val PRIMARY_AUDIO_MODEL = "gemini-transcribe-1"
+    const val FALLBACK_AUDIO_MODEL = "gemini-3.5-transcribe"
+    private const val DEFAULT_TEXT_NLU_MODEL = "gemini-3.5-flash-lite"
+
     val supportedModels: List<Pair<String, String>> = listOf(
-        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（推薦：實測 1.7 秒最穩極速）",
-        "gemini-transcribe-1" to "Gemini Transcribe 1（專用極速語音轉錄 1.4 秒）",
+        PRIMARY_AUDIO_MODEL to "Gemini Transcribe 1（官方推薦主力語音：實測 1.0 秒最穩）",
+        FALLBACK_AUDIO_MODEL to "Gemini 3.5 Transcribe（官方上一代語音備援：實測 1.0 秒）",
+        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（輕量通用模型）",
         "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）",
-        "gemini-3.8-flash" to "Gemini 3.8 Flash（高負載時自動備援切換）",
         "gemini-4-neon" to "Gemini 4 Neon（頂規深度推理，付費方案）"
     )
 
-    private val audioFallbackChain = listOf(
-        "gemini-3.5-flash-lite",
-        "gemini-transcribe-1",
-        "gemini-4-hydrogen"
-    )
+    fun resolveAudioModelPair(preferredModel: String): List<String> {
+        val primary = preferredModel.trim().ifEmpty { PRIMARY_AUDIO_MODEL }
+        val fallback = if (primary == FALLBACK_AUDIO_MODEL) {
+            PRIMARY_AUDIO_MODEL
+        } else {
+            FALLBACK_AUDIO_MODEL
+        }
+        return listOf(primary, fallback)
+    }
+
+    fun resolveTextNluModels(preferredModel: String): List<String> {
+        val trimmed = preferredModel.trim()
+        if (trimmed.isEmpty() || trimmed.contains("transcribe", ignoreCase = true)) {
+            return listOf(DEFAULT_TEXT_NLU_MODEL, "gemini-4-hydrogen")
+        }
+        return listOf(trimmed, DEFAULT_TEXT_NLU_MODEL).distinct()
+    }
 
     private val json = Json {
         ignoreUnknownKeys = true
@@ -106,7 +122,7 @@ object GeminiIntentClient {
         installedApps: List<InstalledAppInfo>
     ): ParsedCommand? = withContext(Dispatchers.IO) {
         if (apiKey.isBlank()) return@withContext null
-        val modelsToTry = listOf(model, "gemini-3.5-flash-lite").distinct()
+        val modelsToTry = resolveTextNluModels(model)
         for (candidateModel in modelsToTry) {
             val result = runCatching {
                 val endpoint =
@@ -135,17 +151,19 @@ object GeminiIntentClient {
     suspend fun transcribeAudioWithFallback(
         wavBytes: ByteArray,
         apiKey: String,
-        preferredModel: String
+        preferredModel: String,
+        onModelAttempt: (modelName: String, isFallback: Boolean) -> Unit = { _, _ -> }
     ): AudioTranscriptionResult = withContext(Dispatchers.IO) {
         if (apiKey.isBlank() || wavBytes.size <= 44) {
             return@withContext AudioTranscriptionResult.Failure("尚未設定有效 API 金鑰")
         }
 
         val audioB64 = Base64.getEncoder().encodeToString(wavBytes)
-        val modelsToTry = (listOf(preferredModel) + audioFallbackChain).distinct()
+        val modelsToTry = resolveAudioModelPair(preferredModel)
         var lastError = "無法連線至 Gemini 語音服務"
 
-        for (candidateModel in modelsToTry) {
+        for ((index, candidateModel) in modelsToTry.withIndex()) {
+            onModelAttempt(candidateModel, index > 0)
             val attempt = callTranscribeSingleModel(audioB64, apiKey.trim(), candidateModel)
             when (attempt) {
                 is AudioTranscriptionResult.Success,
@@ -214,7 +232,8 @@ object GeminiIntentClient {
                 .joinToString("")
                 .trim()
                 .trimEnd('。', '.', '！', '!', '？', '?')
-                .replace(Regex("""(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff])"""), "")
+                .replace(Regex("""(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff\d])"""), "")
+                .replace(Regex("""(?<=\d)\s+(?=[\u4e00-\u9fff])"""), "")
 
             if (combined.isEmpty() || combined.equals("NONE", ignoreCase = true)) {
                 null

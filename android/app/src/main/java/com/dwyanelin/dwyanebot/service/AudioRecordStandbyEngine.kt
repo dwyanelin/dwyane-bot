@@ -147,9 +147,16 @@ class AudioRecordStandbyEngine(
         apiKey: String,
         model: String
     ) {
-        onStatusUpdate("收到語音，正在由 $model 辨識（高負載將自動備援）…")
         val wavBytes = VoiceActivityBuffer.encodePcmToWav(utterancePcm, sampleRate)
-        when (val result = GeminiIntentClient.transcribeAudioWithFallback(wavBytes, apiKey, model)) {
+        val result = GeminiIntentClient.transcribeAudioWithFallback(
+            wavBytes = wavBytes,
+            apiKey = apiKey,
+            preferredModel = model,
+            onModelAttempt = { activeModel, _ ->
+                onStatusUpdate("收到語音，正在使用 $activeModel 辨識（高負載將自動備援）")
+            }
+        )
+        when (result) {
             is AudioTranscriptionResult.Success -> {
                 onStatusUpdate("已透過 ${result.usedModel} 辨識：${result.transcript}")
                 onTranscriptReady(result.transcript)
@@ -166,8 +173,8 @@ class AudioRecordStandbyEngine(
     @SuppressLint("MissingPermission")
     private fun createRecorderWithFallback(sampleRate: Int, bufferBytes: Int): AudioRecord? {
         val sources = listOf(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+            MediaRecorder.AudioSource.VOICE_RECOGNITION,
             MediaRecorder.AudioSource.MIC
         )
         for (source in sources) {

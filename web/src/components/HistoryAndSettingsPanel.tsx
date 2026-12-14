@@ -92,10 +92,10 @@ interface SettingsAndBlueprintPanelProps {
 }
 
 const SUPPORTED_MODELS = [
-  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（推薦最穩 1.7s）' },
-  { id: 'gemini-transcribe-1', label: 'Gemini Transcribe 1（專用轉錄）' },
+  { id: 'gemini-transcribe-1', label: 'Gemini Transcribe 1（官方推薦主力語音 1.0s）' },
+  { id: 'gemini-3.5-transcribe', label: 'Gemini 3.5 Transcribe（官方上一代語音備援 1.0s）' },
+  { id: 'gemini-3.5-flash-lite', label: 'Gemini 3.5 Flash-Lite（輕量通用模型）' },
   { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（最新代理）' },
-  { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash（高負載自動備援）' },
   { id: 'gemini-4-neon', label: 'Gemini 4 Neon（深度推理）' }
 ] as const;
 
