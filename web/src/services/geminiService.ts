@@ -29,6 +29,37 @@ const VALID_ACTIONS = new Set<CommandActionType>([
   'SYSTEM_SETTINGS'
 ]);
 
+export function maskApiKey(rawKey: string): string {
+  const trimmed = rawKey.trim();
+  if (!trimmed) return '';
+  if (trimmed.length <= 10) return '••••••••';
+  return `${trimmed.slice(0, 6)}••••••••${trimmed.slice(-4)}`;
+}
+
+export async function validateGeminiApiKey(
+  apiKey: string
+): Promise<{ isValid: boolean; message: string }> {
+  const trimmed = apiKey.trim();
+  if (trimmed.length < 16) {
+    return { isValid: false, message: '金鑰格式不完整，請確認已完整複製' };
+  }
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(trimmed)}&pageSize=1`,
+      { signal: AbortSignal.timeout(6000) }
+    );
+    if (response.ok) {
+      return { isValid: true, message: 'API 金鑰驗證成功，已套用 Gemini 智慧引擎' };
+    }
+    if (response.status === 400 || response.status === 401 || response.status === 403) {
+      return { isValid: false, message: `API 金鑰無效或無權限（HTTP ${response.status}）` };
+    }
+    return { isValid: false, message: `Google 伺服器暫時忙碌（HTTP ${response.status}）` };
+  } catch {
+    return { isValid: false, message: '無法連線至 Google API，請確認網路連線' };
+  }
+}
+
 export async function resolveIntentWithGemini(
   transcript: string,
   apiKey: string,

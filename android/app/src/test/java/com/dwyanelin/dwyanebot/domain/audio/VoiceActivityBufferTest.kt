@@ -90,4 +90,11 @@ class VoiceActivityBufferTest {
         """.trimIndent()
         assertNull(GeminiIntentClient.parsePlainTextResponse(noiseJson))
     }
+
+    @Test
+    fun `masks API keys safely for read-only verified credential card`() {
+        assertEquals("", GeminiIntentClient.maskApiKey(""))
+        assertEquals("••••••••", GeminiIntentClient.maskApiKey("shortkey"))
+        assertEquals("AQ.Ab8••••••••9012", GeminiIntentClient.maskApiKey("AQ.Ab8FakeTestKey1234569012"))
+    }
 }

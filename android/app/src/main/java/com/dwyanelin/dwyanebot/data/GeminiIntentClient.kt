@@ -70,6 +70,13 @@ object GeminiIntentClient {
         val riskLevel: String = "SAFE"
     )
 
+    fun maskApiKey(rawKey: String): String {
+        val trimmed = rawKey.trim()
+        if (trimmed.isEmpty()) return ""
+        if (trimmed.length <= 10) return "••••••••"
+        return "${trimmed.take(6)}••••••••${trimmed.takeLast(4)}"
+    }
+
     suspend fun validateApiKey(apiKey: String): ApiKeyValidationResult = withContext(Dispatchers.IO) {
         val trimmed = apiKey.trim()
         if (trimmed.length < 16) {
