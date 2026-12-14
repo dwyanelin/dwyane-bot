@@ -63,7 +63,7 @@ export function DownloadHeroBanner({ platform }: DownloadHeroBannerProps) {
         <div className="space-y-2.5">
           <div className="inline-flex items-center gap-2 rounded-full border border-sky-400/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-300">
             <Sparkles className="h-3.5 w-3.5" />
-            <span>Google 工程標準雙軌交付 · v1.5.1 Material 3 金鑰體驗升級版</span>
+            <span>Google 工程標準雙軌交付 · v1.5.2 官方專用語音模型備援版</span>
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-white sm:text-3xl">
             Dwyane Bot 隨身語音指令座艙
@@ -76,7 +76,7 @@ export function DownloadHeroBanner({ platform }: DownloadHeroBannerProps) {
               <ShieldCheck className="h-4 w-4" /> 100% 本機隱私零上傳
             </span>
             <span className="inline-flex items-center gap-1 text-sky-300">
-              <CheckCircle2 className="h-4 w-4" /> 免填金鑰開箱即用 · 支援 Gemini 2.5 AI 升級
+              <CheckCircle2 className="h-4 w-4" /> 免填金鑰開箱即用 · 支援 Gemini Transcribe 1 語音直解
             </span>
           </div>
         </div>
