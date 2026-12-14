@@ -18,7 +18,6 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 - **NLU Extraction**: `LocalIntentParser.parseAlarmIntent()` extracts trailing reminder descriptions after cues (`提醒我`, `叫我`, `備註`, `標籤是/為`) into `ParsedCommand.query`.
   - Example: `「定個下午5點的鬧鐘提醒我要去蝦皮店到店」` → `hour = 17`, `minute = 0`, `query = "要去蝦皮店到店"`, `spokenReply = "好的，已設定 17:00 的鬧鐘：要去蝦皮店到店"`.
 - **Dispatch**: `IntentDispatcher.dispatchAlarm()` passes `command.query` (falling back to `"Dwyane 語音鬧鐘"`) into `AlarmClock.EXTRA_MESSAGE`.
-- **Web Parity**: `web/src/domain/localIntentParser.ts` mirrors the exact label extraction rule.
 - **AC**: Saying `「定個下午5點的鬧鐘提醒我要去蝦皮店到店」` creates a `17:00` system alarm labeled `要去蝦皮店到店`.
 
 ### F2. Notion Official REST API Dual-Target Auto-Adaptive Writer (`NOTION_WRITE`)

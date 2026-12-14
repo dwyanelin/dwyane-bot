@@ -1,6 +1,6 @@
 # Architecture Overview (v2.1.0)
 
-**Dwyane Bot** is a modular monorepo delivering a **Native Android Flagship App (`android/`)** and a **Cross-Platform Web PWA & Download Hub (`web/`)**.
+**Dwyane Bot** is a modular **Native Android** voice command cockpit built with Kotlin 2.0, Jetpack Compose, and Material 3.
 
 ```mermaid
 flowchart TD
@@ -33,20 +33,19 @@ dwyane-bot/
 ├── .editorconfig                    # Shared formatting defaults
 ├── .githooks/pre-commit             # Smart path-filtered secret & quality gate
 ├── .github/workflows/
-│   ├── ci.yml                       # PR CI Gate (Web + Android Detekt/Lint/Tests/APK)
-│   └── deploy.yml                   # CD Release (GitHub Pages + Signed APK + SHA256SUMS)
+│   ├── ci.yml                       # PR CI Gate (Android Detekt/Lint/Tests/APK)
+│   └── deploy.yml                   # CD Release (Signed APK + apksigner + SHA256SUMS)
 ├── docs/
 │   ├── ARCHITECTURE.md              # This file
 │   ├── v1-spec.md                   # v1.0.0–v1.5.3 foundation specification
 │   ├── v2-spec.md                   # v2.0.0 Notion, RVX, Alarm labels, Device Control, Webhooks
 │   └── v2.1-spec.md                 # v2.1.0 Multi-Step Accessibility Engine & Contact Aliases
-├── android/                         # Native Kotlin + Jetpack Compose + Material 3 app
-│   └── app/src/main/java/com/dwyanelin/dwyanebot/
-│       ├── domain/                  # Pure models, NLU parsers, VAD, SemVer, UI workflow recipes
-│       ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Updater, App scanner
-│       ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
-│       └── ui/                      # Jetpack Compose Material 3 cockpit & settings screens
-└── web/                             # React 19 + Strict TypeScript + Tailwind + Vite PWA
+└── android/                         # Native Kotlin + Jetpack Compose + Material 3 app
+    └── app/src/main/java/com/dwyanelin/dwyanebot/
+        ├── domain/                  # Pure models, NLU parsers, VAD, SemVer, UI workflow recipes
+        ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Updater, App scanner
+        ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
+        └── ui/                      # Jetpack Compose Material 3 cockpit & settings screens
 ```
 
 ## Key Architectural Boundaries
