@@ -93,20 +93,21 @@ jobs:
         run: |
           APK_SRC=$(find android/app/build/outputs/apk/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v1.5.1.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v1.5.1.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v1.5.2.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v1.5.2.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v1.5.1
+      - name: Publish Signed APK to GitHub Release v1.5.2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v1.5.1 — Google Material 3 金鑰卡片 UX ＋ 零打斷音訊自動備援版
+          NOTES="## Dwyane Bot v1.5.2 — Google 官方專用語音雙模型備援 ＋ S24 遠場收音還原版
 
-          ### 本次重磅升級
-          - **Google Material 3 金鑰卡片體驗**：貼上 API Key 點擊「驗證並套用金鑰」會即時向 Google 驗證有效性並彈出 Snackbar 提示；套用成功後自動轉為不可編輯的唯讀已驗證安全卡片（顯示遮罩金鑰），點擊右側 \`×\` 圖示即可一鍵移除並彈出「已移除 API 金鑰並取消套用」提示！
-          - **零打斷音訊辨識自動備援（v1.5.0 整合）**：解決 \`gemini-3.8-flash\` 高負載 503/逾時無反應問題，預設採用實測 1.7 秒穩定的 \`gemini-3.5-flash-lite\` 並內建自動備援鏈（\`gemini-transcribe-1\` / \`gemini-4-hydrogen\`），支援 S24 遠場收音調校與簡繁指令轉換。
+          ### 本次核心升級
+          - **Google 官方專用語音主力與上一代備援**：改採實測僅 1.0 秒且中文指令辨識最準確的官方專用語音模型 \`gemini-transcribe-1\` 為主力，搭配官方上一代專用語音模型 \`gemini-3.5-transcribe\` 作為精準單一備援，取代近期 Google 端持續 HTTP 503 高負載的 \`gemini-3.8-flash\`。
+          - **即時備援模型狀態顯示**：語音辨識時介面會即時顯示目前執行中的模型名稱（\`收到語音，正在使用 <模型名稱> 辨識（高負載將自動備援）\`）；若主力模型遇高負載自動切換，畫面會即時更新顯示為備援模型名稱。
+          - **還原 Galaxy S24 遠場收音設定**：將底層 \`AudioRecord\` 音源優先順序還原為 \`VOICE_COMMUNICATION\` 優先（搭配原預設 1100 RMS 收音門檻），恢復 S24 遠距離自然說話即可穩定觸發的體驗。
 
           ### 手機一鍵下載
           - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 App 內一鍵自動更新。
@@ -117,12 +118,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v1.5.1 >/dev/null 2>&1; then
-            gh release upload v1.5.1 dwyane-bot.apk dwyane-bot-v1.5.1.apk SHA256SUMS.txt --clobber
-            gh release edit v1.5.1 --notes "$NOTES" --latest
+          if gh release view v1.5.2 >/dev/null 2>&1; then
+            gh release upload v1.5.2 dwyane-bot.apk dwyane-bot-v1.5.2.apk SHA256SUMS.txt --clobber
+            gh release edit v1.5.2 --notes "$NOTES" --latest
           else
-            gh release create v1.5.1 dwyane-bot.apk dwyane-bot-v1.5.1.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v1.5.1 (Material 3 Key Card UX & Audio Failover)" \
+            gh release create v1.5.2 dwyane-bot.apk dwyane-bot-v1.5.2.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v1.5.2 (Official Transcribe Failover & S24 Mic Restore)" \
               --notes "$NOTES" \
               --latest
           fi

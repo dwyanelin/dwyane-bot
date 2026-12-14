@@ -13,7 +13,7 @@ export const DEFAULT_SETTINGS: WebAppSettings = {
   ttsEnabled: true,
   safetyConfirmationEnabled: true,
   keepScreenAwake: true,
-  geminiModel: 'gemini-3.5-flash-lite'
+  geminiModel: 'gemini-transcribe-1'
 };
 
 export const DEFAULT_MACROS: VoiceMacro[] = [

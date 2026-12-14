@@ -67,9 +67,13 @@ export async function resolveIntentWithGemini(
 ): Promise<ParsedCommand | null> {
   if (!apiKey.trim()) return null;
 
+  const textNluModel = model.toLowerCase().includes('transcribe')
+    ? 'gemini-3.5-flash-lite'
+    : model;
+
   try {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
+      textNluModel
     )}:generateContent?key=${encodeURIComponent(apiKey.trim())}`;
 
     const appSummary = APP_CATALOG.map((a) => `${a.name}(${a.packageName})`).join(', ');

@@ -83,12 +83,40 @@ class VoiceActivityBufferTest {
               }]
             }
         """.trimIndent()
-        assertEquals("導航到 101", GeminiIntentClient.parsePlainTextResponse(simplifiedAndThoughtJson))
+        assertEquals("導航到101", GeminiIntentClient.parsePlainTextResponse(simplifiedAndThoughtJson))
 
         val noiseJson = """
             {"candidates":[{"content":{"parts":[{"text":"NONE"}]}}]}
         """.trimIndent()
         assertNull(GeminiIntentClient.parsePlainTextResponse(noiseJson))
+    }
+
+    @Test
+    fun `resolves official two-model audio primary and previous-gen fallback pair`() {
+        assertEquals(
+            listOf("gemini-transcribe-1", "gemini-3.5-transcribe"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-transcribe-1")
+        )
+        assertEquals(
+            listOf("gemini-3.5-transcribe", "gemini-transcribe-1"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-3.5-transcribe")
+        )
+        assertEquals(
+            listOf("gemini-4-hydrogen", "gemini-3.5-transcribe"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-4-hydrogen")
+        )
+    }
+
+    @Test
+    fun `routes text-only NLU away from transcribe-only models`() {
+        assertEquals(
+            listOf("gemini-3.5-flash-lite", "gemini-4-hydrogen"),
+            GeminiIntentClient.resolveTextNluModels("gemini-transcribe-1")
+        )
+        assertEquals(
+            listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite"),
+            GeminiIntentClient.resolveTextNluModels("gemini-4-hydrogen")
+        )
     }
 
     @Test
