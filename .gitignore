@@ -6,14 +6,6 @@ Thumbs.db
 *.swp
 *.swo
 
-# Node / Web
-node_modules/
-web/node_modules/
-web/dist/
-web/dev-dist/
-web/coverage/
-*.tsbuildinfo
-
 # Android / Gradle
 android/.gradle/
 android/build/

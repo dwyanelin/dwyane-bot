@@ -2,19 +2,12 @@
 
 Thank you for your interest in contributing to Dwyane Bot!
 
-## Development Workflow
-
-### Web App (`web/`)
+## Local Pre-Commit Guardrail (Enable Once Per Clone)
 ```bash
-cd web
-npm ci
-npm run lint
-npm run typecheck
-npm test
-npm run build
+git config core.hooksPath .githooks
 ```
 
-### Android App (`android/`)
+## Development Workflow (`android/`)
 ```bash
 cd android
 ./gradlew detekt lintDebug testDebugUnitTest assembleDebug
@@ -22,5 +15,5 @@ cd android
 
 ## Engineering Standards
 - Follow **Conventional Commits** (`feat:`, `fix:`, `docs:`, `test:`, `ci:`, `refactor:`).
-- Maintain strict typing (`strict: true` in TypeScript; explicit null-safety and immutable `StateFlow` in Kotlin).
-- Every new NLU intent rule or dispatcher behavior must include unit tests in both `android/app/src/test` and `web/src/__tests__`.
+- Maintain strict null-safety, immutable `StateFlow`, and clean domain boundaries in Kotlin.
+- Every new NLU intent rule, workflow recipe, or external adapter must include deterministic JUnit4 unit tests in `android/app/src/test`.

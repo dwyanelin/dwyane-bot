@@ -5,7 +5,7 @@ High-level version plan for **Dwyane Bot**. Detailed behavioral contracts, domai
 ## v1 (v1.0.0 – v1.5.3) — Voice Command Cockpit & Dual-Engine Foundation (Shipped)
 - **Spec**: [docs/v1-spec.md](docs/v1-spec.md)
 - **Focus**:
-  - Zero-login, zero-ad, dark-mode Material 3 Native Android flagship app + Cross-Platform Web PWA & Download Hub.
+  - Zero-login, zero-ad, dark-mode Material 3 Native Android flagship app.
   - Continuous background voice standby (`ForegroundService`, Quick Settings Tile, Lock-Screen Assist) with Wake-Word and Always-On modes.
   - Zero-latency Traditional Chinese Local NLU + multi-command chaining (`CompoundCommandPlanner`) + 3-second safety lock + custom Voice Macros.
   - Dual audio standby architecture: free native `Google SpeechRecognizer` (with media playback auto-yield & TTS guard) + optional zero-interrupt `AudioRecord` / VAD engine (`gemini-transcribe-1` primary → `gemini-3.5-transcribe` fallback with live UI status, S24 `VOICE_COMMUNICATION` far-field tuning).

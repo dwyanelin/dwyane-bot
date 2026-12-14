@@ -1,4 +1,4 @@
-name: CD Deploy Web PWA & Signed Android Release
+name: CD Build & Publish Signed Android Release
 
 on:
   push:
@@ -7,53 +7,12 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: cd-production-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
-  deploy-web-pwa:
-    name: Deploy PWA & Download Hub to GitHub Pages
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-
-      - name: Setup Node.js 22
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-          cache: 'npm'
-          cache-dependency-path: web/package-lock.json
-
-      - name: Install & Build Web PWA
-        working-directory: web
-        env:
-          VITE_BASE_PATH: /dwyane-bot/
-        run: |
-          npm ci
-          npm test
-          npm run build
-          cp dist/index.html dist/404.html
-
-      - name: Configure GitHub Pages
-        uses: actions/configure-pages@v5
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: web/dist
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
-
   release-android-apk:
     name: Build, Sign & Publish Android APK to GitHub Releases
     runs-on: ubuntu-latest
@@ -111,9 +70,8 @@ jobs:
           - **Uber Eats 搜尋店家**：喊「打開 Uber Eats 搜尋麥當勞」，自動輸入並搜尋店家（止步於搜尋結果，絕不自動刷卡結帳）。
           - **內建 5 秒畫面元件擷取除錯工具**：若目標 App 改版導致按鈕抓不到，設定頁點一下即可在 5 秒後自動擷取去敏化 UI 元件結構並複製到剪貼簿，方便即時對齊。
 
-          ### 手機一鍵下載
-          - **Android 原生旗艦版**：直接下載下方 \`dwyane-bot.apk\` 或於 App 內一鍵自動更新。
-          - **跨平台 PWA 網頁版**：https://dwyanelin.github.io/dwyane-bot/
+          ### Android 一鍵下載
+          - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
 
           ### SHA-256 校驗碼
           \`\`\`

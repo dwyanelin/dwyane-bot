@@ -3,10 +3,8 @@
 > **Status**: Shipped (v1.0.0 → v1.5.3)  
 > **App Name**: `Dwyane Bot`  
 > **Application ID**: `com.dwyanelin.dwyanebot`  
-> **Target Platforms**:
-> - **Android Flagship**: Native Kotlin 2.0 + Jetpack Compose + Material 3 (`minSdk = 28`, `compileSdk = 35`, `targetSdk = 35`; primary test device: Samsung Galaxy S24 / One UI 9)
-> - **Cross-Platform Web PWA & Download Hub**: React 19 + Strict TypeScript + Tailwind CSS + Vite PWA (`https://dwyanelin.github.io/dwyane-bot/`)  
-> **Repository**: Public GitHub (`dwyanelin/dwyane-bot`) → Signed Release APK + GitHub Pages
+> **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`, `compileSdk = 35`, `targetSdk = 35`; primary test device: Samsung Galaxy S24 / One UI 9)  
+> **Repository**: Public GitHub (`dwyanelin/dwyane-bot`) → Signed Release APK via GitHub Releases
 
 ---
 
@@ -18,8 +16,8 @@
 - **Zero Login, Zero Ads, Local-First**: Works immediately out of the box with no accounts, no analytics, and no backend servers.
 - **Deterministic Speed First**: High-frequency daily actions (navigation, timers, alarms, media search, personal macros) parse locally in milliseconds with 100% predictability.
 - **Honest OS Security Boundaries**:
-  - No legitimate app can bypass Android/iOS hardware fingerprint locks (TEE / Secure Enclave). Hands-free lock-screen execution on Android pairs `setShowWhenLocked(true)` + `ForegroundService` with the user's Android **Extend Unlock (Smart Lock)** (e.g., home location or trusted Bluetooth car adapter/earbuds).
-  - On iOS, Apple restricts background third-party microphone capture and direct app launching; the Web PWA + iOS Shortcuts provides the cleanest supported iPhone experience (Screen Wake Lock cockpit + URL Schemes).
+  - No legitimate app can bypass Android hardware fingerprint locks (TEE). Hands-free lock-screen execution pairs `setShowWhenLocked(true)` + `ForegroundService` with Android **Extend Unlock (Smart Lock)** (e.g., home location or trusted Bluetooth car adapter/earbuds).
+  - *Historical note*: An initial Web PWA companion was retired after v2.1.0 because browser sandboxes on iOS cannot replicate background standby, native alarms, hardware controls, CORS-free Notion API writes, or Accessibility automation.
 
 ---
 
@@ -68,9 +66,9 @@
 - Saying `取消` / `不要` / `停` / `cancel` or tapping Cancel aborts immediately; tapping Confirm executes right away.
 - **AC**: Accidental background chatter cannot dial a phone number or fire a message without the 3-second abort window.
 
-### F5. Material 3 Verified API Key Credential UX (Android & Web)
+### F5. Material 3 Verified API Key Credential UX
 - Pasting a Gemini API key (`AIza...` or `AQ....`) and tapping **"驗證並套用金鑰"** validates live against `GET /v1beta/models?pageSize=1` before saving.
-- On success: stores encrypted via Android Keystore (`EncryptedSharedPreferences`) / local browser storage, transitions smoothly via `AnimatedContent` into a read-only emerald verified card showing the masked key (`AQ.Ab8••••••••9012`), and shows a Material 3 `Snackbar` confirmation.
+- On success: stores encrypted via Android Keystore (`EncryptedSharedPreferences`), transitions smoothly via `AnimatedContent` into a read-only emerald verified card showing the masked key (`AQ.Ab8••••••••9012`), and shows a Material 3 `Snackbar` confirmation.
 - Tapping the trailing `×` icon removes the key, restores the input form, switches back to the free local engine, and displays a cancellation `Snackbar`.
 - **AC**: Invalid keys show inline error feedback without saving; valid keys lock into a non-editable card with one-tap removal.
 
@@ -79,10 +77,6 @@
 - When a newer SemVer exists, displays an update banner on the home screen; tapping downloads the signed APK to `cacheDir` with progress indicator and triggers Android package install via `FileProvider` + `REQUEST_INSTALL_PACKAGES`.
 - **Locked Decision**: Retain in-app APK installation for best UX even though sideloaded APKs show a Google Play Protect prompt until published on Google Play.
 - **AC**: Returning to foreground on an older version displays the update banner and installs the latest signed APK without losing local preferences or history.
-
-### F7. Cross-Platform Web PWA & Download Hub (`web/`)
-- Deployed on GitHub Pages (`https://dwyanelin.github.io/dwyane-bot/`).
-- Provides direct Android APK download button, desktop QR Code scanner modal, iPhone Safari "Add to Home Screen" guide, Screen Wake Lock cockpit, Web Speech API standby, local NLU parity, Macros, History, and verified Gemini API Key card.
 
 ---
 
@@ -114,4 +108,4 @@
 
 - **Latency**: Local NLU parsing < 10ms; dedicated cloud transcription (`gemini-transcribe-1` / `gemini-3.5-transcribe`) ~1s on healthy network.
 - **Privacy & Security**: API keys stored exclusively in Android Keystore `EncryptedSharedPreferences`; zero telemetry; zero secrets in git history.
-- **Quality Gates**: Android Detekt (`maxIssues = 0`), Android Lint (`abortOnError = true`), JUnit4 tests, Web ESLint + strict TypeScript + Vitest coverage + production build, and `apksigner` verification on Release CD.
+- **Quality Gates**: Android Detekt (`maxIssues = 0`), Android Lint (`abortOnError = true`), JUnit4 tests, and `apksigner` verification on Release CD.

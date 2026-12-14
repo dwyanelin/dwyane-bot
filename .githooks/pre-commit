@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Smart path-filtered pre-commit quality & secret guard for Dwyane Bot.
+# Pre-commit secret & Android quality guard for Dwyane Bot.
 # Enable once per clone via: git config core.hooksPath .githooks
 
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/.local/jdk/temurin-17/Contents/Home" ]; then
@@ -35,13 +35,7 @@ if echo "$ADDED_DIFF" | grep -Eq '(AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{20,}
     exit 1
 fi
 
-# 2. Run Web checks only when web/ files are staged
-if echo "$STAGED_FILES" | grep -q '^web/'; then
-    echo "[pre-commit] Staged web/ changes detected -> running ESLint, typecheck & Vitest..."
-    (cd web && npm run lint && npm run typecheck && npm test)
-fi
-
-# 3. Run Android Detekt & Unit Tests only when android/ files are staged
+# 2. Run Android Detekt & Unit Tests when android/ files are staged
 if echo "$STAGED_FILES" | grep -q '^android/'; then
     if [ -n "${JAVA_HOME:-}" ] && [ -n "${ANDROID_HOME:-}" ]; then
         echo "[pre-commit] Staged android/ changes detected -> running Detekt & unit tests..."
