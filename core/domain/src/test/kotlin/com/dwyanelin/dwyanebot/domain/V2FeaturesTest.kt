@@ -62,6 +62,32 @@ class V2FeaturesTest {
         assertEquals(CommandActionType.MEDIA_SEARCH, defaultMusic.actionType)
         assertEquals("app.rvx.android.apps.youtube.music", defaultMusic.targetPackage)
 
+        // Simplified Play -> Music, Watch -> Video auto-detection even without explicit Settings
+        val playAutoMusic = LocalIntentParser.parse("播放周杰倫", installedApps = installed)
+        assertEquals(CommandActionType.MEDIA_SEARCH, playAutoMusic.actionType)
+        assertEquals("app.rvx.android.apps.youtube.music", playAutoMusic.targetPackage)
+        assertEquals("周杰倫", playAutoMusic.query)
+
+        val watchAutoVideo = LocalIntentParser.parse("觀看周杰倫", installedApps = installed)
+        assertEquals(CommandActionType.MEDIA_SEARCH, watchAutoVideo.actionType)
+        assertEquals("app.rvx.android.youtube", watchAutoVideo.targetPackage)
+        assertEquals("周杰倫", watchAutoVideo.query)
+
+        val wantToWatch = LocalIntentParser.parse("我想看蔡阿嘎的影片", installedApps = installed)
+        assertEquals(CommandActionType.MEDIA_SEARCH, wantToWatch.actionType)
+        assertEquals("app.rvx.android.youtube", wantToWatch.targetPackage)
+        assertEquals("蔡阿嘎", wantToWatch.query)
+
+        // Bare single-char "看" does NOT falsely hijack casual web lookups
+        val casualCheck = LocalIntentParser.parse("看一下明天台北天氣", installedApps = installed)
+        assertEquals(CommandActionType.WEB_SEARCH, casualCheck.actionType)
+
+        // Fresh install without RVX falls back cleanly to stock YouTube Music / YouTube
+        val stockMusic = LocalIntentParser.parse("播放周杰倫")
+        assertEquals("com.google.android.apps.youtube.music", stockMusic.targetPackage)
+        val stockVideo = LocalIntentParser.parse("觀看周杰倫")
+        assertEquals("com.google.android.youtube", stockVideo.targetPackage)
+
         assertEquals(1, AppAliasCatalog.detectInstalledVideoApps(installed).size)
         assertEquals(1, AppAliasCatalog.detectInstalledMusicApps(installed).size)
     }

@@ -86,30 +86,13 @@ class IntentDispatcher(context: Context) {
         val encoded = Uri.encode(query)
         val pkg = command.targetPackage.orEmpty()
 
-        if (AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg)) {
-            if (AssistantRuntimeBus.hasPendingMultiStepWorkflow() && launchPackageByName(pkg)) {
-                return true
-            }
+        if (AppWorkflowRecipes.isYouTubeMusicFamily(pkg)) {
             val ytMusicSearch = Intent(
                 Intent.ACTION_VIEW,
                 Uri.parse("https://music.youtube.com/search?q=$encoded")
             ).apply { setPackage(pkg) }
             if (startSafely(ytMusicSearch)) return true
             if (launchPackageByName(pkg)) return true
-            return startSafely(
-                Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$encoded"))
-            )
-        }
-
-        val isYtMusicFamily = pkg == "com.google.android.apps.youtube.music" ||
-            pkg.contains("youtube.music")
-        if (isYtMusicFamily) {
-            if (dispatchDirectMediaPlay(query, pkg)) return true
-            val ytMusicSearch = Intent(
-                Intent.ACTION_VIEW,
-                Uri.parse("https://music.youtube.com/search?q=$encoded")
-            ).apply { setPackage(pkg) }
-            if (startSafely(ytMusicSearch)) return true
             return startSafely(
                 Intent(Intent.ACTION_VIEW, Uri.parse("https://music.youtube.com/search?q=$encoded"))
             )
@@ -127,7 +110,7 @@ class IntentDispatcher(context: Context) {
             )
         }
 
-        val targetVideoPkg = pkg.ifBlank { "com.google.android.youtube" }
+        val targetVideoPkg = pkg.ifBlank { AppWorkflowRecipes.PKG_STOCK_YT_VIDEO }
         val ytSearchIntent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=$encoded")

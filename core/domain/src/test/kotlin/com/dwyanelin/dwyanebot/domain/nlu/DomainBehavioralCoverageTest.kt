@@ -232,31 +232,29 @@ class DomainBehavioralCoverageTest {
         )
         assertEquals(3, shopeeNoSort.steps.size)
 
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage(AppWorkflowRecipes.PKG_RVX_MUSIC))
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage(AppWorkflowRecipes.PKG_REVANCED_MUSIC))
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeMusicPackage("custom.mod.youtube.music"))
-        assertFalse(AppWorkflowRecipes.isModdedYouTubeMusicPackage("com.google.android.apps.youtube.music"))
-        assertFalse(AppWorkflowRecipes.isModdedYouTubeMusicPackage("com.spotify.music"))
+        assertTrue(AppWorkflowRecipes.isYouTubeMusicFamily(AppWorkflowRecipes.PKG_RVX_MUSIC))
+        assertTrue(AppWorkflowRecipes.isYouTubeMusicFamily(AppWorkflowRecipes.PKG_REVANCED_MUSIC))
+        assertTrue(AppWorkflowRecipes.isYouTubeMusicFamily(AppWorkflowRecipes.PKG_STOCK_YT_MUSIC))
+        assertTrue(AppWorkflowRecipes.isYouTubeMusicFamily("custom.mod.youtube.music"))
+        assertFalse(AppWorkflowRecipes.isYouTubeMusicFamily("com.spotify.music"))
 
         val rvxMusicWorkflow = AppWorkflowRecipes.buildYouTubeMusicSearchPlayWorkflow(
             packageName = AppWorkflowRecipes.PKG_RVX_MUSIC,
             query = "周杰倫"
         )
         assertEquals(AppWorkflowRecipes.PKG_RVX_MUSIC, rvxMusicWorkflow.targetPackage)
-        assertEquals(4, rvxMusicWorkflow.steps.size)
-        assertEquals("ytm_tap_search", rvxMusicWorkflow.steps[0].stepId)
-        assertTrue(rvxMusicWorkflow.steps[0].optional)
-        assertEquals("周杰倫", rvxMusicWorkflow.steps[1].textPayload)
-        assertEquals("ytm_tap_play", rvxMusicWorkflow.steps[3].stepId)
-        assertTrue(rvxMusicWorkflow.steps[3].viewIdHints.isEmpty())
-        assertTrue("mini_player" in rvxMusicWorkflow.steps[3].excludeViewIdHints)
-        assertTrue("隨機播放" in rvxMusicWorkflow.steps[3].descHints)
+        assertEquals(1, rvxMusicWorkflow.steps.size)
+        assertEquals(0, rvxMusicWorkflow.maxBackRecoveries)
+        assertEquals("ytm_tap_play", rvxMusicWorkflow.steps[0].stepId)
+        assertTrue(rvxMusicWorkflow.steps[0].viewIdHints.isEmpty())
+        assertTrue("mini_player" in rvxMusicWorkflow.steps[0].excludeViewIdHints)
+        assertTrue("隨機播放" in rvxMusicWorkflow.steps[0].descHints)
 
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_RVX_VIDEO))
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_REVANCED_VIDEO))
-        assertTrue(AppWorkflowRecipes.isModdedYouTubeVideoPackage("custom.mod.youtube"))
-        assertFalse(AppWorkflowRecipes.isModdedYouTubeVideoPackage("com.google.android.youtube"))
-        assertFalse(AppWorkflowRecipes.isModdedYouTubeVideoPackage(AppWorkflowRecipes.PKG_RVX_MUSIC))
+        assertTrue(AppWorkflowRecipes.isYouTubeVideoFamily(AppWorkflowRecipes.PKG_RVX_VIDEO))
+        assertTrue(AppWorkflowRecipes.isYouTubeVideoFamily(AppWorkflowRecipes.PKG_REVANCED_VIDEO))
+        assertTrue(AppWorkflowRecipes.isYouTubeVideoFamily(AppWorkflowRecipes.PKG_STOCK_YT_VIDEO))
+        assertTrue(AppWorkflowRecipes.isYouTubeVideoFamily("custom.mod.youtube"))
+        assertFalse(AppWorkflowRecipes.isYouTubeVideoFamily(AppWorkflowRecipes.PKG_RVX_MUSIC))
 
         val rvxVideoWorkflow = AppWorkflowRecipes.buildYouTubeVideoSearchPlayWorkflow(
             packageName = AppWorkflowRecipes.PKG_RVX_VIDEO,

@@ -99,14 +99,13 @@ object LocalIntentParser {
     }
 
     private fun stripPolitePrefix(input: String): String {
-        var result = input.trim()
-        for (prefix in politePrefixes) {
-            if (result.startsWith(prefix) && result.length > prefix.length) {
-                result = result.removePrefix(prefix).trim()
-                break
-            }
+        val trimmed = input.trim()
+        val keepIntentPrefix = trimmed.startsWith("我想看") || trimmed.startsWith("我想聽")
+        val matchedPrefix = politePrefixes.firstOrNull { prefix ->
+            val skipIntentPrefix = prefix == "我想" && keepIntentPrefix
+            !skipIntentPrefix && trimmed.startsWith(prefix) && trimmed.length > prefix.length
         }
-        return result
+        return if (matchedPrefix != null) trimmed.removePrefix(matchedPrefix).trim() else trimmed
     }
 
     private fun parseTimerIntent(raw: String, text: String, engine: String): ParsedCommand? {
