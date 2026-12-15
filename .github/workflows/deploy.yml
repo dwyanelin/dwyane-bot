@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.2.4
+          name: dwyane-bot-play-release-aab-v2.2.5
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,19 +67,21 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.2.4.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.2.4.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.2.5.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.2.5.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.2.4
+      - name: Publish Signed APK to GitHub Release v2.2.5
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.2.4 — IG 私訊與 LINE 改為「立即開聊＋輸入草稿（絕不自動送出）」
+          NOTES="## Dwyane Bot v2.2.5 — 蝦皮 Deep Link 秒搜＋預設「月銷熱賣排序」（免無障礙）
 
-          ### 本次產品安全與體驗升級
-          - **IG 私訊與 LINE 全面改為草稿模式（Draft-Only）**：移除自動點擊「送出」步驟，說完指令後**免等 3 秒倒數**，立即自動開啟 App → 搜尋聯絡人 → 點進聊天室 → 填好訊息文字，最終送出按鈕完全交由你親自確認點擊，零誤傳風險。
+          ### 本次修復與升級
+          - **蝦皮改走官方 Deep Link 直達搜尋結果（完全不需無障礙）**：解決蝦皮首頁 Tangram 與搜尋頁隱藏無障礙節點的問題，直接以 \`https://shopee.tw/search?keyword=...&sortBy=sales\` 秒開蝦皮搜尋結果頁，**就算關閉無障礙（避開銀行 App 警告）也照樣可用**。
+          - **預設全部套用「月銷熱賣排序」**：現在只要說 \`「蝦皮搜尋微波氣炸烤箱三合一」\` 就自動以 \`月銷熱賣\` 排序（也支援語音覆寫「最新」、「價格低到高」、「價格高到低」、「綜合排名」）。
+          - **強化無障礙 UI 擷取工具**：新增 \`flagIncludeNotImportantViews\` 並放寬擷取上限至 70 行，避免 React Native / 自繪畫面抓出空白。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -89,12 +91,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.2.4 >/dev/null 2>&1; then
-            gh release upload v2.2.4 dwyane-bot.apk dwyane-bot-v2.2.4.apk SHA256SUMS.txt --clobber
-            gh release edit v2.2.4 --notes "$NOTES" --latest
+          if gh release view v2.2.5 >/dev/null 2>&1; then
+            gh release upload v2.2.5 dwyane-bot.apk dwyane-bot-v2.2.5.apk SHA256SUMS.txt --clobber
+            gh release edit v2.2.5 --notes "$NOTES" --latest
           else
-            gh release create v2.2.4 dwyane-bot.apk dwyane-bot-v2.2.4.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.2.4 (IG & LINE Immediate Draft-Only Mode)" \
+            gh release create v2.2.5 dwyane-bot.apk dwyane-bot-v2.2.5.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.2.5 (Shopee Instant Deep-Link Search & Default Top-Sales Sort)" \
               --notes "$NOTES" \
               --latest
           fi

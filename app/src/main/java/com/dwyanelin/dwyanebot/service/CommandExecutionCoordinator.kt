@@ -10,7 +10,6 @@ import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
-import com.dwyanelin.dwyanebot.domain.nlu.ExtendedIntentMatchers
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
 import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
 
@@ -58,13 +57,6 @@ object CommandExecutionCoordinator {
                 AppWorkflowRecipes.buildLineMessageWorkflow(
                     recipient = recipient,
                     message = command.messageBody
-                )
-            command.actionType == CommandActionType.OPEN_APP &&
-                pkg == AppWorkflowRecipes.PKG_SHOPEE &&
-                !query.isNullOrBlank() ->
-                AppWorkflowRecipes.buildShopeeSearchWorkflow(
-                    productQuery = query,
-                    sortByTopSales = command.targetAppName == ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES
                 )
             command.actionType == CommandActionType.OPEN_APP &&
                 pkg == AppWorkflowRecipes.PKG_UBER_EATS &&

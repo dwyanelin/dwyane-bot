@@ -83,6 +83,29 @@ class V21WorkflowTest {
         val plannedThen = CompoundCommandPlanner.plan("蝦皮搜尋機械鍵盤然後照月銷熱賣排序")
         assertEquals(1, plannedThen.size)
         assertEquals("機械鍵盤", plannedThen.first().command.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES, plannedThen.first().command.targetAppName)
+
+        // Default sort is top sales even without explicit sort suffix
+        val defaultShopee = LocalIntentParser.parse("蝦皮搜尋微波氣炸烤箱三合一")
+        assertEquals("微波氣炸烤箱三合一", defaultShopee.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES, defaultShopee.targetAppName)
+
+        // Optional explicit sort overrides
+        val latest = LocalIntentParser.parse("蝦皮搜尋藍牙耳機最新排序")
+        assertEquals("藍牙耳機", latest.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_LATEST, latest.targetAppName)
+
+        val cheapest = LocalIntentParser.parse("蝦皮搜尋藍牙耳機價格低到高")
+        assertEquals("藍牙耳機", cheapest.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_PRICE_ASC, cheapest.targetAppName)
+
+        val highToLow = LocalIntentParser.parse("蝦皮搜尋藍牙耳機價格高到低")
+        assertEquals("藍牙耳機", highToLow.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_PRICE_DESC, highToLow.targetAppName)
+
+        val relevancy = LocalIntentParser.parse("蝦皮搜尋藍牙耳機綜合排名")
+        assertEquals("藍牙耳機", relevancy.query)
+        assertEquals(ExtendedIntentMatchers.TAG_SHOPEE_RELEVANCY, relevancy.targetAppName)
 
         val wf = AppWorkflowRecipes.buildShopeeSearchWorkflow("無線耳機", sortByTopSales = true)
         assertEquals(4, wf.steps.size)
