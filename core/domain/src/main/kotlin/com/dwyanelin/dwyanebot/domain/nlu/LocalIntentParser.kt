@@ -268,6 +268,11 @@ object LocalIntentParser {
             null
         }
 
+        val reply = if (body != null) {
+            "正在開啟 $appName 幫你輸入給 $spokenRecipient 的草稿，請確認後手動送出"
+        } else {
+            "正在開啟 $appName 聯絡 $spokenRecipient"
+        }
         return ParsedCommand(
             actionType = CommandActionType.SEND_MESSAGE,
             rawTranscript = raw,
@@ -276,9 +281,9 @@ object LocalIntentParser {
             targetPackage = targetPkg,
             recipient = recipient,
             messageBody = body,
-            spokenReply = "準備開啟 $appName 聯絡 $spokenRecipient",
+            spokenReply = reply,
             confidence = 0.92,
-            riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
+            riskLevel = SafetyRiskLevel.SAFE,
             sourceEngine = engine,
             uiAutomationTask = uiTask
         )
