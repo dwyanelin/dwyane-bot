@@ -13,8 +13,8 @@ android {
         applicationId = "com.dwyanelin.dwyanebot"
         minSdk = 28
         targetSdk = 35
-        versionCode = 233
-        versionName = "2.3.3"
+        versionCode = 240
+        versionName = "2.4.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {

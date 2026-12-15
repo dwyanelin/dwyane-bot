@@ -16,8 +16,8 @@ object AppWorkflowRecipes {
     const val PKG_REVANCED_MUSIC = "app.revanced.android.apps.youtube.music"
     const val PKG_RVX_VIDEO = "app.rvx.android.youtube"
     const val PKG_REVANCED_VIDEO = "app.revanced.android.youtube"
-    private const val PKG_STOCK_YT_MUSIC = "com.google.android.apps.youtube.music"
-    private const val PKG_STOCK_YT_VIDEO = "com.google.android.youtube"
+    const val PKG_STOCK_YT_MUSIC = "com.google.android.apps.youtube.music"
+    const val PKG_STOCK_YT_VIDEO = "com.google.android.youtube"
     private const val WORKFLOW_TTL_MS = 28_000L
     private val igHandleRegex = Regex("""^[A-Za-z0-9._]{1,30}$""")
 
@@ -26,18 +26,20 @@ object AppWorkflowRecipes {
         return cleaned.isNotEmpty() && igHandleRegex.matches(cleaned)
     }
 
-    fun isModdedYouTubeMusicPackage(packageName: String): Boolean {
+    fun isYouTubeMusicFamily(packageName: String): Boolean {
         val lower = packageName.lowercase()
         return lower == PKG_RVX_MUSIC ||
             lower == PKG_REVANCED_MUSIC ||
-            (lower.contains("youtube.music") && lower != PKG_STOCK_YT_MUSIC)
+            lower == PKG_STOCK_YT_MUSIC ||
+            lower.contains("youtube.music")
     }
 
-    fun isModdedYouTubeVideoPackage(packageName: String): Boolean {
+    fun isYouTubeVideoFamily(packageName: String): Boolean {
         val lower = packageName.lowercase()
         return lower == PKG_RVX_VIDEO ||
             lower == PKG_REVANCED_VIDEO ||
-            (!lower.contains("music") && lower.contains("youtube") && lower != PKG_STOCK_YT_VIDEO)
+            lower == PKG_STOCK_YT_VIDEO ||
+            (!lower.contains("music") && lower.contains("youtube"))
     }
 
     fun buildInstagramDmWorkflow(recipient: String, message: String?, nowEpochMs: Long = System.currentTimeMillis()): MultiStepUiWorkflow {
@@ -345,8 +347,10 @@ object AppWorkflowRecipes {
     }
 
     /**
-     * Multi-step search-and-play workflow for modded YouTube Music clients (RVX Music / ReVanced Music)
-     * that drop SearchManager.QUERY extras on cold MEDIA_PLAY_FROM_SEARCH intents.
+     * Deep-link-paired single-step playback workflow for the entire YouTube Music family
+     * (RVX Music, ReVanced Music, and stock YouTube Music).
+     * IntentDispatcher jumps directly to `https://music.youtube.com/search?q=...` from any screen,
+     * and this workflow taps Play / Shuffle on the top result while excluding the bottom mini-player.
      */
     fun buildYouTubeMusicSearchPlayWorkflow(
         packageName: String,
@@ -355,37 +359,6 @@ object AppWorkflowRecipes {
     ): MultiStepUiWorkflow {
         val steps = listOf(
             UiStepRule(
-                stepId = "ytm_tap_search",
-                description = "點開 RVX Music 搜尋欄",
-                action = UiStepAction.CLICK_OPTIONAL,
-                textHints = listOf("搜尋", "search"),
-                descHints = listOf("搜尋", "search"),
-                viewIdHints = listOf("action_search_button", "menu_search", "search_button"),
-                excludeViewIdHints = listOf("voice_search", "sound_search", "search_clear", "mini_player", "miniplayer"),
-                settleDelayMs = 650L,
-                maxWaitMs = 3_800L,
-                optional = true
-            ),
-            UiStepRule(
-                stepId = "ytm_type_query",
-                description = "輸入音樂關鍵字 $query",
-                action = UiStepAction.INPUT_TEXT,
-                textHints = listOf("搜尋歌曲", "搜尋", "search"),
-                viewIdHints = listOf("search_edit_text", "search_src_text", "search_box", "edit_text"),
-                textPayload = query,
-                settleDelayMs = 550L,
-                maxWaitMs = 5_000L
-            ),
-            UiStepRule(
-                stepId = "ytm_submit_search",
-                description = "送出搜尋 $query",
-                action = UiStepAction.SUBMIT_SEARCH,
-                textHints = listOf(query, "搜尋", "search"),
-                descHints = listOf("搜尋", "search"),
-                settleDelayMs = 1_800L,
-                maxWaitMs = 4_500L
-            ),
-            UiStepRule(
                 stepId = "ytm_tap_play",
                 description = "點擊播放「$query」",
                 action = UiStepAction.CLICK_NODE,
@@ -393,23 +366,32 @@ object AppWorkflowRecipes {
                 descHints = listOf("播放", "隨機播放", "play", "shuffle", "全部播放", "play all"),
                 // Never use substring "play_button" (matches mini_player_play_pause_replay_button);
                 // skip the entire mini_player subtree so we never resume the previously paused track.
-                excludeViewIdHints = listOf("mini_player", "miniplayer", "play_pause", "player_control"),
+                excludeViewIdHints = listOf(
+                    "mini_player",
+                    "miniplayer",
+                    "play_pause",
+                    "player_control",
+                    "pivot_bar",
+                    "toolbar"
+                ),
                 textPayload = query,
                 settleDelayMs = 500L,
-                maxWaitMs = 6_000L
+                maxWaitMs = 7_500L
             )
         )
         return MultiStepUiWorkflow(
             id = UUID.randomUUID().toString(),
-            label = "RVX Music 播放「$query」",
+            label = "音樂播放「$query」",
             targetPackage = packageName,
             steps = steps,
-            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
+            maxBackRecoveries = 0
         )
     }
 
     /**
-     * Deep-link-paired single-step playback workflow for modded YouTube video clients (RVX / ReVanced).
+     * Deep-link-paired single-step playback workflow for the entire YouTube video family
+     * (RVX, ReVanced, and stock YouTube).
      * IntentDispatcher jumps directly to `https://www.youtube.com/results?search_query=...` from any screen,
      * and this workflow taps the first video result while ignoring bottom mini-players and navigation chrome.
      */
@@ -443,7 +425,7 @@ object AppWorkflowRecipes {
         )
         return MultiStepUiWorkflow(
             id = UUID.randomUUID().toString(),
-            label = "RVX 播放「$query」",
+            label = "影片播放「$query」",
             targetPackage = packageName,
             steps = steps,
             expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
