@@ -6,7 +6,9 @@ import android.graphics.Path
 import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
+import android.util.Log
 import android.view.accessibility.AccessibilityNodeInfo
+import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.domain.automation.UiStepRule
 
 /**
@@ -14,6 +16,7 @@ import com.dwyanelin.dwyanebot.domain.automation.UiStepRule
  * helpers for DwyaneAccessibilityService.
  */
 object AccessibilityNodeMatcher {
+    private const val TAG = "DwyaneA11y"
 
     fun findMatchingNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
         if (root == null) return null
@@ -129,11 +132,18 @@ object AccessibilityNodeMatcher {
         screenHeight: Int
     ): AccessibilityNodeInfo? {
         if (root == null || screenWidth <= 0 || screenHeight <= 0) return null
-        val scopeRoot = if (containerIdHints.isNotEmpty()) {
-            findContainerById(root, containerIdHints) ?: return null
+        val container = if (containerIdHints.isNotEmpty()) {
+            findContainerById(root, containerIdHints)
         } else {
-            root
+            null
         }
+        if (containerIdHints.isNotEmpty() && container == null) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "findTopRightHeaderButton container not found hints=$containerIdHints")
+            }
+            return null
+        }
+        val scopeRoot = container ?: root
 
         val minLeft = (screenWidth * 0.84f).toInt()
         val minTop = (screenHeight * 0.03f).toInt()
@@ -145,12 +155,16 @@ object AccessibilityNodeMatcher {
         queue.addLast(scopeRoot)
         var best: AccessibilityNodeInfo? = null
         var bestTop = Int.MAX_VALUE
+        var bodyClickableCount = 0
         val rect = Rect()
 
         while (queue.isNotEmpty()) {
             val node = queue.removeFirst()
             if (node.isVisibleToUser && node.isClickable) {
                 node.getBoundsInScreen(rect)
+                if (rect.top >= maxTop) {
+                    bodyClickableCount++
+                }
                 val inHeader = rect.left >= minLeft && rect.top in minTop..maxTop
                 val iconSized = rect.width() in 36..maxBtnWidth && rect.height() in 36..maxBtnHeight
                 if (inHeader && iconSized && rect.top < bestTop) {
@@ -162,7 +176,20 @@ object AccessibilityNodeMatcher {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
         }
-        return best
+        val readyBest = if (containerIdHints.isNotEmpty() && bodyClickableCount < 2) {
+            null
+        } else {
+            best
+        }
+        if (BuildConfig.DEBUG) {
+            val bestBounds = readyBest?.let { b -> Rect().also { b.getBoundsInScreen(it) }.toString() }
+            Log.d(
+                TAG,
+                "findTopRightHeaderButton best=$bestBounds bodyClk=$bodyClickableCount " +
+                    "screen=${screenWidth}x$screenHeight"
+            )
+        }
+        return readyBest
     }
 
     /**
@@ -185,13 +212,24 @@ object AccessibilityNodeMatcher {
             if (node.isVisibleToUser && node.childCount == expectedRows &&
                 isStackedClickableDropdown(node, screenWidth, screenHeight)
             ) {
-                return node.getChild(rowIndex)
+                val chosen = node.getChild(rowIndex)
+                logNodeMatch("findOverlayDropdownRow row=$rowIndex", chosen)
+                return chosen
             }
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
         }
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "findOverlayDropdownRow not found expectedRows=$expectedRows")
+        }
         return null
+    }
+
+    private fun logNodeMatch(label: String, node: AccessibilityNodeInfo?) {
+        if (!BuildConfig.DEBUG) return
+        val rect = node?.let { n -> Rect().also { n.getBoundsInScreen(it) }.toString() }
+        Log.d(TAG, "$label bounds=$rect")
     }
 
     private fun findContainerById(root: AccessibilityNodeInfo, hints: List<String>): AccessibilityNodeInfo? {
@@ -273,7 +311,11 @@ object AccessibilityNodeMatcher {
         }
         val stroke = GestureDescription.StrokeDescription(path, 0L, 60L)
         val gesture = GestureDescription.Builder().addStroke(stroke).build()
-        return service.dispatchGesture(gesture, null, null)
+        val dispatched = service.dispatchGesture(gesture, null, null)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "tapNodeBounds (${rect.exactCenterX()},${rect.exactCenterY()}) dispatched=$dispatched")
+        }
+        return dispatched
     }
 
     private fun scoreNode(node: AccessibilityNodeInfo, rule: UiStepRule): Int {

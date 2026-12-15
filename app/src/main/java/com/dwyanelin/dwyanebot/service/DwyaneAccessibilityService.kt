@@ -6,8 +6,10 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.dwyanebot.domain.automation.UiStepAction
 import com.dwyanelin.dwyanebot.domain.automation.UiStepRule
@@ -89,6 +91,13 @@ class DwyaneAccessibilityService : AccessibilityService() {
             450L
         }
         nextAllowedStepAtMs = stepStartedAtMs + initialDelayMs
+        if (BuildConfig.DEBUG) {
+            Log.d(
+                TAG,
+                "startWorkflow id=${workflow.id} pkg=${workflow.targetPackage} " +
+                    "steps=${workflow.steps.map { it.stepId }} initialDelayMs=$initialDelayMs"
+            )
+        }
         AssistantRuntimeBus.updateStatusBanner("開始執行自動化：${workflow.label}")
         mainHandler.removeCallbacks(workflowTick)
         mainHandler.postDelayed(workflowTick, initialDelayMs)
@@ -108,8 +117,14 @@ class DwyaneAccessibilityService : AccessibilityService() {
             return
         }
 
-        val root = rootInActiveWindow ?: return
+        val root = rootInActiveWindow ?: run {
+            if (BuildConfig.DEBUG) Log.d(TAG, "tick step=${step.stepId} rootInActiveWindow=null")
+            return
+        }
         if (root.packageName?.toString() != workflow.targetPackage) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "tick step=${step.stepId} rootPkg=${root.packageName} != ${workflow.targetPackage}")
+            }
             relaunchTargetIfExitedByBack(workflow, now)
             return
         }
@@ -117,6 +132,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
         if (trySkipToReadyNextStep(root, workflow, step, now)) return
 
         val stepSucceeded = executeStep(root, step)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "tick step=${step.stepId} action=${step.action} succeeded=$stepSucceeded")
+        }
         if (stepSucceeded) {
             advanceToNextStep(workflow, step, now)
             return
@@ -311,6 +329,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
     }
 
     companion object {
+        private const val TAG = "DwyaneA11y"
+
         @Volatile
         private var instance: DwyaneAccessibilityService? = null
 
