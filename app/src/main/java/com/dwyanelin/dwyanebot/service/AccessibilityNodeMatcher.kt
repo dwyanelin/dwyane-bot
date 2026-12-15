@@ -137,14 +137,14 @@ object AccessibilityNodeMatcher {
 
         val minLeft = (screenWidth * 0.84f).toInt()
         val minTop = (screenHeight * 0.03f).toInt()
-        val maxTop = (screenHeight * 0.13f).toInt()
+        val maxTop = (screenHeight * 0.10f).toInt()
         val maxBtnWidth = (screenWidth * 0.18f).toInt()
-        val maxBtnHeight = (screenHeight * 0.10f).toInt()
+        val maxBtnHeight = (screenHeight * 0.08f).toInt()
 
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(scopeRoot)
         var best: AccessibilityNodeInfo? = null
-        var bestRight = -1
+        var bestTop = Int.MAX_VALUE
         val rect = Rect()
 
         while (queue.isNotEmpty()) {
@@ -153,9 +153,9 @@ object AccessibilityNodeMatcher {
                 node.getBoundsInScreen(rect)
                 val inHeader = rect.left >= minLeft && rect.top in minTop..maxTop
                 val iconSized = rect.width() in 36..maxBtnWidth && rect.height() in 36..maxBtnHeight
-                if (inHeader && iconSized && rect.right > bestRight) {
+                if (inHeader && iconSized && rect.top < bestTop) {
                     best = node
-                    bestRight = rect.right
+                    bestTop = rect.top
                 }
             }
             for (i in 0 until node.childCount) {
