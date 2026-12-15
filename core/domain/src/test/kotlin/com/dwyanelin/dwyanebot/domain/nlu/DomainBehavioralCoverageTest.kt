@@ -113,9 +113,15 @@ class DomainBehavioralCoverageTest {
         assertEquals(CommandActionType.WEB_SEARCH, explicitSearch.actionType)
         assertEquals("明天台北天氣", explicitSearch.query)
 
-        val fallbackSearch = LocalIntentParser.parse("宇宙為什麼一直在膨脹呢")
-        assertEquals(CommandActionType.WEB_SEARCH, fallbackSearch.actionType)
-        assertEquals(0.55, fallbackSearch.confidence, 0.01)
+        val unrecognized = LocalIntentParser.parse("宇宙為什麼一直在膨脹呢")
+        assertEquals(CommandActionType.NO_OP, unrecognized.actionType)
+        assertEquals("", unrecognized.spokenReply)
+        assertNull(unrecognized.query)
+        assertEquals(0.0, unrecognized.confidence, 0.01)
+
+        val casualCompound = CompoundCommandPlanner.plan("今天天氣很好然後明天要去吃飯")
+        assertEquals(1, casualCompound.size)
+        assertEquals(CommandActionType.NO_OP, casualCompound.first().command.actionType)
 
         val macroCmd = LocalIntentParser.parse(
             rawTranscript = "回家囉",
