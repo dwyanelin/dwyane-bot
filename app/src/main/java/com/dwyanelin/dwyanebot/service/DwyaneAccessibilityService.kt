@@ -83,10 +83,15 @@ class DwyaneAccessibilityService : AccessibilityService() {
         lastBackPressedAtMs = 0L
         relaunchedOnceAfterBack = false
         stepStartedAtMs = System.currentTimeMillis()
-        nextAllowedStepAtMs = stepStartedAtMs + 450L
+        val initialDelayMs = if (workflow.steps.firstOrNull()?.action == UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON) {
+            1_100L
+        } else {
+            450L
+        }
+        nextAllowedStepAtMs = stepStartedAtMs + initialDelayMs
         AssistantRuntimeBus.updateStatusBanner("開始執行自動化：${workflow.label}")
         mainHandler.removeCallbacks(workflowTick)
-        mainHandler.postDelayed(workflowTick, 450L)
+        mainHandler.postDelayed(workflowTick, initialDelayMs)
     }
 
     private fun advanceActiveWorkflow() {
@@ -227,6 +232,27 @@ class DwyaneAccessibilityService : AccessibilityService() {
                 val needle = step.textPayload ?: return false
                 val target = AccessibilityNodeMatcher.findResultNodeByText(root, needle) ?: return false
                 AccessibilityNodeMatcher.clickNodeOrAncestor(this, target)
+            }
+            UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON -> {
+                val dm = resources.displayMetrics
+                val target = AccessibilityNodeMatcher.findTopRightHeaderButton(
+                    root = root,
+                    containerIdHints = step.viewIdHints,
+                    screenWidth = dm.widthPixels,
+                    screenHeight = dm.heightPixels
+                ) ?: return false
+                AccessibilityNodeMatcher.tapNodeBounds(this, target)
+            }
+            UiStepAction.CLICK_OVERLAY_ROW -> {
+                val rowIdx = step.textPayload?.toIntOrNull() ?: return false
+                val dm = resources.displayMetrics
+                val target = AccessibilityNodeMatcher.findOverlayDropdownRow(
+                    root = root,
+                    rowIndex = rowIdx,
+                    screenWidth = dm.widthPixels,
+                    screenHeight = dm.heightPixels
+                ) ?: return false
+                AccessibilityNodeMatcher.tapNodeBounds(this, target)
             }
         }
     }

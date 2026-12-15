@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.3.0
+          name: dwyane-bot-play-release-aab-v2.3.1
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,26 +67,20 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.3.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.3.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.3.1.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.3.1.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.3.0
+      - name: Publish Signed APK to GitHub Release v2.3.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.3.0 — Deep Link 優先架構 ＋ 畫面狀態感知與自動復位引擎
+          NOTES="## Dwyane Bot v2.3.1 — 蝦皮「月銷熱賣」實機驗證自動切換修復
 
-          ### 本次 v2.3.0 核心升級（徹底解決「App 停在半路無法接續」問題）
-          - **全面 Deep Link 優先（不管原本停在哪頁都強制直達目標）**：
-            - **Uber Eats**：改走 \`https://www.ubereats.com/search?q=...\` 官方 App Link（零無障礙即可搜店家）。
-            - **RVX（YouTube 影片）**：直接跳 \`https://www.youtube.com/results?search_query=...\` 搜尋結果頁，無障礙只負責 1 步點擊第一部影片（停在舊影片也能直接換搜換播）。
-            - **IG 私訊（有綁定帳號別名時）**：直接走 Meta 官方 \`https://ig.me/m/{handle}\` 直達該對象私訊聊天室，無障礙只負責填入草稿文字（絕不自動送出）。
-            - **蝦皮**：延續 \`v2.2.5\` 官方 Deep Link＋預設「月銷熱賣排序」（零無障礙）。
-          - **無障礙狀態感知 ＋ 自動退回復位（LINE / RVX Music / 未綁別名 IG）**：
-            - **就位快跳**：若搜尋欄或聊天輸入框已經在畫面上（例如剛搜完歌的 RVX Music），直接覆寫關鍵字送出，不等放大鏡。
-            - **安全自動返回復位**：若卡在舊聊天室或全螢幕播放頁，最多自動送出 3 次系統返回鍵退回主頁（嚴格鎖定在目標 App 內；若不小心退回桌面自動重開一次乾淨首頁）。
+          ### 本次實機驗證修復（Galaxy S24 + 蝦皮台灣版實測通過）
+          - **根因確認**：實機分析證實蝦皮 Android App 路由會刻意忽略 Deep Link 的 \`sortBy=sales\` 參數，且新版搜尋頁採用自繪 DRE 引擎（\`DRESinglePageActivity\`），右上角 \`⇅\` 與下拉選單不含標準 Android 文字標籤。
+          - **兩段式全自動解法**：先由官方 Deep Link \`https://shopee.tw/search?keyword=...\` 0.2 秒直達搜尋結果頁（不論原本停在哪一頁），再由無障礙結構化匹配自動點擊右上角 \`⇅\` 排序按鈕與下拉第 3 欄「**月銷熱賣**」（也支援語音覆寫「最新」、「價格高到低」、「價格低到高」、「綜合排名」）。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -96,12 +90,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.3.0 >/dev/null 2>&1; then
-            gh release upload v2.3.0 dwyane-bot.apk dwyane-bot-v2.3.0.apk SHA256SUMS.txt --clobber
-            gh release edit v2.3.0 --notes "$NOTES" --latest
+          if gh release view v2.3.1 >/dev/null 2>&1; then
+            gh release upload v2.3.1 dwyane-bot.apk dwyane-bot-v2.3.1.apk SHA256SUMS.txt --clobber
+            gh release edit v2.3.1 --notes "$NOTES" --latest
           else
-            gh release create v2.3.0 dwyane-bot.apk dwyane-bot-v2.3.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.3.0 (Deep-Link-First & State-Aware Accessibility Recovery)" \
+            gh release create v2.3.1 dwyane-bot.apk dwyane-bot-v2.3.1.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.3.1 (Shopee Live-Verified Top-Sales Auto Sort)" \
               --notes "$NOTES" \
               --latest
           fi

@@ -65,6 +65,13 @@ object CommandExecutionCoordinator {
                     recipient = recipient,
                     message = command.messageBody
                 )
+            command.actionType == CommandActionType.OPEN_APP &&
+                pkg == AppWorkflowRecipes.PKG_SHOPEE &&
+                !query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildShopeeSortOverlayWorkflow(
+                    productQuery = query,
+                    sortTag = command.targetAppName
+                )
             command.actionType == CommandActionType.MEDIA_SEARCH &&
                 AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg) &&
                 !query.isNullOrBlank() ->

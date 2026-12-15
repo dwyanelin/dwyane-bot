@@ -250,6 +250,63 @@ object AppWorkflowRecipes {
         )
     }
 
+    /**
+     * Maps Shopee sort tags to their exact 0-based row index inside Shopee TW's
+     * DRE search sort dropdown (0=綜合排名, 1=最新, 2=月銷熱賣, 3=價格高到低, 4=價格低到高).
+     * Returns null when no sort switch is needed (relevancy is Shopee's default).
+     */
+    fun shopeeSortRowIndex(sortTag: String?): Int? = when (sortTag) {
+        "SHOPEE_RELEVANCY" -> null
+        "SHOPEE_LATEST" -> 1
+        "SHOPEE_PRICE_DESC" -> 3
+        "SHOPEE_PRICE_ASC" -> 4
+        else -> 2
+    }
+
+    /**
+     * Two-step structural sort workflow executed after Shopee's deep link lands directly on
+     * DRESinglePageActivity (whose custom DRE canvas views omit Android text/desc labels).
+     */
+    fun buildShopeeSortOverlayWorkflow(
+        productQuery: String,
+        sortTag: String?,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): MultiStepUiWorkflow? {
+        val rowIndex = shopeeSortRowIndex(sortTag) ?: return null
+        val sortLabel = when (rowIndex) {
+            1 -> "最新排序"
+            3 -> "價格高到低"
+            4 -> "價格低到高"
+            else -> "月銷熱賣"
+        }
+        val steps = listOf(
+            UiStepRule(
+                stepId = "shopee_open_sort_menu",
+                description = "點擊蝦皮右上角排序按鈕",
+                action = UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON,
+                viewIdHints = listOf("hummer_container"),
+                settleDelayMs = 700L,
+                maxWaitMs = 8_000L
+            ),
+            UiStepRule(
+                stepId = "shopee_pick_sort_row",
+                description = "切換為「$sortLabel」",
+                action = UiStepAction.CLICK_OVERLAY_ROW,
+                textPayload = rowIndex.toString(),
+                settleDelayMs = 500L,
+                maxWaitMs = 5_000L
+            )
+        )
+        return MultiStepUiWorkflow(
+            id = UUID.randomUUID().toString(),
+            label = "蝦皮搜尋「$productQuery」並切$sortLabel",
+            targetPackage = PKG_SHOPEE,
+            steps = steps,
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
+            maxBackRecoveries = 0
+        )
+    }
+
     fun buildUberEatsSearchWorkflow(storeQuery: String, nowEpochMs: Long = System.currentTimeMillis()): MultiStepUiWorkflow {
         val steps = listOf(
             UiStepRule(

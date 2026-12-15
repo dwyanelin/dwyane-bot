@@ -5,7 +5,9 @@ enum class UiStepAction {
     INPUT_TEXT,
     SUBMIT_SEARCH,
     CLICK_RESULT_TEXT,
-    CLICK_OPTIONAL
+    CLICK_OPTIONAL,
+    CLICK_TOP_RIGHT_HEADER_BUTTON,
+    CLICK_OVERLAY_ROW
 }
 
 data class UiStepRule(
