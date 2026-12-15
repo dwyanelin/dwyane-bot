@@ -68,10 +68,16 @@ object CompoundCommandPlanner {
             if (fromMacro) cmd.copy(sourceEngine = "MACRO") else cmd
         }
 
-        val ordered = if (parsed.size > 1) {
-            parsed.sortedBy { executionPriority(it.actionType) }
+        val actionable = parsed.filter { it.actionType != CommandActionType.NO_OP }
+        val effective = when {
+            actionable.isEmpty() -> listOf(parsed.first())
+            else -> actionable
+        }
+
+        val ordered = if (effective.size > 1) {
+            effective.sortedBy { executionPriority(it.actionType) }
         } else {
-            parsed
+            effective
         }
 
         return ordered.mapIndexed { index, cmd ->

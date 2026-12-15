@@ -34,7 +34,8 @@ enum class CommandActionType {
     SYSTEM_SETTINGS,
     NOTION_WRITE,
     DEVICE_CONTROL,
-    WEBHOOK
+    WEBHOOK,
+    NO_OP
 }
 
 @Serializable

@@ -34,6 +34,7 @@ class IntentDispatcher(context: Context) {
             CommandActionType.DEVICE_CONTROL -> DeviceControlExecutor(appContext).execute(command)
             CommandActionType.NOTION_WRITE,
             CommandActionType.WEBHOOK -> true
+            CommandActionType.NO_OP -> false
         }
     }
 

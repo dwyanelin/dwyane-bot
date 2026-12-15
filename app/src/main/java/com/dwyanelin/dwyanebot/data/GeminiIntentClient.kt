@@ -307,7 +307,7 @@ object GeminiIntentClient {
             val payload = json.decodeFromString<GeminiIntentPayload>(cleanJson)
             val action = runCatching {
                 CommandActionType.valueOf(payload.actionType.uppercase())
-            }.getOrDefault(CommandActionType.WEB_SEARCH)
+            }.getOrDefault(CommandActionType.NO_OP)
 
             val matchedApp = payload.targetAppName?.let {
                 AppAliasCatalog.findBestMatch(it, installedApps)
@@ -404,10 +404,12 @@ object GeminiIntentClient {
     }
 
     private fun buildRequestJson(transcript: String, appHints: String, model: String): String {
+        val actionList = "NAVIGATE|MEDIA_SEARCH|SET_TIMER|SET_ALARM|OPEN_APP|" +
+            "SEND_MESSAGE|CALL_PHONE|WEB_SEARCH|ASK_AI|OPEN_CAMERA|SYSTEM_SETTINGS|NO_OP"
         val systemInstruction = """
             You are Dwyane Bot's Android intent parser. Return ONLY raw JSON matching:
             {
-              "actionType": "NAVIGATE|MEDIA_SEARCH|SET_TIMER|SET_ALARM|OPEN_APP|SEND_MESSAGE|CALL_PHONE|WEB_SEARCH|ASK_AI|OPEN_CAMERA|SYSTEM_SETTINGS",
+              "actionType": "$actionList",
               "targetAppName": "string or null",
               "targetPackage": "Android package name or null",
               "query": "search query / destination / timer label or null",
@@ -416,9 +418,12 @@ object GeminiIntentClient {
               "hour": 0-23 or null,
               "minute": 0-59 or null,
               "durationSeconds": integer seconds or null,
-              "spokenReply": "concise Traditional Chinese confirmation",
+              "spokenReply": "concise Traditional Chinese confirmation (empty string for NO_OP)",
               "riskLevel": "SAFE|CONFIRM_REQUIRED"
             }
+            Rule: If speech is NOT a clear executable command (e.g. casual chat or background noise),
+            return actionType "NO_OP" with spokenReply "".
+            NEVER default to WEB_SEARCH unless the user explicitly asks to search the web.
             Known apps on phone: $appHints
             User command: $transcript
         """.trimIndent()
