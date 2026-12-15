@@ -34,12 +34,7 @@ object AppWorkflowRecipes {
             (!lower.contains("music") && lower.contains("youtube") && lower != PKG_STOCK_YT_VIDEO)
     }
 
-    fun buildInstagramDmWorkflow(
-        recipient: String,
-        message: String?,
-        autoSend: Boolean = true,
-        nowEpochMs: Long = System.currentTimeMillis()
-    ): MultiStepUiWorkflow {
+    fun buildInstagramDmWorkflow(recipient: String, message: String?, nowEpochMs: Long = System.currentTimeMillis()): MultiStepUiWorkflow {
         val steps = mutableListOf(
             UiStepRule(
                 stepId = "ig_open_inbox",
@@ -81,7 +76,7 @@ object AppWorkflowRecipes {
             steps.add(
                 UiStepRule(
                     stepId = "ig_type_message",
-                    description = "輸入訊息內容",
+                    description = "輸入草稿訊息（請手動按送出）",
                     action = UiStepAction.INPUT_TEXT,
                     textHints = listOf("發送訊息", "訊息", "message"),
                     viewIdHints = listOf("row_thread_composer_edittext", "composer_edittext"),
@@ -89,36 +84,18 @@ object AppWorkflowRecipes {
                     settleDelayMs = 550L
                 )
             )
-            if (autoSend) {
-                steps.add(
-                    UiStepRule(
-                        stepId = "ig_send_message",
-                        description = "點擊傳送 IG 訊息",
-                        action = UiStepAction.CLICK_NODE,
-                        textHints = listOf("傳送", "送出", "send"),
-                        descHints = listOf("傳送", "送出", "send"),
-                        viewIdHints = listOf("row_thread_composer_button_send", "button_send"),
-                        settleDelayMs = 400L
-                    )
-                )
-            }
         }
 
         return MultiStepUiWorkflow(
             id = UUID.randomUUID().toString(),
-            label = "IG 私訊 $recipient",
+            label = "IG 草稿給 $recipient（待手動送出）",
             targetPackage = PKG_INSTAGRAM,
             steps = steps,
             expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
         )
     }
 
-    fun buildLineMessageWorkflow(
-        recipient: String,
-        message: String?,
-        autoSend: Boolean = true,
-        nowEpochMs: Long = System.currentTimeMillis()
-    ): MultiStepUiWorkflow {
+    fun buildLineMessageWorkflow(recipient: String, message: String?, nowEpochMs: Long = System.currentTimeMillis()): MultiStepUiWorkflow {
         val steps = mutableListOf(
             UiStepRule(
                 stepId = "line_tap_search",
@@ -150,7 +127,7 @@ object AppWorkflowRecipes {
             steps.add(
                 UiStepRule(
                     stepId = "line_type_message",
-                    description = "輸入 LINE 訊息",
+                    description = "輸入 LINE 草稿訊息（請手動按送出）",
                     action = UiStepAction.INPUT_TEXT,
                     textHints = listOf("輸入訊息", "aa", "message"),
                     viewIdHints = listOf("chathistory_message_edit", "message_edit"),
@@ -158,24 +135,11 @@ object AppWorkflowRecipes {
                     settleDelayMs = 500L
                 )
             )
-            if (autoSend) {
-                steps.add(
-                    UiStepRule(
-                        stepId = "line_send_message",
-                        description = "點擊傳送 LINE 訊息",
-                        action = UiStepAction.CLICK_NODE,
-                        textHints = listOf("傳送", "送出", "send"),
-                        descHints = listOf("傳送", "送出", "send"),
-                        viewIdHints = listOf("chathistory_send_button", "send_button"),
-                        settleDelayMs = 400L
-                    )
-                )
-            }
         }
 
         return MultiStepUiWorkflow(
             id = UUID.randomUUID().toString(),
-            label = "LINE 傳訊給 $recipient",
+            label = "LINE 草稿給 $recipient（待手動送出）",
             targetPackage = PKG_LINE,
             steps = steps,
             expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS

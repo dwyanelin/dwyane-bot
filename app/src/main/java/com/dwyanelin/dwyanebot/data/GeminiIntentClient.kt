@@ -314,9 +314,8 @@ object GeminiIntentClient {
             }
             val resolvedPkg = payload.targetPackage ?: matchedApp?.packageName
             val risk = if (
-                payload.riskLevel.uppercase() == "CONFIRM_REQUIRED" ||
                 action == CommandActionType.CALL_PHONE ||
-                action == CommandActionType.SEND_MESSAGE
+                (action != CommandActionType.SEND_MESSAGE && payload.riskLevel.uppercase() == "CONFIRM_REQUIRED")
             ) {
                 SafetyRiskLevel.CONFIRM_REQUIRED
             } else {
