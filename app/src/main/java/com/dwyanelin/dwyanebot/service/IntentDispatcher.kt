@@ -10,6 +10,7 @@ import android.provider.Settings
 import com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
+import com.dwyanelin.dwyanebot.domain.nlu.ExtendedIntentMatchers
 
 class IntentDispatcher(context: Context) {
 
@@ -221,6 +222,10 @@ class IntentDispatcher(context: Context) {
 
     private fun dispatchOpenApp(command: ParsedCommand): Boolean {
         val pkg = command.targetPackage
+        val query = command.query
+        if (pkg == AppWorkflowRecipes.PKG_SHOPEE && !query.isNullOrBlank()) {
+            if (dispatchShopeeDeepLink(query, command.targetAppName)) return true
+        }
         if (pkg != null && launchPackageByName(pkg)) {
             return true
         }
@@ -228,6 +233,30 @@ class IntentDispatcher(context: Context) {
             .joinToString(" ")
             .ifBlank { command.cleanedCommand }
         return dispatchWebSearch(fallbackQuery)
+    }
+
+    private fun dispatchShopeeDeepLink(query: String, sortTag: String?): Boolean {
+        val encoded = Uri.encode(query)
+        val sortParam = when (sortTag) {
+            ExtendedIntentMatchers.TAG_SHOPEE_LATEST -> "ctime"
+            ExtendedIntentMatchers.TAG_SHOPEE_PRICE_ASC -> "price&order=asc"
+            ExtendedIntentMatchers.TAG_SHOPEE_PRICE_DESC -> "price&order=desc"
+            ExtendedIntentMatchers.TAG_SHOPEE_RELEVANCY -> "relevancy"
+            else -> "sales"
+        }
+        val httpsUri = Uri.parse("https://shopee.tw/search?keyword=$encoded&sortBy=$sortParam")
+        val directHttps = Intent(Intent.ACTION_VIEW, httpsUri).apply {
+            setPackage(AppWorkflowRecipes.PKG_SHOPEE)
+        }
+        if (startSafely(directHttps)) return true
+
+        val schemeUri = Uri.parse("shopee://main/search?keyword=$encoded&sortBy=$sortParam")
+        val directScheme = Intent(Intent.ACTION_VIEW, schemeUri).apply {
+            setPackage(AppWorkflowRecipes.PKG_SHOPEE)
+        }
+        if (startSafely(directScheme)) return true
+
+        return startSafely(Intent(Intent.ACTION_VIEW, httpsUri))
     }
 
     private fun dispatchWebSearch(query: String): Boolean {

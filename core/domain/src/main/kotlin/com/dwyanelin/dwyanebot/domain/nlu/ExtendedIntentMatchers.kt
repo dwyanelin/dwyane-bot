@@ -18,6 +18,10 @@ object ExtendedIntentMatchers {
 
     const val TAG_SHOPEE_TOP_SALES = "SHOPEE_TOP_SALES"
     const val TAG_SHOPEE_SEARCH = "SHOPEE_SEARCH"
+    const val TAG_SHOPEE_LATEST = "SHOPEE_LATEST"
+    const val TAG_SHOPEE_PRICE_ASC = "SHOPEE_PRICE_ASC"
+    const val TAG_SHOPEE_PRICE_DESC = "SHOPEE_PRICE_DESC"
+    const val TAG_SHOPEE_RELEVANCY = "SHOPEE_RELEVANCY"
     const val TAG_UBEREATS_SEARCH = "UBEREATS_SEARCH"
 
     fun parseSocialMessageIntent(raw: String, text: String, contactAliases: List<ContactAlias>, engine: String): ParsedCommand? {
@@ -105,31 +109,34 @@ object ExtendedIntentMatchers {
         if (shopeeMatch != null) {
             val tail = shopeeMatch.groupValues[1].trim()
             val lowerTail = tail.lowercase()
-            val sortTopSales = listOf("熱銷", "月銷", "銷量", "熱賣", "top sales").any {
-                lowerTail.contains(it)
+            val (sortTag, sortLabel) = when {
+                lowerTail.contains("最新") -> TAG_SHOPEE_LATEST to "最新排序"
+                listOf("低到高", "最便宜", "便宜優先").any { lowerTail.contains(it) } ->
+                    TAG_SHOPEE_PRICE_ASC to "價格低到高"
+                lowerTail.contains("高到低") -> TAG_SHOPEE_PRICE_DESC to "價格高到低"
+                listOf("綜合排名", "綜合排序").any { lowerTail.contains(it) } ->
+                    TAG_SHOPEE_RELEVANCY to "綜合排名"
+                else -> TAG_SHOPEE_TOP_SALES to "月銷熱賣排序"
             }
             val cleanQuery = tail
                 .replace(
                     Regex(
-                        """(?:\s*(?:並|並且|然後|再|且)?\s*(?:使用|用|依|依照|照|按|切換|切到|排)?\s*(?:月銷|最熱銷|熱銷|熱賣|銷量)+(?:\s*(?:排序|排列|排))?)$"""
+                        """(?:\s*(?:並|並且|然後|再|且)?\s*(?:使用|用|依|依照|照|按|切換|切到|排)?\s*""" +
+                            """(?:月銷|最熱銷|熱銷|熱賣|銷量|最新|綜合排名|綜合|價格由?低到高|價格由?高到低|""" +
+                            """價格低到高|價格高到低|低到高|高到低|最便宜)+(?:\s*(?:排序|排列|排))?)$"""
                     ),
                     ""
                 )
                 .trim(' ', '，', ',', '的')
             if (cleanQuery.isNotEmpty()) {
-                val reply = if (sortTopSales) {
-                    "正在開啟蝦皮搜尋「$cleanQuery」並切換月銷最熱銷排序"
-                } else {
-                    "正在開啟蝦皮搜尋「$cleanQuery」"
-                }
                 return ParsedCommand(
                     actionType = CommandActionType.OPEN_APP,
                     rawTranscript = raw,
                     cleanedCommand = text,
-                    targetAppName = if (sortTopSales) TAG_SHOPEE_TOP_SALES else TAG_SHOPEE_SEARCH,
+                    targetAppName = sortTag,
                     targetPackage = AppWorkflowRecipes.PKG_SHOPEE,
                     query = cleanQuery,
-                    spokenReply = reply,
+                    spokenReply = "正在開啟蝦皮搜尋「$cleanQuery」（$sortLabel）",
                     confidence = 0.96,
                     sourceEngine = engine,
                     uiAutomationTask = UiAutomationTask(

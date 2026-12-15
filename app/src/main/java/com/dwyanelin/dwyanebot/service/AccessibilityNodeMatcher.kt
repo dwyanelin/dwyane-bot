@@ -171,7 +171,7 @@ object AccessibilityNodeMatcher {
         val lines = mutableListOf("=== Dwyane UI Snapshot ($pkgName) ===")
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
-        while (queue.isNotEmpty() && lines.size < 45) {
+        while (queue.isNotEmpty() && lines.size < 70) {
             val node = queue.removeFirst()
             formatSnapshotNode(node)?.let { lines.add(it) }
             for (i in 0 until node.childCount) {
