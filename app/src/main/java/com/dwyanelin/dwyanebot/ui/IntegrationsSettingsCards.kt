@@ -80,7 +80,8 @@ fun NotionIntegrationCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "於 notion.so/profile/integrations 建立免費 Integration Token，" +
-                    "並在目標頁面右上角「Connections」加入授權，開口說「打開 Notion 紀錄去藥局的 To-Do」或「存靈感進 Notion…」即可 0.5 秒背景直寫！",
+                    "並在目標頁面右上角「Connections」加入授權，開口說「打開 Notion 紀錄去藥局的 To-Do」" +
+                    "或「存靈感進 Notion…」即可 0.5 秒背景置頂寫入頁面最上方！（若目標為 Database，建議於 Notion 設為依建立時間降冪排序）",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
