@@ -49,7 +49,7 @@ class LocalIntentParserAndSafetyTest {
     }
 
     @Test
-    fun `enforces safety confirmation gate for calls and messages`() {
+    fun `enforces safety confirmation gate for calls while allowing immediate draft-only messages`() {
         val call = LocalIntentParser.parse("打電話給媽媽")
         assertEquals(CommandActionType.CALL_PHONE, call.actionType)
         assertEquals(SafetyRiskLevel.CONFIRM_REQUIRED, call.riskLevel)
@@ -60,7 +60,8 @@ class LocalIntentParserAndSafetyTest {
         assertEquals(CommandActionType.SEND_MESSAGE, msg.actionType)
         assertEquals("老婆", msg.recipient)
         assertEquals("我下班了", msg.messageBody)
-        assertTrue(SafetyGatePolicy.requiresConfirmation(msg, safetyGateEnabled = true))
+        assertEquals(SafetyRiskLevel.SAFE, msg.riskLevel)
+        assertFalse(SafetyGatePolicy.requiresConfirmation(msg, safetyGateEnabled = true))
     }
 
     @Test

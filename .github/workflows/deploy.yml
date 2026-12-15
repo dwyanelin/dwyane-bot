@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.2.3
+          name: dwyane-bot-play-release-aab-v2.2.4
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,20 +67,19 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.2.3.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.2.3.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.2.4.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.2.4.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.2.3
+      - name: Publish Signed APK to GitHub Release v2.2.4
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.2.3 — RVX (YouTube) 影片自動搜尋＋點擊第一部播放
+          NOTES="## Dwyane Bot v2.2.4 — IG 私訊與 LINE 改為「立即開聊＋輸入草稿（絕不自動送出）」
 
-          ### 本次修復與升級
-          - **RVX / ReVanced 影片端全自動搜尋與播放**：補齊 \`app.rvx.android.youtube\` / \`app.revanced.android.youtube\` 的本地多步驟無障礙流程（點搜尋 → 輸入關鍵字 → 送出搜尋 → 點擊第一部影片並避開底部浮動小窗 \`floaty_bar\` 與迷你播放器 \`mini_player\`）。
-          - **多詞搜尋結果匹配強化**：無障礙結果匹配新增分詞備援（避免搜尋詞與影片標題中間穿插英文時匹配不到）。
+          ### 本次產品安全與體驗升級
+          - **IG 私訊與 LINE 全面改為草稿模式（Draft-Only）**：移除自動點擊「送出」步驟，說完指令後**免等 3 秒倒數**，立即自動開啟 App → 搜尋聯絡人 → 點進聊天室 → 填好訊息文字，最終送出按鈕完全交由你親自確認點擊，零誤傳風險。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -90,12 +89,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.2.3 >/dev/null 2>&1; then
-            gh release upload v2.2.3 dwyane-bot.apk dwyane-bot-v2.2.3.apk SHA256SUMS.txt --clobber
-            gh release edit v2.2.3 --notes "$NOTES" --latest
+          if gh release view v2.2.4 >/dev/null 2>&1; then
+            gh release upload v2.2.4 dwyane-bot.apk dwyane-bot-v2.2.4.apk SHA256SUMS.txt --clobber
+            gh release edit v2.2.4 --notes "$NOTES" --latest
           else
-            gh release create v2.2.3 dwyane-bot.apk dwyane-bot-v2.2.3.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.2.3 (RVX Video Auto Search & Play)" \
+            gh release create v2.2.4 dwyane-bot.apk dwyane-bot-v2.2.4.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.2.4 (IG & LINE Immediate Draft-Only Mode)" \
               --notes "$NOTES" \
               --latest
           fi

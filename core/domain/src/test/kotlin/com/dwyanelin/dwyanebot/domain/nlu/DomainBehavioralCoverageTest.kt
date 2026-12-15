@@ -144,7 +144,7 @@ class DomainBehavioralCoverageTest {
         assertTrue(SafetyGatePolicy.requiresConfirmation(call, safetyGateEnabled = true))
 
         val msg = safeNav.copy(actionType = CommandActionType.SEND_MESSAGE)
-        assertTrue(SafetyGatePolicy.requiresConfirmation(msg, safetyGateEnabled = true))
+        assertFalse(SafetyGatePolicy.requiresConfirmation(msg, safetyGateEnabled = true))
 
         val media = safeNav.copy(actionType = CommandActionType.MEDIA_SEARCH)
         assertFalse(SafetyGatePolicy.requiresConfirmation(media, safetyGateEnabled = true))
@@ -211,20 +211,20 @@ class DomainBehavioralCoverageTest {
 
     @Test
     fun appWorkflowRecipes_coversOptionalBranches() {
-        val igNoSend = AppWorkflowRecipes.buildInstagramDmWorkflow(
+        val igNoMsg = AppWorkflowRecipes.buildInstagramDmWorkflow(
             recipient = "stacy_lin",
-            message = null,
-            autoSend = false
+            message = null
         )
-        assertEquals(AppWorkflowRecipes.PKG_INSTAGRAM, igNoSend.targetPackage)
-        assertEquals(4, igNoSend.steps.size)
+        assertEquals(AppWorkflowRecipes.PKG_INSTAGRAM, igNoMsg.targetPackage)
+        assertEquals(4, igNoMsg.steps.size)
+        assertTrue(igNoMsg.steps.none { it.stepId.contains("send") })
 
-        val lineNoSend = AppWorkflowRecipes.buildLineMessageWorkflow(
+        val lineNoMsg = AppWorkflowRecipes.buildLineMessageWorkflow(
             recipient = "Stacy",
-            message = "hi",
-            autoSend = false
+            message = null
         )
-        assertEquals(4, lineNoSend.steps.size)
+        assertEquals(3, lineNoMsg.steps.size)
+        assertTrue(lineNoMsg.steps.none { it.stepId.contains("send") })
 
         val shopeeNoSort = AppWorkflowRecipes.buildShopeeSearchWorkflow(
             productQuery = "藍牙耳機",

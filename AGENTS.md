@@ -25,7 +25,7 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
    - **In-App APK Self-Updater (`github` flavor only)**: Keep `REQUEST_INSTALL_PACKAGES` (`app/src/github/AndroidManifest.xml`) + `FileProvider` in-app install flow (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = true`) for GitHub Releases; NEVER include `REQUEST_INSTALL_PACKAGES` in the `play` flavor (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = false`, `.aab` bundle).
    - **S24 Far-Field Mic Priority**: Keep `MediaRecorder.AudioSource.VOICE_COMMUNICATION` first (preserves Samsung hardware AGC/AEC) and default `vadSensitivityRms = 1100`.
    - **Zero-Interrupt Audio Failover**: Use a clean 2-model dedicated speech pair (`gemini-transcribe-1` primary → `gemini-3.5-transcribe` previous-gen fallback) and update live UI status before each model attempt; route text-only JSON NLU away from transcribe-only models to `gemini-3.5-flash-lite`.
-   - **Closed-App Automation Safety**: Never automate financial checkout/payment buttons (e.g., Uber Eats stops at store search); messaging automations (IG/LINE) MUST go through the 3-second cancellable confirmation gate.
+   - **Closed-App Automation Safety**: Never automate financial checkout/payment buttons (e.g., Uber Eats stops at store search); messaging automations (IG/LINE) MUST run immediately as **draft-only** (open app → search contact → enter chat → type draft text, NEVER click Send — the user always presses Send manually).
 
 ## 3. Tech Stack & Architecture (Native Android)
 - **Two-Module Native Android Architecture (Repository Root)**:

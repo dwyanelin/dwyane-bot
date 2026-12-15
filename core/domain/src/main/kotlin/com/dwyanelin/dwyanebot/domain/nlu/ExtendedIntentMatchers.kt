@@ -33,7 +33,11 @@ object ExtendedIntentMatchers {
             val spokenName = igMatch.groupValues[1].trim()
             val body = igMatch.groupValues[2].trim().ifEmpty { null }
             val resolved = resolveContactTarget(spokenName, contactAliases, isInstagram = true)
-            val preview = if (body != null) "：$body" else ""
+            val reply = if (body != null) {
+                "正在開啟 IG 幫你輸入給 $spokenName 的草稿，請確認後手動送出"
+            } else {
+                "正在開啟 IG 與 $spokenName 的對話"
+            }
             return ParsedCommand(
                 actionType = CommandActionType.SEND_MESSAGE,
                 rawTranscript = raw,
@@ -42,9 +46,9 @@ object ExtendedIntentMatchers {
                 targetPackage = AppWorkflowRecipes.PKG_INSTAGRAM,
                 recipient = resolved,
                 messageBody = body,
-                spokenReply = "準備用 IG 傳給 $spokenName$preview，3 秒後送出，說取消可中斷",
+                spokenReply = reply,
                 confidence = 0.96,
-                riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
+                riskLevel = SafetyRiskLevel.SAFE,
                 sourceEngine = engine
             )
         }
@@ -57,7 +61,11 @@ object ExtendedIntentMatchers {
             val spokenName = lineMatch.groupValues[1].trim()
             val body = lineMatch.groupValues[2].trim().ifEmpty { null }
             val resolved = resolveContactTarget(spokenName, contactAliases, isInstagram = false)
-            val preview = if (body != null) "：$body" else ""
+            val reply = if (body != null) {
+                "正在開啟 LINE 幫你輸入給 $spokenName 的草稿，請確認後手動送出"
+            } else {
+                "正在開啟 LINE 與 $spokenName 的聊天室"
+            }
             return ParsedCommand(
                 actionType = CommandActionType.SEND_MESSAGE,
                 rawTranscript = raw,
@@ -66,9 +74,9 @@ object ExtendedIntentMatchers {
                 targetPackage = AppWorkflowRecipes.PKG_LINE,
                 recipient = resolved,
                 messageBody = body,
-                spokenReply = "準備用 LINE 傳給 $spokenName$preview，3 秒後送出，說取消可中斷",
+                spokenReply = reply,
                 confidence = 0.96,
-                riskLevel = SafetyRiskLevel.CONFIRM_REQUIRED,
+                riskLevel = SafetyRiskLevel.SAFE,
                 sourceEngine = engine
             )
         }

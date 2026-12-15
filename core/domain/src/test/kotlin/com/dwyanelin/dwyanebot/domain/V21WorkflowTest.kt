@@ -15,7 +15,7 @@ import org.junit.Test
 class V21WorkflowTest {
 
     @Test
-    fun `parses Instagram DM with contact alias mapping and builds 6-step workflow`() {
+    fun `parses Instagram DM with contact alias mapping and builds 5-step draft-only workflow`() {
         val aliases = listOf(
             ContactAlias(
                 id = "c1",
@@ -32,21 +32,21 @@ class V21WorkflowTest {
         assertEquals(AppWorkflowRecipes.PKG_INSTAGRAM, cmd.targetPackage)
         assertEquals("stacy_chen99", cmd.recipient)
         assertEquals("我快到了", cmd.messageBody)
-        assertEquals(SafetyRiskLevel.CONFIRM_REQUIRED, cmd.riskLevel)
+        assertEquals(SafetyRiskLevel.SAFE, cmd.riskLevel)
 
         val wf = AppWorkflowRecipes.buildInstagramDmWorkflow(
             recipient = cmd.recipient!!,
-            message = cmd.messageBody,
-            autoSend = true
+            message = cmd.messageBody
         )
-        assertEquals(6, wf.steps.size)
+        assertEquals(5, wf.steps.size)
         assertEquals(UiStepAction.CLICK_OPTIONAL, wf.steps.first().action)
         assertEquals("stacy_chen99", wf.steps[2].textPayload)
         assertEquals("我快到了", wf.steps[4].textPayload)
+        assertTrue(wf.steps.none { it.stepId.contains("send") })
     }
 
     @Test
-    fun `parses LINE message with contact alias mapping and builds 5-step workflow`() {
+    fun `parses LINE message with contact alias mapping and builds 4-step draft-only workflow`() {
         val aliases = listOf(
             ContactAlias(id = "c1", spokenName = "Stacy", lineDisplayName = "Stacy Lin")
         )
@@ -58,15 +58,16 @@ class V21WorkflowTest {
         assertEquals(AppWorkflowRecipes.PKG_LINE, cmd.targetPackage)
         assertEquals("Stacy Lin", cmd.recipient)
         assertEquals("我快到了", cmd.messageBody)
-        assertEquals(SafetyRiskLevel.CONFIRM_REQUIRED, cmd.riskLevel)
+        assertEquals(SafetyRiskLevel.SAFE, cmd.riskLevel)
 
         val wf = AppWorkflowRecipes.buildLineMessageWorkflow(
             recipient = cmd.recipient!!,
-            message = cmd.messageBody,
-            autoSend = true
+            message = cmd.messageBody
         )
-        assertEquals(5, wf.steps.size)
+        assertEquals(4, wf.steps.size)
         assertEquals("Stacy Lin", wf.steps[1].textPayload)
+        assertEquals("我快到了", wf.steps[3].textPayload)
+        assertTrue(wf.steps.none { it.stepId.contains("send") })
     }
 
     @Test

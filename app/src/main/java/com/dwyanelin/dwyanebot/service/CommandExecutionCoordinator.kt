@@ -50,16 +50,14 @@ object CommandExecutionCoordinator {
                 !recipient.isNullOrBlank() ->
                 AppWorkflowRecipes.buildInstagramDmWorkflow(
                     recipient = recipient,
-                    message = command.messageBody,
-                    autoSend = true
+                    message = command.messageBody
                 )
             command.actionType == CommandActionType.SEND_MESSAGE &&
                 pkg == AppWorkflowRecipes.PKG_LINE &&
                 !recipient.isNullOrBlank() ->
                 AppWorkflowRecipes.buildLineMessageWorkflow(
                     recipient = recipient,
-                    message = command.messageBody,
-                    autoSend = true
+                    message = command.messageBody
                 )
             command.actionType == CommandActionType.OPEN_APP &&
                 pkg == AppWorkflowRecipes.PKG_SHOPEE &&
