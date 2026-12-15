@@ -78,9 +78,10 @@ class V2FeaturesTest {
         assertEquals("app.rvx.android.youtube", wantToWatch.targetPackage)
         assertEquals("蔡阿嘎", wantToWatch.query)
 
-        // Bare single-char "看" does NOT falsely hijack casual web lookups
+        // Bare single-char "看" does NOT falsely hijack casual speech; stays silent NO_OP
         val casualCheck = LocalIntentParser.parse("看一下明天台北天氣", installedApps = installed)
-        assertEquals(CommandActionType.WEB_SEARCH, casualCheck.actionType)
+        assertEquals(CommandActionType.NO_OP, casualCheck.actionType)
+        assertEquals("", casualCheck.spokenReply)
 
         // Fresh install without RVX falls back cleanly to stock YouTube Music / YouTube
         val stockMusic = LocalIntentParser.parse("播放周杰倫")

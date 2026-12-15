@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.4.1
+          name: dwyane-bot-play-release-aab-v2.4.2
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,20 +67,20 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.4.1.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.4.1.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.4.2.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.4.2.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.4.1
+      - name: Publish Signed APK to GitHub Release v2.4.2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.4.1 — Notion 待辦與靈感直接「置頂」加入第一列
+          NOTES="## Dwyane Bot v2.4.2 — 未命中指令保持靜默（不再誤觸 Google 搜尋）
 
-          ### 本次 v2.4.1 升級亮點
-          - **Notion 頁面自動置頂寫入**：升級 Notion Block API 至官方 \`Notion-Version: 2026-03-11\` 並採用 \`position: { type: \"start\" }\`，透過語音新增 To-Do 待辦核取方塊或靈感清單時，直接插在頁面**最上方第一筆**，不再沉在頁面最底被遺忘。
-          - **保留 Database 相容性**：若目標網址為 Notion Database，維持原有自動偵測標題欄寫入（於 Notion 該檢視設定依「建立時間降冪排序」即可永遠置頂）。
+          ### 本次 v2.4.2 行為優化
+          - **未命中任何指令時徹底保持靜默（\`NO_OP\`）**：不論是本地 NLU、多指令拆句或選配的 Gemini 語意備援，當語音內容不是明確可執行指令（例如日常閒聊、背景雜音或誤收音）時，**不再自動跳出 Google 搜尋、也不會播報 TTS 或寫入噪音紀錄**，直接安靜回到待命狀態。
+          - **明確搜尋指令維持不變**：明確說出 \`「查一下…」\`、\`「搜尋…」\`、\`「Google …」\` 時仍正常執行 Google 搜尋。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -90,12 +90,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.4.1 >/dev/null 2>&1; then
-            gh release upload v2.4.1 dwyane-bot.apk dwyane-bot-v2.4.1.apk SHA256SUMS.txt --clobber
-            gh release edit v2.4.1 --notes "$NOTES" --latest
+          if gh release view v2.4.2 >/dev/null 2>&1; then
+            gh release upload v2.4.2 dwyane-bot.apk dwyane-bot-v2.4.2.apk SHA256SUMS.txt --clobber
+            gh release edit v2.4.2 --notes "$NOTES" --latest
           else
-            gh release create v2.4.1 dwyane-bot.apk dwyane-bot-v2.4.1.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.4.1 (Notion Prepend To-Do & Ideas at Top)" \
+            gh release create v2.4.2 dwyane-bot.apk dwyane-bot-v2.4.2.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.4.2 (Silent No-Op for Unrecognized Speech)" \
               --notes "$NOTES" \
               --latest
           fi

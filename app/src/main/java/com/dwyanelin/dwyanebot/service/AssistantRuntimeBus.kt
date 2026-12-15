@@ -453,6 +453,15 @@ object AssistantRuntimeBus {
                 localResult
             }
 
+            if (finalCommand.actionType == CommandActionType.NO_OP) {
+                _status.value = if (_isStandbyActive.value) {
+                    AssistantStatus.STANDBY_LISTENING
+                } else {
+                    AssistantStatus.IDLE
+                }
+                return@launch
+            }
+
             val elapsedMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
             _lastParsedCommand.value = finalCommand
 

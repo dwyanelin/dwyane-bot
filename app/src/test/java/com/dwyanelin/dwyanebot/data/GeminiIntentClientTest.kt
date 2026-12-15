@@ -89,5 +89,25 @@ class GeminiIntentClientTest {
         assertEquals(CommandActionType.SET_TIMER, parsed?.actionType)
         assertEquals(180, parsed?.durationSeconds)
         assertEquals("GEMINI_AI", parsed?.sourceEngine)
+
+        val noOpInner = """{"actionType":"NO_OP","spokenReply":"","riskLevel":"SAFE"}"""
+        val noOpApiJson =
+            """{"candidates":[{"content":{"parts":[{"text":"${noOpInner.replace("\"", "\\\"")}"}]}}]}"""
+        val noOpParsed = GeminiIntentClient.parseGeminiHttpResponse(
+            rawResponseJson = noOpApiJson,
+            originalTranscript = "今天晚餐吃什麼好呢"
+        )
+        assertNotNull(noOpParsed)
+        assertEquals(CommandActionType.NO_OP, noOpParsed?.actionType)
+        assertEquals("", noOpParsed?.spokenReply)
+
+        val unknownInner = """{"actionType":"UNKNOWN_CHAT","spokenReply":"","riskLevel":"SAFE"}"""
+        val unknownApiJson =
+            """{"candidates":[{"content":{"parts":[{"text":"${unknownInner.replace("\"", "\\\"")}"}]}}]}"""
+        val unknownParsed = GeminiIntentClient.parseGeminiHttpResponse(
+            rawResponseJson = unknownApiJson,
+            originalTranscript = "隨便聊聊"
+        )
+        assertEquals(CommandActionType.NO_OP, unknownParsed?.actionType)
     }
 }

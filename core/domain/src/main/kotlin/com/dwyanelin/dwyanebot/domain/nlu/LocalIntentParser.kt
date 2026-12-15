@@ -79,12 +79,12 @@ object LocalIntentParser {
         }
 
         return ParsedCommand(
-            actionType = CommandActionType.WEB_SEARCH,
+            actionType = CommandActionType.NO_OP,
             rawTranscript = original,
             cleanedCommand = workingText,
-            query = workingText,
-            spokenReply = "正在為你搜尋：$workingText",
-            confidence = 0.55,
+            query = null,
+            spokenReply = "",
+            confidence = 0.0,
             riskLevel = SafetyRiskLevel.SAFE,
             sourceEngine = engineTag
         )
