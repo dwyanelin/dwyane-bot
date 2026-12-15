@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.3.1
+          name: dwyane-bot-play-release-aab-v2.3.2
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,20 +67,19 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.3.1.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.3.1.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.3.2.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.3.2.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.3.1
+      - name: Publish Signed APK to GitHub Release v2.3.2
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.3.1 — 蝦皮「月銷熱賣」實機驗證自動切換修復
+          NOTES="## Dwyane Bot v2.3.2 — 蝦皮「月銷熱賣」自動切換實機驗證通過
 
-          ### 本次實機驗證修復（Galaxy S24 + 蝦皮台灣版實測通過）
-          - **根因確認**：實機分析證實蝦皮 Android App 路由會刻意忽略 Deep Link 的 \`sortBy=sales\` 參數，且新版搜尋頁採用自繪 DRE 引擎（\`DRESinglePageActivity\`），右上角 \`⇅\` 與下拉選單不含標準 Android 文字標籤。
-          - **兩段式全自動解法**：先由官方 Deep Link \`https://shopee.tw/search?keyword=...\` 0.2 秒直達搜尋結果頁（不論原本停在哪一頁），再由無障礙結構化匹配自動點擊右上角 \`⇅\` 排序按鈕與下拉第 3 欄「**月銷熱賣**」（也支援語音覆寫「最新」、「價格高到低」、「價格低到高」、「綜合排名」）。
+          ### 本次實機驗證修復（Galaxy S24 + 蝦皮台灣版端到端實測通過）
+          - **精準鎖定蝦皮右上角 \`⇅\` 排序按鈕**：實機追蹤修正 \`findTopRightHeaderButton\` 區域（避開下方「篩選」按鈕），先由官方 Deep Link 秒開搜尋結果頁，再精準點擊右上角 \`⇅\` 與下拉選單第 3 欄「**月銷熱賣**」（並支援「最新」、「價格高到低」、「價格低到高」、「綜合排名」）。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -90,12 +89,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.3.1 >/dev/null 2>&1; then
-            gh release upload v2.3.1 dwyane-bot.apk dwyane-bot-v2.3.1.apk SHA256SUMS.txt --clobber
-            gh release edit v2.3.1 --notes "$NOTES" --latest
+          if gh release view v2.3.2 >/dev/null 2>&1; then
+            gh release upload v2.3.2 dwyane-bot.apk dwyane-bot-v2.3.2.apk SHA256SUMS.txt --clobber
+            gh release edit v2.3.2 --notes "$NOTES" --latest
           else
-            gh release create v2.3.1 dwyane-bot.apk dwyane-bot-v2.3.1.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.3.1 (Shopee Live-Verified Top-Sales Auto Sort)" \
+            gh release create v2.3.2 dwyane-bot.apk dwyane-bot-v2.3.2.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.3.2 (Shopee Top-Sales Auto Sort Verified on S24)" \
               --notes "$NOTES" \
               --latest
           fi
