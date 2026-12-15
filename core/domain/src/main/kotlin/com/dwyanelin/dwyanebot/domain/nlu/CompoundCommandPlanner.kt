@@ -16,7 +16,7 @@ data class PlannedCommandStep(
 object CompoundCommandPlanner {
 
     private val splitRegex = Regex(
-        """(?:\s*(?:並且|然後|接著|再來|同時|順便|還有|[+＋&])\s*|\s+and\s+|\s+then\s+|並(?=(?:幫我|開啟|打開|播放|放|導航|設|設定|打|傳|叫|查|搜尋|去|開|聽)))""",
+        """(?:\s*(?:並且|然後|接著|再來|同時|順便|還有|[+＋&])\s*|\s+and\s+|\s+then\s+|並(?=(?:幫我|開啟|打開|播放|觀看|放|導航|設|設定|打|傳|叫|查|搜尋|去|開|聽)))""",
         RegexOption.IGNORE_CASE
     )
 

@@ -330,7 +330,7 @@ object ExtendedIntentMatchers {
         }
 
         val rvxVideoMatch = Regex(
-            """^(?:(?:打開|開啟|用|在)\s*(?:RVX|ReVanced)\s*)(?:播放|放|看|搜尋|找)?\s*(.+)$""",
+            """^(?:(?:打開|開啟|用|在)\s*(?:RVX|ReVanced)\s*)(?:播放|觀看|放|看|搜尋|找)?\s*(.+)$""",
             RegexOption.IGNORE_CASE
         ).find(text)
         if (rvxVideoMatch != null) {
@@ -370,7 +370,7 @@ object ExtendedIntentMatchers {
         }
 
         val ytMatch = Regex(
-            """^(?:(?:打開|開啟|用|在)\s*(?:YouTube|youtube|YT|yt|油管)\s*)(?:播放|放|看|搜尋|找)?\s*(.+)$"""
+            """^(?:(?:打開|開啟|用|在)\s*(?:YouTube|youtube|YT|yt|油管)\s*)(?:播放|觀看|放|看|搜尋|找)?\s*(.+)$"""
         ).find(text)
         if (ytMatch != null) {
             val videoQuery = ytMatch.groupValues[1].trim()
@@ -387,17 +387,30 @@ object ExtendedIntentMatchers {
             )
         }
 
+        val genericVideoMatch = Regex("""^(?:觀看|我想看(?!一下|看)|看影片)\s*(.+?)(?:的影片|影片)?$""").find(text)
+        if (genericVideoMatch != null && !text.contains("打開")) {
+            val videoQuery = genericVideoMatch.groupValues[1].trim()
+            if (videoQuery.isNotEmpty()) {
+                val chosenPkg = resolvePreferredVideoPackage(installedApps, settings)
+                val appName = mediaLabelForPackage(chosenPkg, fallback = "YouTube")
+                return buildMediaCommand(
+                    raw,
+                    text,
+                    appName,
+                    chosenPkg,
+                    videoQuery,
+                    engine,
+                    autoSubmit = false
+                )
+            }
+        }
+
         val genericMusicMatch = Regex("""^(?:播放|放一首|我想聽|聽)\s*(.+?)(?:的歌|音樂)?$""").find(text)
         if (genericMusicMatch != null && !text.contains("打開")) {
             val song = genericMusicMatch.groupValues[1].trim()
             if (song.isNotEmpty()) {
-                val isMusicHint = text.contains("歌") || text.contains("音樂") || text.contains("聽")
-                val chosenPkg = if (isMusicHint && settings.defaultMusicPackage.isNotBlank()) {
-                    settings.defaultMusicPackage
-                } else {
-                    settings.defaultVideoPackage.ifBlank { "com.google.android.youtube" }
-                }
-                val appName = mediaLabelForPackage(chosenPkg, fallback = "YouTube")
+                val chosenPkg = resolvePreferredMusicPackage(installedApps, settings)
+                val appName = mediaLabelForPackage(chosenPkg, fallback = "YouTube Music")
                 return buildMediaCommand(
                     raw,
                     text,
@@ -405,11 +418,36 @@ object ExtendedIntentMatchers {
                     chosenPkg,
                     song,
                     engine,
-                    autoSubmit = isMusicHint
+                    autoSubmit = true
                 )
             }
         }
         return null
+    }
+
+    private fun resolvePreferredMusicPackage(installedApps: List<InstalledAppInfo>, settings: AppSettings): String {
+        if (settings.defaultMusicPackage.isNotBlank()) return settings.defaultMusicPackage
+        return resolveInstalledPackage(
+            installedApps,
+            listOf(
+                AppWorkflowRecipes.PKG_RVX_MUSIC,
+                AppWorkflowRecipes.PKG_REVANCED_MUSIC,
+                AppWorkflowRecipes.PKG_STOCK_YT_MUSIC,
+                "com.spotify.music"
+            )
+        ) ?: AppWorkflowRecipes.PKG_STOCK_YT_MUSIC
+    }
+
+    private fun resolvePreferredVideoPackage(installedApps: List<InstalledAppInfo>, settings: AppSettings): String {
+        if (settings.defaultVideoPackage.isNotBlank()) return settings.defaultVideoPackage
+        return resolveInstalledPackage(
+            installedApps,
+            listOf(
+                AppWorkflowRecipes.PKG_RVX_VIDEO,
+                AppWorkflowRecipes.PKG_REVANCED_VIDEO,
+                AppWorkflowRecipes.PKG_STOCK_YT_VIDEO
+            )
+        ) ?: AppWorkflowRecipes.PKG_STOCK_YT_VIDEO
     }
 
     private fun buildMediaCommand(

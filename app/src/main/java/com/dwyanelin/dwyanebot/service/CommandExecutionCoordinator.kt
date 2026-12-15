@@ -73,14 +73,14 @@ object CommandExecutionCoordinator {
                     sortTag = command.targetAppName
                 )
             command.actionType == CommandActionType.MEDIA_SEARCH &&
-                AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg) &&
+                AppWorkflowRecipes.isYouTubeMusicFamily(pkg) &&
                 !query.isNullOrBlank() ->
                 AppWorkflowRecipes.buildYouTubeMusicSearchPlayWorkflow(
                     packageName = pkg,
                     query = query
                 )
             command.actionType == CommandActionType.MEDIA_SEARCH &&
-                AppWorkflowRecipes.isModdedYouTubeVideoPackage(pkg) &&
+                AppWorkflowRecipes.isYouTubeVideoFamily(pkg) &&
                 !query.isNullOrBlank() ->
                 AppWorkflowRecipes.buildYouTubeVideoSearchPlayWorkflow(
                     packageName = pkg,
