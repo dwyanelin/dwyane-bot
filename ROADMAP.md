@@ -35,7 +35,13 @@ High-level version plan for **Dwyane Bot**. Detailed behavioral contracts, domai
   - Upgraded engineering guardrails: Kotlin `-Werror`, `ktlint` (Android style), `Detekt` (`maxIssues: 0`), Android Lint, and `:core:domain` Kover coverage gate (`>= 90%` Line, `>= 75%` Branch on business logic).
   - Introduced `github` and `play` product flavors (`distribution` dimension): `github` keeps in-app APK updates (`REQUEST_INSTALL_PACKAGES`), while `play` produces a policy-verified signed `.aab` without self-update permissions for Google Play Console.
 
-## Future Ideas (v2.3+ / v3 — Not Scheduled Yet)
+## v2.3.0 — Deep-Link-First Routing & State-Aware Accessibility Recovery (Shipped)
+- **Focus**:
+  - Upgraded closed-app routing to Deep-Link-First (`shopee.tw/search?sortBy=sales`, `ubereats.com/search?q=`, `youtube.com/results?search_query=`, and `ig.me/m/{handle}` for mapped Instagram handles) so commands work reliably regardless of which screen the target app was previously on — and minimize Accessibility dependency.
+  - Upgraded `DwyaneAccessibilityService` with state-aware ready-input shortcuts (overwrite open search bars directly) and bounded `GLOBAL_ACTION_BACK` auto-recovery (up to 3 safe back presses + clean relaunch if exited) for LINE, RVX Music, and unmapped IG flows.
+  - Switched IG DM & LINE to immediate draft-only execution (never auto-clicks Send).
+
+## Future Ideas (v2.4+ / v3 — Not Scheduled Yet)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).
 - Shareable Voice Macro & Webhook bundles for sharing with friends.
 - Additional personal API connectors (e.g., Google Sheets expense logging, Google Calendar event creation, Home Assistant native entity discovery).

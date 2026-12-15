@@ -27,5 +27,6 @@ data class MultiStepUiWorkflow(
     val label: String,
     val targetPackage: String,
     val steps: List<UiStepRule>,
-    val expiresAtEpochMs: Long
+    val expiresAtEpochMs: Long,
+    val maxBackRecoveries: Int = 3
 )

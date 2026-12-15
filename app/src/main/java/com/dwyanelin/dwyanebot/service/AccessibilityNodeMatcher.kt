@@ -60,6 +60,28 @@ object AccessibilityNodeMatcher {
         return firstEditable
     }
 
+    /**
+     * Returns a visible editable node ONLY when it strictly matches the rule's viewId/text/desc hints.
+     * Used for state-aware skipping (e.g., jumping straight to search input if search bar is already open,
+     * without falsely matching an unrelated chat composer EditText).
+     */
+    fun findStrictEditableNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isEditable && node.isVisibleToUser && scoreNode(node, rule) > 0) {
+                return node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
     fun findResultNodeByText(root: AccessibilityNodeInfo?, targetText: String): AccessibilityNodeInfo? {
         if (root == null || targetText.isBlank()) return null
         val needle = targetText.trim().lowercase()

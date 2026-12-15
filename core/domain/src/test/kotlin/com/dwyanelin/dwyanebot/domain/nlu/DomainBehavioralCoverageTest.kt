@@ -263,10 +263,25 @@ class DomainBehavioralCoverageTest {
             query = "周杰倫晴天"
         )
         assertEquals(AppWorkflowRecipes.PKG_RVX_VIDEO, rvxVideoWorkflow.targetPackage)
-        assertEquals(4, rvxVideoWorkflow.steps.size)
-        assertEquals("ytv_tap_first_video", rvxVideoWorkflow.steps[3].stepId)
-        assertTrue("floaty_bar" in rvxVideoWorkflow.steps[3].excludeViewIdHints)
-        assertTrue("觀看次數" in rvxVideoWorkflow.steps[3].descHints)
+        assertEquals(1, rvxVideoWorkflow.steps.size)
+        assertEquals(0, rvxVideoWorkflow.maxBackRecoveries)
+        assertEquals("ytv_tap_first_video", rvxVideoWorkflow.steps[0].stepId)
+        assertTrue("floaty_bar" in rvxVideoWorkflow.steps[0].excludeViewIdHints)
+        assertTrue("觀看次數" in rvxVideoWorkflow.steps[0].descHints)
+
+        assertTrue(AppWorkflowRecipes.isValidInstagramHandle("stacy_chen99"))
+        assertTrue(AppWorkflowRecipes.isValidInstagramHandle("@dwyane.lin"))
+        assertFalse(AppWorkflowRecipes.isValidInstagramHandle("媽媽"))
+        assertFalse(AppWorkflowRecipes.isValidInstagramHandle("   "))
+
+        assertNull(AppWorkflowRecipes.buildInstagramDirectDraftWorkflow("stacy_chen99", null))
+        assertNull(AppWorkflowRecipes.buildInstagramDirectDraftWorkflow("stacy_chen99", "   "))
+        val igDirectDraft = AppWorkflowRecipes.buildInstagramDirectDraftWorkflow("stacy_chen99", "我快到了")
+        assertNotNull(igDirectDraft)
+        assertEquals(2, igDirectDraft!!.steps.size)
+        assertEquals(0, igDirectDraft.maxBackRecoveries)
+        assertEquals("我快到了", igDirectDraft.steps[1].textPayload)
+        assertTrue(igDirectDraft.steps.none { it.stepId.contains("send") })
     }
 
     @Test

@@ -128,12 +128,6 @@ class IntentDispatcher(context: Context) {
         }
 
         val targetVideoPkg = pkg.ifBlank { "com.google.android.youtube" }
-        if (AppWorkflowRecipes.isModdedYouTubeVideoPackage(targetVideoPkg) &&
-            AssistantRuntimeBus.hasPendingMultiStepWorkflow() &&
-            launchPackageByName(targetVideoPkg)
-        ) {
-            return true
-        }
         val ytSearchIntent = Intent(
             Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=$encoded")
@@ -170,7 +164,16 @@ class IntentDispatcher(context: Context) {
 
     private fun dispatchMessage(command: ParsedCommand): Boolean {
         val pkg = command.targetPackage
-        if (pkg == "com.instagram.android") {
+        if (pkg == AppWorkflowRecipes.PKG_INSTAGRAM) {
+            val recipient = command.recipient.orEmpty()
+            if (AppWorkflowRecipes.isValidInstagramHandle(recipient)) {
+                val handle = recipient.trim().removePrefix("@")
+                val igDmIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://ig.me/m/${Uri.encode(handle)}")
+                ).apply { setPackage(pkg) }
+                if (startSafely(igDmIntent)) return true
+            }
             if (launchPackageByName(pkg)) return true
         }
         if (pkg == "jp.naver.line.android") {
@@ -226,6 +229,9 @@ class IntentDispatcher(context: Context) {
         if (pkg == AppWorkflowRecipes.PKG_SHOPEE && !query.isNullOrBlank()) {
             if (dispatchShopeeDeepLink(query, command.targetAppName)) return true
         }
+        if (pkg == AppWorkflowRecipes.PKG_UBER_EATS && !query.isNullOrBlank()) {
+            if (dispatchUberEatsDeepLink(query)) return true
+        }
         if (pkg != null && launchPackageByName(pkg)) {
             return true
         }
@@ -233,6 +239,16 @@ class IntentDispatcher(context: Context) {
             .joinToString(" ")
             .ifBlank { command.cleanedCommand }
         return dispatchWebSearch(fallbackQuery)
+    }
+
+    private fun dispatchUberEatsDeepLink(query: String): Boolean {
+        val httpsUri = Uri.parse("https://www.ubereats.com/search?q=${Uri.encode(query)}")
+        val directHttps = Intent(Intent.ACTION_VIEW, httpsUri).apply {
+            setPackage(AppWorkflowRecipes.PKG_UBER_EATS)
+        }
+        if (startSafely(directHttps)) return true
+        if (launchPackageByName(AppWorkflowRecipes.PKG_UBER_EATS)) return true
+        return startSafely(Intent(Intent.ACTION_VIEW, httpsUri))
     }
 
     private fun dispatchShopeeDeepLink(query: String, sortTag: String?): Boolean {

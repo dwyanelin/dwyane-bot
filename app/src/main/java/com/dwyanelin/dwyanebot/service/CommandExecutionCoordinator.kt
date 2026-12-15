@@ -47,10 +47,17 @@ object CommandExecutionCoordinator {
             command.actionType == CommandActionType.SEND_MESSAGE &&
                 pkg == AppWorkflowRecipes.PKG_INSTAGRAM &&
                 !recipient.isNullOrBlank() ->
-                AppWorkflowRecipes.buildInstagramDmWorkflow(
-                    recipient = recipient,
-                    message = command.messageBody
-                )
+                if (AppWorkflowRecipes.isValidInstagramHandle(recipient)) {
+                    AppWorkflowRecipes.buildInstagramDirectDraftWorkflow(
+                        recipient = recipient,
+                        message = command.messageBody
+                    )
+                } else {
+                    AppWorkflowRecipes.buildInstagramDmWorkflow(
+                        recipient = recipient,
+                        message = command.messageBody
+                    )
+                }
             command.actionType == CommandActionType.SEND_MESSAGE &&
                 pkg == AppWorkflowRecipes.PKG_LINE &&
                 !recipient.isNullOrBlank() ->
@@ -58,10 +65,6 @@ object CommandExecutionCoordinator {
                     recipient = recipient,
                     message = command.messageBody
                 )
-            command.actionType == CommandActionType.OPEN_APP &&
-                pkg == AppWorkflowRecipes.PKG_UBER_EATS &&
-                !query.isNullOrBlank() ->
-                AppWorkflowRecipes.buildUberEatsSearchWorkflow(storeQuery = query)
             command.actionType == CommandActionType.MEDIA_SEARCH &&
                 AppWorkflowRecipes.isModdedYouTubeMusicPackage(pkg) &&
                 !query.isNullOrBlank() ->

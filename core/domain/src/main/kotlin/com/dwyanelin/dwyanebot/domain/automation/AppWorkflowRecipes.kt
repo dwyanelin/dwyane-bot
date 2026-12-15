@@ -19,6 +19,12 @@ object AppWorkflowRecipes {
     private const val PKG_STOCK_YT_MUSIC = "com.google.android.apps.youtube.music"
     private const val PKG_STOCK_YT_VIDEO = "com.google.android.youtube"
     private const val WORKFLOW_TTL_MS = 28_000L
+    private val igHandleRegex = Regex("""^[A-Za-z0-9._]{1,30}$""")
+
+    fun isValidInstagramHandle(candidate: String): Boolean {
+        val cleaned = candidate.trim().removePrefix("@")
+        return cleaned.isNotEmpty() && igHandleRegex.matches(cleaned)
+    }
 
     fun isModdedYouTubeMusicPackage(packageName: String): Boolean {
         val lower = packageName.lowercase()
@@ -95,6 +101,48 @@ object AppWorkflowRecipes {
         )
     }
 
+    /**
+     * Minimal draft-only workflow used after launching Instagram via the official
+     * `https://ig.me/m/<handle>` deep link (which routes directly to the DM thread from any screen).
+     * Returns null when no draft text needs to be typed.
+     */
+    fun buildInstagramDirectDraftWorkflow(
+        recipient: String,
+        message: String?,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): MultiStepUiWorkflow? {
+        if (message.isNullOrBlank()) return null
+        val steps = listOf(
+            UiStepRule(
+                stepId = "ig_profile_tap_message",
+                description = "進入 $recipient 私訊對話框",
+                action = UiStepAction.CLICK_OPTIONAL,
+                textHints = listOf("發送訊息", "訊息", "message"),
+                descHints = listOf("發送訊息", "訊息", "message"),
+                settleDelayMs = 700L,
+                maxWaitMs = 1_800L,
+                optional = true
+            ),
+            UiStepRule(
+                stepId = "ig_type_message",
+                description = "輸入草稿訊息（請手動按送出）",
+                action = UiStepAction.INPUT_TEXT,
+                textHints = listOf("發送訊息", "訊息", "message"),
+                viewIdHints = listOf("row_thread_composer_edittext", "composer_edittext"),
+                textPayload = message,
+                settleDelayMs = 550L
+            )
+        )
+        return MultiStepUiWorkflow(
+            id = UUID.randomUUID().toString(),
+            label = "IG 草稿給 $recipient（待手動送出）",
+            targetPackage = PKG_INSTAGRAM,
+            steps = steps,
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
+            maxBackRecoveries = 0
+        )
+    }
+
     fun buildLineMessageWorkflow(recipient: String, message: String?, nowEpochMs: Long = System.currentTimeMillis()): MultiStepUiWorkflow {
         val steps = mutableListOf(
             UiStepRule(
@@ -110,7 +158,7 @@ object AppWorkflowRecipes {
                 stepId = "line_type_recipient",
                 description = "搜尋聯絡人 $recipient",
                 action = UiStepAction.INPUT_TEXT,
-                viewIdHints = listOf("search", "edit_text", "input"),
+                viewIdHints = listOf("search_edit", "search_src_text", "search_input", "search"),
                 textPayload = recipient,
                 settleDelayMs = 1_000L
             ),
@@ -256,6 +304,7 @@ object AppWorkflowRecipes {
                 textHints = listOf("搜尋", "search"),
                 descHints = listOf("搜尋", "search"),
                 viewIdHints = listOf("action_search_button", "menu_search", "search_button"),
+                excludeViewIdHints = listOf("voice_search", "sound_search", "search_clear", "mini_player", "miniplayer"),
                 settleDelayMs = 650L,
                 maxWaitMs = 3_800L,
                 optional = true
@@ -303,8 +352,9 @@ object AppWorkflowRecipes {
     }
 
     /**
-     * Multi-step search-and-play workflow for modded YouTube video clients (RVX / ReVanced)
-     * that searches the query and taps the first video result while ignoring bottom mini-players.
+     * Deep-link-paired single-step playback workflow for modded YouTube video clients (RVX / ReVanced).
+     * IntentDispatcher jumps directly to `https://www.youtube.com/results?search_query=...` from any screen,
+     * and this workflow taps the first video result while ignoring bottom mini-players and navigation chrome.
      */
     fun buildYouTubeVideoSearchPlayWorkflow(
         packageName: String,
@@ -312,37 +362,6 @@ object AppWorkflowRecipes {
         nowEpochMs: Long = System.currentTimeMillis()
     ): MultiStepUiWorkflow {
         val steps = listOf(
-            UiStepRule(
-                stepId = "ytv_tap_search",
-                description = "點開 RVX 搜尋欄",
-                action = UiStepAction.CLICK_OPTIONAL,
-                textHints = listOf("搜尋", "search"),
-                descHints = listOf("搜尋", "search"),
-                viewIdHints = listOf("menu_search", "search_button"),
-                excludeViewIdHints = listOf("voice_search", "clear", "mini_player", "miniplayer", "floaty_bar"),
-                settleDelayMs = 650L,
-                maxWaitMs = 3_800L,
-                optional = true
-            ),
-            UiStepRule(
-                stepId = "ytv_type_query",
-                description = "輸入影片關鍵字 $query",
-                action = UiStepAction.INPUT_TEXT,
-                textHints = listOf("搜尋 youtube", "搜尋", "search"),
-                viewIdHints = listOf("search_edit_text", "search_src_text", "edit_text"),
-                textPayload = query,
-                settleDelayMs = 550L,
-                maxWaitMs = 5_000L
-            ),
-            UiStepRule(
-                stepId = "ytv_submit_search",
-                description = "送出搜尋 $query",
-                action = UiStepAction.SUBMIT_SEARCH,
-                textHints = listOf(query, "搜尋", "search"),
-                descHints = listOf("搜尋", "search"),
-                settleDelayMs = 1_800L,
-                maxWaitMs = 4_500L
-            ),
             UiStepRule(
                 stepId = "ytv_tap_first_video",
                 description = "點擊播放第一部「$query」影片",
@@ -362,7 +381,7 @@ object AppWorkflowRecipes {
                 ),
                 textPayload = query,
                 settleDelayMs = 500L,
-                maxWaitMs = 6_000L
+                maxWaitMs = 7_500L
             )
         )
         return MultiStepUiWorkflow(
@@ -370,7 +389,8 @@ object AppWorkflowRecipes {
             label = "RVX 播放「$query」",
             targetPackage = packageName,
             steps = steps,
-            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
+            maxBackRecoveries = 0
         )
     }
 }
