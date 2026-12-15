@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.4.0
+          name: dwyane-bot-play-release-aab-v2.4.1
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,23 +67,20 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.4.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.4.0.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.4.1.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.4.1.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.4.0
+      - name: Publish Signed APK to GitHub Release v2.4.1
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.4.0 — 統一影音播放架構 ＋「播放（音樂）／觀看（影片）」極簡語音指令
+          NOTES="## Dwyane Bot v2.4.1 — Notion 待辦與靈感直接「置頂」加入第一列
 
-          ### 本次 v2.4.0 升級亮點
-          - **RVX Music / YouTube Music 與 RVX / YouTube 全家桶完全統一流程**：兩邊皆採「官方 Deep Link 直達搜尋結果頁 ＋ 無障礙 1 步點播第一筆（避開底部迷你播放器）」，不受先前停留畫面影響、速度更快更穩。
-          - **極簡口語指令（不再需要唸出難辨識的英文 App 名）**：
-            - 說 **「播放周杰倫」**（或 \`放一首\`、\`我想聽\`、\`聽\`）→ 自動優先開 **RVX Music**（或預設音樂 App）搜歌並直接播第一筆。
-            - 說 **「觀看周杰倫」**（或 \`我想看\`、\`看影片\`）→ 自動優先開 **RVX**（或預設影片 App）搜影片並直接播第一部（不攔截「看一下天氣」避免誤觸）。
-            - 若仍明確點名 App（如 \`用 Spotify 播放…\`、\`用 RVX 播放…\`），則維持以指定 App 優先。
+          ### 本次 v2.4.1 升級亮點
+          - **Notion 頁面自動置頂寫入**：升級 Notion Block API 至官方 \`Notion-Version: 2026-03-11\` 並採用 \`position: { type: \"start\" }\`，透過語音新增 To-Do 待辦核取方塊或靈感清單時，直接插在頁面**最上方第一筆**，不再沉在頁面最底被遺忘。
+          - **保留 Database 相容性**：若目標網址為 Notion Database，維持原有自動偵測標題欄寫入（於 Notion 該檢視設定依「建立時間降冪排序」即可永遠置頂）。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -93,12 +90,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.4.0 >/dev/null 2>&1; then
-            gh release upload v2.4.0 dwyane-bot.apk dwyane-bot-v2.4.0.apk SHA256SUMS.txt --clobber
-            gh release edit v2.4.0 --notes "$NOTES" --latest
+          if gh release view v2.4.1 >/dev/null 2>&1; then
+            gh release upload v2.4.1 dwyane-bot.apk dwyane-bot-v2.4.1.apk SHA256SUMS.txt --clobber
+            gh release edit v2.4.1 --notes "$NOTES" --latest
           else
-            gh release create v2.4.0 dwyane-bot.apk dwyane-bot-v2.4.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.4.0 (Unified Media Flow: Play->Music, Watch->Video)" \
+            gh release create v2.4.1 dwyane-bot.apk dwyane-bot-v2.4.1.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.4.1 (Notion Prepend To-Do & Ideas at Top)" \
               --notes "$NOTES" \
               --latest
           fi

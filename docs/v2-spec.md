@@ -30,7 +30,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 - **Auto-Adaptive Page vs. Database Write**:
   - Probes `GET /v1/databases/{id}` first:
     - **Database (HTTP 2xx)**: Inspects `properties` to dynamically locate the property whose `type == "title"` (works regardless of whether the user named the title column `Name`, `名稱`, `任務`, etc.), then calls `POST /v1/pages` to insert a new row.
-    - **Page (otherwise)**: Calls `PATCH /v1/blocks/{id}/children` to append an unchecked `to_do` checkbox block (for To-Do commands) or a `bulleted_list_item` block (for Idea commands).
+    - **Page (otherwise)**: Calls `PATCH /v1/blocks/{id}/children` (`Notion-Version: 2026-03-11`) with `"position": { "type": "start" }` to prepend an unchecked `to_do` checkbox block (for To-Do commands) or a `bulleted_list_item` block (for Idea commands) directly at the top of the page.
 - **Voice Patterns (`ExtendedIntentMatchers.parseNotionIntent`)**:
   - To-Do bucket (`NOTION_TODO`): `「打開 Notion 紀錄我等等要去藥局的 To-Do List」`, `「記待辦 去蝦皮取貨」`, `「在 Notion 新增待辦 ...」`.
   - Idea bucket (`NOTION_IDEA`): `「存靈感進 Notion 明天寫產品提案」`, `「記靈感 ...」`.
