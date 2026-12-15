@@ -118,6 +118,115 @@ object AccessibilityNodeMatcher {
     private fun matchesAnyToken(text: String, desc: String, tokens: List<String>): Boolean =
         tokens.any { tok -> text.contains(tok) || desc.contains(tok) }
 
+    /**
+     * Locates a clickable button in the top-right corner of an app's header bar
+     * (e.g. Shopee's DRE search sort icon whose custom canvas omits text/desc/viewId).
+     */
+    fun findTopRightHeaderButton(
+        root: AccessibilityNodeInfo?,
+        containerIdHints: List<String>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
+        if (root == null || screenWidth <= 0 || screenHeight <= 0) return null
+        val scopeRoot = if (containerIdHints.isNotEmpty()) {
+            findContainerById(root, containerIdHints) ?: return null
+        } else {
+            root
+        }
+
+        val minLeft = (screenWidth * 0.84f).toInt()
+        val minTop = (screenHeight * 0.03f).toInt()
+        val maxTop = (screenHeight * 0.13f).toInt()
+        val maxBtnWidth = (screenWidth * 0.18f).toInt()
+        val maxBtnHeight = (screenHeight * 0.10f).toInt()
+
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(scopeRoot)
+        var best: AccessibilityNodeInfo? = null
+        var bestRight = -1
+        val rect = Rect()
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser && node.isClickable) {
+                node.getBoundsInScreen(rect)
+                val inHeader = rect.left >= minLeft && rect.top in minTop..maxTop
+                val iconSized = rect.width() in 36..maxBtnWidth && rect.height() in 36..maxBtnHeight
+                if (inHeader && iconSized && rect.right > bestRight) {
+                    best = node
+                    bestRight = rect.right
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return best
+    }
+
+    /**
+     * Locates a stacked vertical dropdown menu container with [expectedRows] full-width clickable rows
+     * (e.g. Shopee's 5-item DRE sort dropdown) and returns the child at [rowIndex].
+     */
+    fun findOverlayDropdownRow(
+        root: AccessibilityNodeInfo?,
+        rowIndex: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        expectedRows: Int = 5
+    ): AccessibilityNodeInfo? {
+        if (root == null || rowIndex !in 0 until expectedRows) return null
+        if (screenWidth <= 0 || screenHeight <= 0) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser && node.childCount == expectedRows &&
+                isStackedClickableDropdown(node, screenWidth, screenHeight)
+            ) {
+                return node.getChild(rowIndex)
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
+    private fun findContainerById(root: AccessibilityNodeInfo, hints: List<String>): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val id = node.viewIdResourceName?.lowercase().orEmpty()
+            if (node.isVisibleToUser && hints.any { id.contains(it.lowercase()) }) {
+                return node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
+    private fun isStackedClickableDropdown(container: AccessibilityNodeInfo, screenWidth: Int, screenHeight: Int): Boolean {
+        val minRowWidth = (screenWidth * 0.85f).toInt()
+        val maxRowHeight = (screenHeight * 0.12f).toInt()
+        val rect = Rect()
+        var prevBottom = -1
+        for (i in 0 until container.childCount) {
+            val child = container.getChild(i) ?: return false
+            if (!child.isVisibleToUser || !child.isClickable) return false
+            child.getBoundsInScreen(rect)
+            val validSize = rect.width() >= minRowWidth && rect.height() in 60..maxRowHeight
+            val stacked = prevBottom < 0 || rect.top >= prevBottom - 10
+            if (!validSize || !stacked) return false
+            prevBottom = rect.bottom
+        }
+        return true
+    }
+
     fun injectText(node: AccessibilityNodeInfo, payload: String): Boolean {
         node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
@@ -155,7 +264,7 @@ object AccessibilityNodeMatcher {
         return tapNodeBounds(service, node)
     }
 
-    private fun tapNodeBounds(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+    fun tapNodeBounds(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
         val rect = Rect()
         node.getBoundsInScreen(rect)
         if (rect.width() <= 0 || rect.height() <= 0) return false

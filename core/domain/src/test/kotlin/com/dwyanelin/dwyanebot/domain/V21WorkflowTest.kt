@@ -110,6 +110,27 @@ class V21WorkflowTest {
         val wf = AppWorkflowRecipes.buildShopeeSearchWorkflow("無線耳機", sortByTopSales = true)
         assertEquals(4, wf.steps.size)
         assertTrue(wf.steps.last().textHints.contains("最熱銷"))
+
+        // Structural DRE overlay sort workflow (post deep-link)
+        assertEquals(2, AppWorkflowRecipes.shopeeSortRowIndex(ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES))
+        assertEquals(1, AppWorkflowRecipes.shopeeSortRowIndex(ExtendedIntentMatchers.TAG_SHOPEE_LATEST))
+        assertEquals(3, AppWorkflowRecipes.shopeeSortRowIndex(ExtendedIntentMatchers.TAG_SHOPEE_PRICE_DESC))
+        assertEquals(4, AppWorkflowRecipes.shopeeSortRowIndex(ExtendedIntentMatchers.TAG_SHOPEE_PRICE_ASC))
+        assertEquals(null, AppWorkflowRecipes.shopeeSortRowIndex(ExtendedIntentMatchers.TAG_SHOPEE_RELEVANCY))
+
+        val sortWf = AppWorkflowRecipes.buildShopeeSortOverlayWorkflow(
+            productQuery = "微波氣炸烤箱",
+            sortTag = ExtendedIntentMatchers.TAG_SHOPEE_TOP_SALES
+        )!!
+        assertEquals(2, sortWf.steps.size)
+        assertEquals(UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON, sortWf.steps[0].action)
+        assertEquals(UiStepAction.CLICK_OVERLAY_ROW, sortWf.steps[1].action)
+        assertEquals("2", sortWf.steps[1].textPayload)
+        assertEquals(0, sortWf.maxBackRecoveries)
+        assertEquals(
+            null,
+            AppWorkflowRecipes.buildShopeeSortOverlayWorkflow("微波氣炸烤箱", ExtendedIntentMatchers.TAG_SHOPEE_RELEVANCY)
+        )
     }
 
     @Test
