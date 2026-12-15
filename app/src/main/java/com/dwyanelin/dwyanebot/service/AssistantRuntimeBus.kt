@@ -608,7 +608,10 @@ object AssistantRuntimeBus {
             return
         }
         val uiTask = command.uiAutomationTask
-        if (_settings.value.autoAccessibilityEnabled && uiTask != null) {
+        if (_settings.value.autoAccessibilityEnabled &&
+            uiTask != null &&
+            uiTask.targetPackage != com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes.PKG_SHOPEE
+        ) {
             enqueueUiAutomation(
                 uiTask.copy(
                     expiresAtEpochMs = System.currentTimeMillis() + 8_000L
