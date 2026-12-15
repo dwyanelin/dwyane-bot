@@ -59,7 +59,7 @@ jobs:
       - name: Upload Signed Google Play AAB Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.2.5
+          name: dwyane-bot-play-release-aab-v2.3.0
           path: app/build/outputs/bundle/playRelease/*.aab
           retention-days: 30
 
@@ -67,21 +67,26 @@ jobs:
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.2.5.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.2.5.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.3.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.3.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.2.5
+      - name: Publish Signed APK to GitHub Release v2.3.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.2.5 — 蝦皮 Deep Link 秒搜＋預設「月銷熱賣排序」（免無障礙）
+          NOTES="## Dwyane Bot v2.3.0 — Deep Link 優先架構 ＋ 畫面狀態感知與自動復位引擎
 
-          ### 本次修復與升級
-          - **蝦皮改走官方 Deep Link 直達搜尋結果（完全不需無障礙）**：解決蝦皮首頁 Tangram 與搜尋頁隱藏無障礙節點的問題，直接以 \`https://shopee.tw/search?keyword=...&sortBy=sales\` 秒開蝦皮搜尋結果頁，**就算關閉無障礙（避開銀行 App 警告）也照樣可用**。
-          - **預設全部套用「月銷熱賣排序」**：現在只要說 \`「蝦皮搜尋微波氣炸烤箱三合一」\` 就自動以 \`月銷熱賣\` 排序（也支援語音覆寫「最新」、「價格低到高」、「價格高到低」、「綜合排名」）。
-          - **強化無障礙 UI 擷取工具**：新增 \`flagIncludeNotImportantViews\` 並放寬擷取上限至 70 行，避免 React Native / 自繪畫面抓出空白。
+          ### 本次 v2.3.0 核心升級（徹底解決「App 停在半路無法接續」問題）
+          - **全面 Deep Link 優先（不管原本停在哪頁都強制直達目標）**：
+            - **Uber Eats**：改走 \`https://www.ubereats.com/search?q=...\` 官方 App Link（零無障礙即可搜店家）。
+            - **RVX（YouTube 影片）**：直接跳 \`https://www.youtube.com/results?search_query=...\` 搜尋結果頁，無障礙只負責 1 步點擊第一部影片（停在舊影片也能直接換搜換播）。
+            - **IG 私訊（有綁定帳號別名時）**：直接走 Meta 官方 \`https://ig.me/m/{handle}\` 直達該對象私訊聊天室，無障礙只負責填入草稿文字（絕不自動送出）。
+            - **蝦皮**：延續 \`v2.2.5\` 官方 Deep Link＋預設「月銷熱賣排序」（零無障礙）。
+          - **無障礙狀態感知 ＋ 自動退回復位（LINE / RVX Music / 未綁別名 IG）**：
+            - **就位快跳**：若搜尋欄或聊天輸入框已經在畫面上（例如剛搜完歌的 RVX Music），直接覆寫關鍵字送出，不等放大鏡。
+            - **安全自動返回復位**：若卡在舊聊天室或全螢幕播放頁，最多自動送出 3 次系統返回鍵退回主頁（嚴格鎖定在目標 App 內；若不小心退回桌面自動重開一次乾淨首頁）。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -91,12 +96,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.2.5 >/dev/null 2>&1; then
-            gh release upload v2.2.5 dwyane-bot.apk dwyane-bot-v2.2.5.apk SHA256SUMS.txt --clobber
-            gh release edit v2.2.5 --notes "$NOTES" --latest
+          if gh release view v2.3.0 >/dev/null 2>&1; then
+            gh release upload v2.3.0 dwyane-bot.apk dwyane-bot-v2.3.0.apk SHA256SUMS.txt --clobber
+            gh release edit v2.3.0 --notes "$NOTES" --latest
           else
-            gh release create v2.2.5 dwyane-bot.apk dwyane-bot-v2.2.5.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.2.5 (Shopee Instant Deep-Link Search & Default Top-Sales Sort)" \
+            gh release create v2.3.0 dwyane-bot.apk dwyane-bot-v2.3.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.3.0 (Deep-Link-First & State-Aware Accessibility Recovery)" \
               --notes "$NOTES" \
               --latest
           fi

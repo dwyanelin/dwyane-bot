@@ -19,6 +19,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private var currentStepIndex = 0
     private var stepStartedAtMs = 0L
     private var nextAllowedStepAtMs = 0L
+    private var backRecoveryCount = 0
+    private var lastBackPressedAtMs = 0L
+    private var relaunchedOnceAfterBack = false
 
     private val workflowTick = object : Runnable {
         override fun run() {
@@ -76,6 +79,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private fun startWorkflow(workflow: MultiStepUiWorkflow) {
         activeWorkflow = workflow
         currentStepIndex = 0
+        backRecoveryCount = 0
+        lastBackPressedAtMs = 0L
+        relaunchedOnceAfterBack = false
         stepStartedAtMs = System.currentTimeMillis()
         nextAllowedStepAtMs = stepStartedAtMs + 450L
         AssistantRuntimeBus.updateStatusBanner("開始執行自動化：${workflow.label}")
@@ -98,23 +104,20 @@ class DwyaneAccessibilityService : AccessibilityService() {
         }
 
         val root = rootInActiveWindow ?: return
-        if (root.packageName?.toString() != workflow.targetPackage) return
+        if (root.packageName?.toString() != workflow.targetPackage) {
+            relaunchTargetIfExitedByBack(workflow, now)
+            return
+        }
+
+        if (trySkipToReadyNextStep(root, workflow, step, now)) return
 
         val stepSucceeded = executeStep(root, step)
         if (stepSucceeded) {
-            currentStepIndex++
-            stepStartedAtMs = now
-            nextAllowedStepAtMs = now + step.settleDelayMs
-            if (currentStepIndex >= workflow.steps.size) {
-                finishWorkflow(succeeded = true, reason = "已完成：${workflow.label}")
-            } else {
-                val next = workflow.steps[currentStepIndex]
-                AssistantRuntimeBus.updateStatusBanner(
-                    "步驟 ${currentStepIndex + 1}/${workflow.steps.size}：${next.description}"
-                )
-            }
+            advanceToNextStep(workflow, step, now)
             return
         }
+
+        if (tryBackRecovery(workflow, now)) return
 
         if (now - stepStartedAtMs > step.maxWaitMs) {
             if (step.optional) {
@@ -128,6 +131,74 @@ class DwyaneAccessibilityService : AccessibilityService() {
                 )
             }
         }
+    }
+
+    private fun advanceToNextStep(workflow: MultiStepUiWorkflow, completedStep: UiStepRule, now: Long) {
+        currentStepIndex++
+        backRecoveryCount = 0
+        stepStartedAtMs = now
+        nextAllowedStepAtMs = now + completedStep.settleDelayMs
+        if (currentStepIndex >= workflow.steps.size) {
+            finishWorkflow(succeeded = true, reason = "已完成：${workflow.label}")
+        } else {
+            val next = workflow.steps[currentStepIndex]
+            AssistantRuntimeBus.updateStatusBanner(
+                "步驟 ${currentStepIndex + 1}/${workflow.steps.size}：${next.description}"
+            )
+        }
+    }
+
+    private fun trySkipToReadyNextStep(
+        root: AccessibilityNodeInfo,
+        workflow: MultiStepUiWorkflow,
+        currentStep: UiStepRule,
+        now: Long
+    ): Boolean {
+        val isClickStep = currentStep.action == UiStepAction.CLICK_NODE ||
+            currentStep.action == UiStepAction.CLICK_OPTIONAL
+        if (!isClickStep) return false
+        val nextStep = workflow.steps.getOrNull(currentStepIndex + 1) ?: return false
+
+        val nextReady = when {
+            nextStep.action == UiStepAction.INPUT_TEXT ->
+                AccessibilityNodeMatcher.findStrictEditableNode(root, nextStep) != null
+            currentStep.action == UiStepAction.CLICK_OPTIONAL &&
+                nextStep.action == UiStepAction.CLICK_NODE ->
+                AccessibilityNodeMatcher.findMatchingNode(root, nextStep) != null
+            else -> false
+        }
+        if (!nextReady) return false
+
+        currentStepIndex++
+        backRecoveryCount = 0
+        stepStartedAtMs = now
+        nextAllowedStepAtMs = now + 150L
+        AssistantRuntimeBus.updateStatusBanner("已就位，直接執行：${nextStep.description}")
+        return true
+    }
+
+    private fun tryBackRecovery(workflow: MultiStepUiWorkflow, now: Long): Boolean {
+        if (currentStepIndex != 0 || workflow.maxBackRecoveries <= 0) return false
+        if (backRecoveryCount >= workflow.maxBackRecoveries) return false
+        if (now - stepStartedAtMs < 1_400L || now - lastBackPressedAtMs < 1_100L) return false
+
+        backRecoveryCount++
+        lastBackPressedAtMs = now
+        stepStartedAtMs = now
+        nextAllowedStepAtMs = now + 750L
+        AssistantRuntimeBus.updateStatusBanner("畫面不在首頁，自動返回中（第 $backRecoveryCount 次）…")
+        performGlobalAction(GLOBAL_ACTION_BACK)
+        return true
+    }
+
+    private fun relaunchTargetIfExitedByBack(workflow: MultiStepUiWorkflow, now: Long) {
+        if (backRecoveryCount <= 0 || relaunchedOnceAfterBack) return
+        relaunchedOnceAfterBack = true
+        stepStartedAtMs = now
+        nextAllowedStepAtMs = now + 900L
+        val launchIntent = packageManager.getLaunchIntentForPackage(workflow.targetPackage) ?: return
+        launchIntent.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+        runCatching { startActivity(launchIntent) }
     }
 
     private fun executeStep(root: AccessibilityNodeInfo, step: UiStepRule): Boolean {
@@ -163,6 +234,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private fun finishWorkflow(succeeded: Boolean, reason: String) {
         activeWorkflow = null
         currentStepIndex = 0
+        backRecoveryCount = 0
+        lastBackPressedAtMs = 0L
+        relaunchedOnceAfterBack = false
         mainHandler.removeCallbacks(workflowTick)
         AssistantRuntimeBus.updateStatusBanner(reason)
         if (succeeded) {

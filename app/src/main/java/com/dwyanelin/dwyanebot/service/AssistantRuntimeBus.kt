@@ -608,10 +608,11 @@ object AssistantRuntimeBus {
             return
         }
         val uiTask = command.uiAutomationTask
-        if (_settings.value.autoAccessibilityEnabled &&
-            uiTask != null &&
-            uiTask.targetPackage != com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes.PKG_SHOPEE
-        ) {
+        val isDeepLinkedShopping = uiTask?.targetPackage ==
+            com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes.PKG_SHOPEE ||
+            uiTask?.targetPackage ==
+            com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes.PKG_UBER_EATS
+        if (_settings.value.autoAccessibilityEnabled && uiTask != null && !isDeepLinkedShopping) {
             enqueueUiAutomation(
                 uiTask.copy(
                     expiresAtEpochMs = System.currentTimeMillis() + 8_000L
