@@ -13,12 +13,15 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  release-android-apk:
-    name: Build, Sign & Publish Android APK to GitHub Releases
+  release-android-play:
+    name: Build Signed AAB & Publish to Google Play Internal Testing
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Temurin JDK 17
         uses: actions/setup-java@v5
@@ -29,95 +32,107 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Decode Android Release Keystore
+      - name: Derive release version and decode upload keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
-          if [ -n "$KEYSTORE_B64" ]; then
-            echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          set -euo pipefail
+          if [ -z "$KEYSTORE_B64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ] || [ -z "$ANDROID_KEY_ALIAS" ] || [ -z "$ANDROID_KEY_PASSWORD" ] || [ -z "$PLAY_SERVICE_ACCOUNT_JSON" ]; then
+            echo "ERROR: Missing required signing or Google Play service account secrets." >&2
+            exit 1
           fi
+          umask 077
+          KEYSTORE_FILE="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$KEYSTORE_FILE"
 
-      - name: Build Signed GitHub APK & Google Play AAB
+          VERSION_CODE=$((250 + GITHUB_RUN_NUMBER))
+          VERSION_NAME="2.5.${VERSION_CODE}"
+          AAB_FILENAME="DwyaneBot-v${VERSION_NAME}-release.aab"
+
+          echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+          echo "AAB_FILENAME=$AAB_FILENAME" >> "$GITHUB_ENV"
+
+      - name: Verify quality gates and build signed Release AAB
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:assembleGithubRelease :app:bundlePlayRelease --no-daemon
+          ./gradlew \
+            ktlintCheck \
+            detekt \
+            :core:domain:test \
+            :core:domain:koverVerify \
+            :app:testDebugUnitTest \
+            :app:bundleRelease \
+            -PversionCode="$VERSION_CODE" \
+            -PversionName="$VERSION_NAME" \
+            --console=plain -q --no-daemon
 
-      - name: Verify Google Play Manifest Policy, R8 Mapping & AAB Signature
+      - name: Verify Play Manifest Policy, R8 Mapping & AAB Signature
         run: |
-          PLAY_MANIFEST="app/build/intermediates/merged_manifest/playRelease/processPlayReleaseMainManifest/AndroidManifest.xml"
-          test -f "$PLAY_MANIFEST"
-          if grep -q "REQUEST_INSTALL_PACKAGES" "$PLAY_MANIFEST"; then
-            echo "ERROR: playRelease manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
+          set -euo pipefail
+          RELEASE_MANIFEST="app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+          test -f "$RELEASE_MANIFEST"
+          if grep -q "REQUEST_INSTALL_PACKAGES" "$RELEASE_MANIFEST"; then
+            echo "ERROR: Release manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
             exit 1
           fi
-          if grep -q "FileProvider" "$PLAY_MANIFEST"; then
-            echo "ERROR: playRelease manifest must NOT include APK FileProvider!" >&2
+          if grep -q "FileProvider" "$RELEASE_MANIFEST"; then
+            echo "ERROR: Release manifest must NOT include APK FileProvider!" >&2
             exit 1
           fi
-          MAPPING_FILE="app/build/outputs/mapping/playRelease/mapping.txt"
-          test -s "$MAPPING_FILE"
-          AAB_SRC=$(find app/build/outputs/bundle/playRelease -name "*.aab" | head -n 1)
-          test -f "$AAB_SRC"
-          jarsigner -verify "$AAB_SRC"
 
-      - name: Upload Signed Google Play AAB & Mapping Artifacts
+          BUILT_AAB="app/build/outputs/bundle/release/app-release.aab"
+          MAPPING_FILE="app/build/outputs/mapping/release/mapping.txt"
+          test -f "$BUILT_AAB"
+          test -s "$MAPPING_FILE"
+
+          jarsigner -verify "$BUILT_AAB" | head -n 5
+
+          cp "$BUILT_AAB" "$AAB_FILENAME"
+          sha256sum "$AAB_FILENAME" > checksums.txt
+          sha256sum -c checksums.txt
+          cat checksums.txt
+
+      - name: Upload Signed AAB & R8 Mapping Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.5.0
+          name: dwyane-bot-release-aab-v${{ env.VERSION_NAME }}
           path: |
-            app/build/outputs/bundle/playRelease/*.aab
-            app/build/outputs/mapping/playRelease/mapping.txt
+            app/build/outputs/bundle/release/*.aab
+            app/build/outputs/mapping/release/mapping.txt
           retention-days: 30
 
-      - name: Publish Signed Play AAB to Google Play Internal Testing
+      - name: Upload AAB and R8 Mapping to Google Play Internal Testing
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
           packageName: com.dwyanelin.dwyanebot
-          releaseFiles: app/build/outputs/bundle/playRelease/*.aab
-          mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
-          track: internal
+          releaseFiles: app/build/outputs/bundle/release/app-release.aab
+          mappingFile: app/build/outputs/mapping/release/mapping.txt
+          tracks: internal
           status: completed
+          releaseName: Dwyane Bot v${{ env.VERSION_NAME }}
 
-      - name: Prepare & Verify Signed GitHub APK Artifacts
-        run: |
-          APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
-          cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.5.0.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.5.0.apk > SHA256SUMS.txt
-          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
-          "$APKSIGNER" verify --verbose dwyane-bot.apk
-
-      - name: Publish Signed APK to GitHub Release v2.5.0
+      - name: Publish Archival GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.5.0 — Google Play 內部測試全自動發布與 Play In-App Updates
+          TAG="v${VERSION_NAME}"
+          gh release create "$TAG" \
+            "$AAB_FILENAME" \
+            checksums.txt \
+            --title "Dwyane Bot $TAG (Google Play Internal)" \
+            --generate-notes
 
-          ### 本次 v2.5.0 發行與架構升級
-          - **Google Play 專屬 In-App Updates API（\`play\` Flavor）**：整合官方 \`com.google.android.play:app-update:2.1.0\`（\`AppUpdateType.FLEXIBLE\` 背景下載更新與完成重啟提示），完全抽離自建 APK 下載器、\`FileProvider\` 與 \`REQUEST_INSTALL_PACKAGES\`，並對非 Play 安裝來源提供友善提示。
-          - **GitHub Actions 自動發布至 Google Play 內部測試**：合併 \`main\` 後自動以 \`jarsigner -verify\` 驗簽並將簽章 \`.aab\` 與 R8 \`mapping.txt\` 推送至 Google Play \`internal\` 軌道；\`github\` Flavor 則維持原有一鍵 APK 更新體驗。
-          - **中英文雙語隱私權政策頁**：公開託管於 GitHub Pages（\`https://dwyanelin.github.io/dwyane-bot/privacy-policy.html\`）。
-
-          ### Android 一鍵下載
-          - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
-
-          ### SHA-256 校驗碼
-          \`\`\`
-          $(cat SHA256SUMS.txt)
-          \`\`\`"
-
-          if gh release view v2.5.0 >/dev/null 2>&1; then
-            gh release upload v2.5.0 dwyane-bot.apk dwyane-bot-v2.5.0.apk SHA256SUMS.txt --clobber
-            gh release edit v2.5.0 --notes "$NOTES" --latest
-          else
-            gh release create v2.5.0 dwyane-bot.apk dwyane-bot-v2.5.0.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.5.0 (Google Play Internal Testing CD & Play In-App Updates)" \
-              --notes "$NOTES" \
-              --latest
-          fi
+      - name: Clean up temporary keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"

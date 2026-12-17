@@ -1,4 +1,4 @@
-# Architecture Overview (v2.2.0)
+# Architecture Overview (v2.5+)
 
 **Dwyane Bot** is a modular two-module **Native Android** voice command cockpit (`:core:domain` + `:app`) built with Kotlin 2.0, Jetpack Compose, and Material 3.
 
@@ -36,10 +36,11 @@ dwyane-bot/
 ├── settings.gradle.kts              # Two-module graph: :core:domain + :app
 ├── config/detekt/detekt.yml         # Zero-issue static analysis rules
 ├── .github/workflows/
-│   ├── ci.yml                       # PR CI Gate (ktlint, Detekt, Kover, Lint, Flavors, Policy)
-│   └── deploy.yml                   # CD Release (Signed GitHub APK + Signed Play AAB)
+│   ├── ci.yml                       # PR CI Gate (ktlint, Detekt, Kover, Lint, Release AAB, Policy)
+│   └── deploy.yml                   # CD Release (Signed AAB -> Google Play Internal + Archival GitHub Release)
 ├── docs/
 │   ├── ARCHITECTURE.md              # This file
+│   ├── privacy-policy.html          # Bilingual zh-TW/EN privacy policy (GitHub Pages)
 │   ├── v1-spec.md                   # v1.0.0–v1.5.3 foundation specification
 │   ├── v2-spec.md                   # v2.0.0 Notion, RVX, Alarm labels, Device Control, Webhooks
 │   └── v2.1-spec.md                 # v2.1.0 Multi-Step Accessibility Engine & Contact Aliases
@@ -48,21 +49,19 @@ dwyane-bot/
 │       ├── model/                   # Command models, presets, settings, contact aliases
 │       ├── nlu/                     # LocalIntentParser, ExtendedIntentMatchers, CompoundPlanner, WakeWord
 │       ├── audio/                   # VoiceActivityBuffer (VAD + WAV framing)
-│       ├── update/                  # AppUpdateChecker (SemVer comparison)
+│       ├── update/                  # AppUpdateInfo
 │       └── automation/              # UiWorkflowModels, AppWorkflowRecipes
-└── app/                             # Native Android Jetpack Compose + Material 3 app
-    └── src/
-        ├── github/AndroidManifest.xml  # REQUEST_INSTALL_PACKAGES (GitHub Releases only)
-        └── main/java/com/dwyanelin/dwyanebot/
-            ├── data/                # Keystore prefs, Gemini, Notion, Webhook, Updater, App scanner
-            ├── service/             # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
-            └── ui/                  # Jetpack Compose Material 3 cockpit & settings screens
+└── app/                             # Native Android Jetpack Compose + Material 3 app (Pure Google Play)
+    └── src/main/java/com/dwyanelin/dwyanebot/
+        ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Play In-App Updates, App scanner
+        ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
+        └── ui/                      # Jetpack Compose Material 3 cockpit & settings screens
 ```
 
 ## Key Architectural Boundaries
 
-1. **Zero-Dependency Pure JVM Domain Module (`:core:domain`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing (`VoiceActivityBuffer`), update comparison (`AppUpdateChecker`), and Accessibility step definitions (`AppWorkflowRecipes`) compile on pure JVM with zero `android.*` imports, running deterministic JUnit4 tests in milliseconds under a strict Kover gate (`>= 90%` Line, `>= 75%` Branch on business logic).
-2. **Dual Distribution Flavors (`github` vs `play`)**: The `github` flavor declares `REQUEST_INSTALL_PACKAGES` in `app/src/github/AndroidManifest.xml` (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = true`) for seamless GitHub Releases self-updates, whereas the `play` flavor compiles without `REQUEST_INSTALL_PACKAGES` (`BuildConfig.ENABLE_IN_APP_APK_INSTALL = false`) and is verified in CI before generating the Play Console `.aab`.
+1. **Zero-Dependency Pure JVM Domain Module (`:core:domain`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing (`VoiceActivityBuffer`), and Accessibility step definitions (`AppWorkflowRecipes`) compile on pure JVM with zero `android.*` imports, running deterministic JUnit4 tests in milliseconds under a strict Kover gate (`>= 90%` Line, `>= 75%` Branch on business logic).
+2. **Pure Google Play Distribution**: Single release track (`compileSdk / targetSdk = 36`, full R8 obfuscation + `mapping.txt`, official Google Play In-App Updates `AppUpdateType.FLEXIBLE`), verified in CI to exclude `REQUEST_INSTALL_PACKAGES` and APK `FileProvider`.
 3. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state, while `CommandExecutionCoordinator` handles workflow construction and asynchronous cloud/local dispatch.
 4. **Privacy-First Credential Storage**: Gemini API keys and Notion Integration Tokens are encrypted via Android Keystore (`EncryptedSharedPreferences`) and validated live before persisting.
 5. **On-Device Closed-App Automation**: `DwyaneAccessibilityService` + `AccessibilityNodeMatcher` run multi-step workflows entirely on-device with a 28-second TTL, mandatory 3-second confirmation for IG/LINE messages, and privacy-redacted UI tree snapshots (> 24 chars masked).

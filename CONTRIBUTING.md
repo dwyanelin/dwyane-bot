@@ -10,7 +10,7 @@ git config core.hooksPath .githooks
 ## Development Workflow (Repository Root)
 ```bash
 ./gradlew ktlintFormat
-./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug :app:bundlePlayRelease
+./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testDebugUnitTest :app:lintDebug :app:bundleRelease --console=plain -q
 ```
 
 ## Engineering Standards

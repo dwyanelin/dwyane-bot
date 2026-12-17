@@ -1,4 +1,4 @@
-# Dwyane Bot — 隨身語音指令行動座艙 (`v2.2.0`)
+# Dwyane Bot — 隨身語音指令行動座艙 (`v2.5+`)
 
 [![CI Quality Gate](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml)
 [![CD Release](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
@@ -11,8 +11,9 @@
 
 ## 手機立即下載與使用
 
-- **[點此直接下載最新簽章版 Android APK (`dwyane-bot.apk`)](https://github.com/dwyanelin/dwyane-bot/releases/latest/download/dwyane-bot.apk)**
-- 支援背景前景語音待命、下拉快捷磚、Notion 背景直寫、RVX / RVX Music 影音路由、本機系統控制、IG / LINE / 蝦皮 / Uber Eats 多步驟無障礙自動操作，以及 App 內一鍵自動更新。
+- **透過 Google Play 內部測試（Internal Testing）安裝**：支援官方 **Google Play In-App Updates（`AppUpdateType.FLEXIBLE`）** 背景自動檢查與更新。
+- 支援背景前景語音待命、下拉快捷磚、Notion 背景直寫、RVX / RVX Music 影音路由、本機系統控制，以及 IG / LINE（草稿安全模式）／蝦皮／Uber Eats 多步驟無障礙自動操作。
+- 隱私權政策公開頁：https://dwyanelin.github.io/dwyane-bot/privacy-policy.html
 
 ---
 
@@ -28,9 +29,9 @@
 4. **本地多步驟無障礙流程引擎 ＋ 聯絡人別名表（v2.1）**
    - 100% 本機執行（聊天畫面不上傳雲端），支援 **IG 私訊**（`打開 IG 跟 Stacy 說我快到了`）、**LINE 發訊息**（皆含 3 秒語音倒數防誤傳）、**蝦皮搜商品＋切「最熱銷」排序**、**Uber Eats 搜店家**，並內建 **5 秒去敏化畫面元件擷取對齊工具**。
 
-5. **純 JVM `:core:domain` 模組與 `github` / `play` 雙發行架構（v2.2）**
+5. **純 JVM `:core:domain` 模組與純 Google Play 發行架構（v2.2 → v2.5）**
    - 專案扁平化至根目錄並獨立純 JVM `:core:domain` 模組，搭配 Kotlin `-Werror`、`ktlint`、`Detekt` 與 Kover 覆蓋率硬性守門（核心邏輯 Line ≥ 90%、Branch ≥ 75%）。
-   - `github` flavor 保留 App 內一鍵自動更新（`REQUEST_INSTALL_PACKAGES`），`play` flavor 自動移除該權限並產出符合 Google Play 政策的已簽章 `.aab`。
+   - 單一純淨 Google Play 發行路線（`compileSdk / targetSdk = 36`、完整 R8 混淆與 `mapping.txt`），完全排除 `REQUEST_INSTALL_PACKAGES` 與自建 APK 安裝器，全面改採官方 Google Play In-App Updates API。
 
 ---
 
@@ -56,12 +57,12 @@ git config core.hooksPath .githooks
 
 ### 本地建置與品質檢查（專案根目錄）
 ```bash
-./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:lintGithubDebug :app:assembleGithubDebug :app:bundlePlayRelease
+./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testDebugUnitTest :app:lintDebug :app:bundleRelease --console=plain -q
 ```
 
 ---
 
 ## CI/CD 自動化流水線
 
-- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動執行 `ktlint`、`Detekt`、`:core:domain` Kover 覆蓋率檢查（核心邏輯 Line ≥ 90%、Branch ≥ 75%）、雙 Flavor 單元測試、Android Lint、Play Manifest 政策驗證（禁止 `REQUEST_INSTALL_PACKAGES`）＋ GitGuardian 機密掃描。
-- **CD Release (`.github/workflows/deploy.yml`)**：合併至 `main` 後以 GitHub Secrets 完成 **GitHub 版簽章 APK（`apksigner` 驗章＋`SHA256SUMS.txt`，自動發佈至 GitHub Releases）** 與 **Google Play 版簽章 `.aab`（上傳為 Actions Artifact 供 Play Console 上架）**。
+- **CI Quality Gate (`.github/workflows/ci.yml`)**：每次 Push 與 PR 自動執行 `ktlint`、`Detekt`、`:core:domain` Kover 覆蓋率檢查（核心邏輯 Line ≥ 90%、Branch ≥ 75%）、單元測試、Android Lint、Release `.aab` 與 R8 `mapping.txt` 驗證、Play Manifest 政策驗證（禁止 `REQUEST_INSTALL_PACKAGES` 與 `FileProvider`）＋ GitGuardian 機密掃描。
+- **CD Release (`.github/workflows/deploy.yml`)**：合併至 `main` 後自動遞增 `versionCode`（`250 + GITHUB_RUN_NUMBER`、`2.5.<code/run>`），以 GitHub Secrets 簽章 `.aab` 並執行 `jarsigner -verify`，透過 `r0adkll/upload-google-play@v1` 自動發布至 **Google Play 內部測試（`tracks: internal`）**，同時於 **GitHub Releases** 建立版本歸檔（簽章 `.aab`、`checksums.txt` 與自動產生的合併 PR 清單）。

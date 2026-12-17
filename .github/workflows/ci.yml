@@ -12,7 +12,7 @@ concurrency:
 
 jobs:
   android-quality:
-    name: Android Quality Gate (ktlint, Detekt, Kover, Lint, Flavors)
+    name: Android Quality Gate (ktlint, Detekt, Kover, Lint, Release AAB)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -30,32 +30,30 @@ jobs:
       - name: Make gradlew executable
         run: chmod +x ./gradlew
 
-      - name: Run ktlint, Detekt, Kover, Unit Tests, Lint & Dual-Flavor Builds
+      - name: Run ktlint, Detekt, Kover, Unit Tests, Lint & Release AAB
         run: >-
           ./gradlew
           ktlintCheck
           detekt
           :core:domain:test
           :core:domain:koverVerify
-          :app:testGithubDebugUnitTest
-          :app:testPlayDebugUnitTest
-          :app:lintGithubDebug
-          :app:assembleGithubDebug
-          :app:bundlePlayRelease
-          --no-daemon
+          :app:testDebugUnitTest
+          :app:lintDebug
+          :app:bundleRelease
+          --console=plain -q --no-daemon
 
       - name: Verify Google Play Manifest Policy & R8 Mapping Compliance
         run: |
-          PLAY_MANIFEST="app/build/intermediates/merged_manifest/playRelease/processPlayReleaseMainManifest/AndroidManifest.xml"
-          test -f "$PLAY_MANIFEST"
-          if grep -q "REQUEST_INSTALL_PACKAGES" "$PLAY_MANIFEST"; then
-            echo "ERROR: play flavor manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
+          RELEASE_MANIFEST="app/build/intermediates/merged_manifest/release/processReleaseMainManifest/AndroidManifest.xml"
+          test -f "$RELEASE_MANIFEST"
+          if grep -q "REQUEST_INSTALL_PACKAGES" "$RELEASE_MANIFEST"; then
+            echo "ERROR: Release manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
             exit 1
           fi
-          if grep -q "FileProvider" "$PLAY_MANIFEST"; then
-            echo "ERROR: play flavor manifest must NOT include APK FileProvider!" >&2
+          if grep -q "FileProvider" "$RELEASE_MANIFEST"; then
+            echo "ERROR: Release manifest must NOT include APK FileProvider!" >&2
             exit 1
           fi
-          MAPPING_FILE="app/build/outputs/mapping/playRelease/mapping.txt"
+          MAPPING_FILE="app/build/outputs/mapping/release/mapping.txt"
           test -s "$MAPPING_FILE"
-          echo "Verified: playRelease excludes REQUEST_INSTALL_PACKAGES & FileProvider, and generated R8 mapping.txt."
+          echo "Verified: release manifest excludes REQUEST_INSTALL_PACKAGES & FileProvider, and generated R8 mapping.txt."

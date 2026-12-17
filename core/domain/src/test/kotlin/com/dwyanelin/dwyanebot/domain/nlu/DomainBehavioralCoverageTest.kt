@@ -11,7 +11,6 @@ import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.SafetyRiskLevel
 import com.dwyanelin.dwyanebot.domain.model.UiAutomationTask
 import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
-import com.dwyanelin.dwyanebot.domain.update.AppUpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -286,36 +285,6 @@ class DomainBehavioralCoverageTest {
         assertEquals(0, igDirectDraft.maxBackRecoveries)
         assertEquals("我快到了", igDirectDraft.steps[1].textPayload)
         assertTrue(igDirectDraft.steps.none { it.stepId.contains("send") })
-    }
-
-    @Test
-    fun appUpdateChecker_coversMalformedFallbackAndRedirectBranches() {
-        assertNull(AppUpdateChecker.parseGitHubReleaseJson("not-json", "2.1.0"))
-        assertNull(AppUpdateChecker.parseGitHubReleaseJson("""{"body":"hi"}""", "2.1.0"))
-        assertNull(
-            AppUpdateChecker.parseGitHubReleaseJson(
-                """{"tag_name":"v2.2.0","assets":[{"name":"SHA256SUMS.txt","browser_download_url":"https://x/s"}]}""",
-                "2.1.0"
-            )
-        )
-
-        val fallbackApk = AppUpdateChecker.parseGitHubReleaseJson(
-            """{"tag_name":"V2.2.0","body":"notes","assets":[{"name":"custom-release.apk","browser_download_url":"https://x/a.apk"}]}""",
-            "2.1.0"
-        )
-        assertNotNull(fallbackApk)
-        assertEquals("2.2.0", fallbackApk!!.latestVersion)
-        assertTrue(fallbackApk.isNewerThanCurrent)
-
-        assertNull(AppUpdateChecker.parseRedirectLocationUrl("https://github.com/dwyanelin/dwyane-bot/releases", "2.1.0"))
-        val redirect = AppUpdateChecker.parseRedirectLocationUrl(
-            "https://github.com/dwyanelin/dwyane-bot/releases/tag/v2.2.0",
-            "2.2.0"
-        )
-        assertNotNull(redirect)
-        assertFalse(redirect!!.isNewerThanCurrent)
-        assertTrue(AppUpdateChecker.isNewerVersion("2.1.0-debug", "v2.2"))
-        assertFalse(AppUpdateChecker.isNewerVersion("2.2.0", "v2.1.9"))
     }
 
     @Test
