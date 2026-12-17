@@ -3,11 +3,12 @@ package com.dwyanelin.dwyanebot.service
 import android.content.Context
 import android.provider.Settings
 import android.speech.tts.TextToSpeech
-import com.dwyanelin.dwyanebot.BuildConfig
-import com.dwyanelin.dwyanebot.data.AppUpdateManager
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.data.InstalledAppsProvider
 import com.dwyanelin.dwyanebot.data.NotionClient
+import com.dwyanelin.dwyanebot.data.PlatformAppUpdater
 import com.dwyanelin.dwyanebot.data.PreferencesRepository
 import com.dwyanelin.dwyanebot.data.WebhookClient
 import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
@@ -49,7 +50,6 @@ object AssistantRuntimeBus {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var confirmationJob: Job? = null
-    private var lastUpdateCheckEpochMs = 0L
 
     private val _status = MutableStateFlow(AssistantStatus.IDLE)
     val status: StateFlow<AssistantStatus> = _status.asStateFlow()
@@ -276,76 +276,44 @@ object AssistantRuntimeBus {
     }
 
     fun checkForAppUpdate(silent: Boolean = false, force: Boolean = !silent) {
-        if (!BuildConfig.ENABLE_IN_APP_APK_INSTALL) {
-            if (!silent) {
-                _updateState.value = _updateState.value.copy(
-                    statusMessage = "此版本透過 Google Play 商店自動管理更新 (v${BuildConfig.VERSION_NAME})"
-                )
-            }
-            return
-        }
-        if (_updateState.value.isChecking || _updateState.value.downloadProgress != null) return
-        val now = System.currentTimeMillis()
-        if (!force && now - lastUpdateCheckEpochMs < 60_000L) return
-        lastUpdateCheckEpochMs = now
-        scope.launch {
-            _updateState.value = _updateState.value.copy(
-                isChecking = true,
-                statusMessage = if (silent) {
-                    _updateState.value.statusMessage
-                } else {
-                    "正在連線 GitHub 檢查最新版本…"
-                }
-            )
-            val info = AppUpdateManager.checkLatestRelease(BuildConfig.VERSION_NAME)
-            val msg = when {
-                info == null && !silent -> "目前無法連線檢查更新，請稍後再試"
-                info != null && info.isNewerThanCurrent ->
-                    "發現新版本 v${info.latestVersion}，點擊即可一鍵下載更新"
-                info != null && !silent -> "目前已是最新版本 (v${BuildConfig.VERSION_NAME})"
-                else -> _updateState.value.statusMessage
-            }
-            _updateState.value = _updateState.value.copy(
-                isChecking = false,
-                availableUpdate = if (info?.isNewerThanCurrent == true) info else null,
-                statusMessage = msg
-            )
-        }
+        PlatformAppUpdater.checkForUpdate(
+            context = appContext,
+            scope = scope,
+            silent = silent,
+            force = force,
+            currentState = { _updateState.value },
+            updateState = { _updateState.value = it }
+        )
     }
 
-    fun downloadAndInstallUpdate() {
-        if (!BuildConfig.ENABLE_IN_APP_APK_INSTALL) return
-        val update = _updateState.value.availableUpdate ?: return
-        if (_updateState.value.downloadProgress != null) return
-        scope.launch {
-            _updateState.value = _updateState.value.copy(
-                downloadProgress = 0,
-                statusMessage = "正在下載 v${update.latestVersion} 更新檔…"
-            )
-            val file = AppUpdateManager.downloadApkToCache(
-                context = appContext,
-                downloadUrl = update.apkDownloadUrl,
-                onProgress = { pct ->
-                    _updateState.value = _updateState.value.copy(downloadProgress = pct)
-                }
-            )
-            if (file == null) {
-                _updateState.value = _updateState.value.copy(
-                    downloadProgress = null,
-                    statusMessage = "下載失敗，請確認網路連線後重試"
-                )
-                return@launch
-            }
-            val started = AppUpdateManager.installDownloadedApk(appContext, file)
-            _updateState.value = _updateState.value.copy(
-                downloadProgress = null,
-                statusMessage = if (started) {
-                    "已開啟系統安裝視窗，請點擊「更新」完成升級"
-                } else {
-                    "請先允許「安裝未知應用程式」權限，返回後再點一次更新"
-                }
-            )
-        }
+    fun downloadAndInstallUpdate(launcher: ActivityResultLauncher<IntentSenderRequest>? = null) {
+        PlatformAppUpdater.triggerOrCompleteUpdate(
+            context = appContext,
+            scope = scope,
+            launcher = launcher,
+            currentState = { _updateState.value },
+            updateState = { _updateState.value = it }
+        )
+    }
+
+    fun onUpdateHostResume() {
+        PlatformAppUpdater.onHostResume(
+            context = appContext,
+            currentState = { _updateState.value },
+            updateState = { _updateState.value = it }
+        )
+    }
+
+    fun onUpdateHostDestroy() {
+        PlatformAppUpdater.onHostDestroy()
+    }
+
+    fun onUpdateFlowResult(resultCode: Int) {
+        PlatformAppUpdater.onUpdateFlowResult(
+            resultCode = resultCode,
+            currentState = { _updateState.value },
+            updateState = { _updateState.value = it }
+        )
     }
 
     fun updateStandbyState(active: Boolean) {

@@ -47,7 +47,7 @@ jobs:
           chmod +x ./gradlew
           ./gradlew ktlintCheck detekt :core:domain:test :core:domain:koverVerify :app:testGithubDebugUnitTest :app:testPlayDebugUnitTest :app:assembleGithubRelease :app:bundlePlayRelease --no-daemon
 
-      - name: Verify Google Play Manifest Policy Compliance
+      - name: Verify Google Play Manifest Policy, R8 Mapping & AAB Signature
         run: |
           PLAY_MANIFEST="app/build/intermediates/merged_manifest/playRelease/processPlayReleaseMainManifest/AndroidManifest.xml"
           test -f "$PLAY_MANIFEST"
@@ -55,32 +55,54 @@ jobs:
             echo "ERROR: playRelease manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
             exit 1
           fi
+          if grep -q "FileProvider" "$PLAY_MANIFEST"; then
+            echo "ERROR: playRelease manifest must NOT include APK FileProvider!" >&2
+            exit 1
+          fi
+          MAPPING_FILE="app/build/outputs/mapping/playRelease/mapping.txt"
+          test -s "$MAPPING_FILE"
+          AAB_SRC=$(find app/build/outputs/bundle/playRelease -name "*.aab" | head -n 1)
+          test -f "$AAB_SRC"
+          jarsigner -verify "$AAB_SRC"
 
-      - name: Upload Signed Google Play AAB Artifact
+      - name: Publish Signed Play AAB to Google Play Internal Testing
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.dwyanelin.dwyanebot
+          releaseFiles: app/build/outputs/bundle/playRelease/*.aab
+          mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
+          track: internal
+          status: completed
+
+      - name: Upload Signed Google Play AAB & Mapping Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-play-release-aab-v2.4.2
-          path: app/build/outputs/bundle/playRelease/*.aab
+          name: dwyane-bot-play-release-aab-v2.5.0
+          path: |
+            app/build/outputs/bundle/playRelease/*.aab
+            app/build/outputs/mapping/playRelease/mapping.txt
           retention-days: 30
 
       - name: Prepare & Verify Signed GitHub APK Artifacts
         run: |
           APK_SRC=$(find app/build/outputs/apk/github/release -name "*.apk" | head -n 1)
           cp "$APK_SRC" dwyane-bot.apk
-          cp "$APK_SRC" dwyane-bot-v2.4.2.apk
-          sha256sum dwyane-bot.apk dwyane-bot-v2.4.2.apk > SHA256SUMS.txt
+          cp "$APK_SRC" dwyane-bot-v2.5.0.apk
+          sha256sum dwyane-bot.apk dwyane-bot-v2.5.0.apk > SHA256SUMS.txt
           APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name "apksigner" | sort -V | tail -n 1)
           "$APKSIGNER" verify --verbose dwyane-bot.apk
 
-      - name: Publish Signed APK to GitHub Release v2.4.2
+      - name: Publish Signed APK to GitHub Release v2.5.0
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          NOTES="## Dwyane Bot v2.4.2 — 未命中指令保持靜默（不再誤觸 Google 搜尋）
+          NOTES="## Dwyane Bot v2.5.0 — Google Play 內部測試全自動發布與 Play In-App Updates
 
-          ### 本次 v2.4.2 行為優化
-          - **未命中任何指令時徹底保持靜默（\`NO_OP\`）**：不論是本地 NLU、多指令拆句或選配的 Gemini 語意備援，當語音內容不是明確可執行指令（例如日常閒聊、背景雜音或誤收音）時，**不再自動跳出 Google 搜尋、也不會播報 TTS 或寫入噪音紀錄**，直接安靜回到待命狀態。
-          - **明確搜尋指令維持不變**：明確說出 \`「查一下…」\`、\`「搜尋…」\`、\`「Google …」\` 時仍正常執行 Google 搜尋。
+          ### 本次 v2.5.0 發行與架構升級
+          - **Google Play 專屬 In-App Updates API（\`play\` Flavor）**：整合官方 \`com.google.android.play:app-update:2.1.0\`（\`AppUpdateType.FLEXIBLE\` 背景下載更新與完成重啟提示），完全抽離自建 APK 下載器、\`FileProvider\` 與 \`REQUEST_INSTALL_PACKAGES\`，並對非 Play 安裝來源提供友善提示。
+          - **GitHub Actions 自動發布至 Google Play 內部測試**：合併 \`main\` 後自動以 \`jarsigner -verify\` 驗簽並將簽章 \`.aab\` 與 R8 \`mapping.txt\` 推送至 Google Play \`internal\` 軌道；\`github\` Flavor 則維持原有一鍵 APK 更新體驗。
+          - **中英文雙語隱私權政策頁**：公開託管於 GitHub Pages（\`https://dwyanelin.github.io/dwyane-bot/privacy-policy.html\`）。
 
           ### Android 一鍵下載
           - 直接下載下方 \`dwyane-bot.apk\`，或於 App 內一鍵自動更新。
@@ -90,12 +112,12 @@ jobs:
           $(cat SHA256SUMS.txt)
           \`\`\`"
 
-          if gh release view v2.4.2 >/dev/null 2>&1; then
-            gh release upload v2.4.2 dwyane-bot.apk dwyane-bot-v2.4.2.apk SHA256SUMS.txt --clobber
-            gh release edit v2.4.2 --notes "$NOTES" --latest
+          if gh release view v2.5.0 >/dev/null 2>&1; then
+            gh release upload v2.5.0 dwyane-bot.apk dwyane-bot-v2.5.0.apk SHA256SUMS.txt --clobber
+            gh release edit v2.5.0 --notes "$NOTES" --latest
           else
-            gh release create v2.4.2 dwyane-bot.apk dwyane-bot-v2.4.2.apk SHA256SUMS.txt \
-              --title "Dwyane Bot v2.4.2 (Silent No-Op for Unrecognized Speech)" \
+            gh release create v2.5.0 dwyane-bot.apk dwyane-bot-v2.5.0.apk SHA256SUMS.txt \
+              --title "Dwyane Bot v2.5.0 (Google Play Internal Testing CD & Play In-App Updates)" \
               --notes "$NOTES" \
               --latest
           fi

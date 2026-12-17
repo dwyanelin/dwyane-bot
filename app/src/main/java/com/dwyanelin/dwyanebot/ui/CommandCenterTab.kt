@@ -60,6 +60,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
 import com.dwyanelin.dwyanebot.domain.model.ListeningMode
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
@@ -101,10 +102,11 @@ fun CommandCenterTab(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         val availableUpdate = uiState.updateState.availableUpdate
-        if (availableUpdate != null) {
+        if (availableUpdate != null || uiState.updateState.isReadyToInstall) {
             UpdateAvailableBanner(
-                latestVersion = availableUpdate.latestVersion,
+                latestVersion = availableUpdate?.latestVersion ?: uiState.updateState.currentVersion,
                 downloadProgress = uiState.updateState.downloadProgress,
+                isReadyToInstall = uiState.updateState.isReadyToInstall,
                 statusMessage = uiState.updateState.statusMessage,
                 onInstallUpdate = onInstallUpdate
             )
@@ -191,7 +193,13 @@ fun CommandCenterTab(
 }
 
 @Composable
-private fun UpdateAvailableBanner(latestVersion: String, downloadProgress: Int?, statusMessage: String?, onInstallUpdate: () -> Unit) {
+private fun UpdateAvailableBanner(
+    latestVersion: String,
+    downloadProgress: Int?,
+    isReadyToInstall: Boolean,
+    statusMessage: String?,
+    onInstallUpdate: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -201,7 +209,11 @@ private fun UpdateAvailableBanner(latestVersion: String, downloadProgress: Int?,
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
-                text = "發現新版 Dwyane Bot v$latestVersion",
+                text = if (isReadyToInstall) {
+                    "新版更新已下載就緒"
+                } else {
+                    "發現新版 Dwyane Bot ($latestVersion)"
+                },
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
             )
@@ -227,7 +239,13 @@ private fun UpdateAvailableBanner(latestVersion: String, downloadProgress: Int?,
                 )
             } else {
                 Button(onClick = onInstallUpdate) {
-                    Text("一鍵下載並更新")
+                    Text(
+                        when {
+                            isReadyToInstall -> "重新啟動並完成更新"
+                            BuildConfig.ENABLE_IN_APP_APK_INSTALL -> "一鍵下載並更新"
+                            else -> "透過 Google Play 更新"
+                        }
+                    )
                 }
             }
         }

@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dwyane Bot 隱私權政策 / Privacy Policy</title>
+  <style>
+    :root {
+      color-scheme: dark light;
+      --bg: #0b1120;
+      --card: #111827;
+      --border: #1f2937;
+      --text: #e5e7eb;
+      --muted: #9ca3af;
+      --accent: #38bdf8;
+    }
+    @media (prefers-color-scheme: light) {
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --border: #e2e8f0;
+        --text: #0f172a;
+        --muted: #475569;
+        --accent: #0284c7;
+      }
+    }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Noto Sans TC", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+    }
+    main {
+      max-width: 820px;
+      margin: 0 auto;
+      padding: 32px 20px 64px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 28px;
+      margin-bottom: 24px;
+    }
+    h1 { margin-top: 0; font-size: 1.8rem; }
+    h2 { font-size: 1.25rem; color: var(--accent); margin-top: 24px; }
+    .meta { color: var(--muted); font-size: 0.9rem; margin-bottom: 20px; }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 8px; }
+    a { color: var(--accent); }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.9em;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <section class="card">
+      <h1>Dwyane Bot 隱私權政策</h1>
+      <p class="meta">最後更新日期：2026-12-17 ｜ 套件名稱：<code>com.dwyanelin.dwyanebot</code></p>
+      <p>
+        Dwyane Bot 是一款「零帳號、零廣告、零第三方追蹤伺服器」的隨身語音指令助理應用程式。我們採行 Privacy-by-Design 原則，盡可能於您的裝置本機完成所有語音指令解析與操作。
+      </p>
+
+      <h2>1. 我們不會蒐集的資料</h2>
+      <ul>
+        <li>我們<strong>不設有任何開發者後端伺服器</strong>，不會蒐集、上傳、出售或分享您的個人身分、語音歷史、聯絡人別名或使用行為分析。</li>
+        <li>本應用程式無需登入帳號，也不含任何第三方廣告 SDK 或追蹤分析工具。</li>
+      </ul>
+
+      <h2>2. 權限與資料使用說明</h2>
+      <ul>
+        <li><strong>麥克風（<code>RECORD_AUDIO</code> / <code>FOREGROUND_SERVICE_MICROPHONE</code>）</strong>：僅在您主動開啟語音待命或單次聆聽時收音。預設透過 Android 系統內建語音辨識（<code>Google SpeechRecognizer</code>）處理；若您自行於設定頁填入個人 Google Gemini API 金鑰，音訊片段或指令文字將由裝置端透過 TLS 1.3 直接傳送至 Google Gemini API 進行辨識，不經過開發者伺服器。</li>
+        <li><strong>已安裝應用程式查詢（<code>QUERY_ALL_PACKAGES</code>）</strong>：僅於本機掃描啟動器應用程式名稱，用於語音啟動對應 App 與預設影音 App 路由，絕不上傳至網路。</li>
+        <li><strong>選配之無障礙服務（<code>DwyaneAccessibilityService</code>）</strong>：預設關閉，僅在您手動啟用且主動下達對應語音指令時，於本機執行確定性介面輔助操作（例如開啟搜尋欄、填入文字草稿）。畫面內容絕不上傳至雲端；若使用除錯元件擷取功能，超過 24 字元的文字內容會先去敏遮罩後才複製至本機剪貼簿。</li>
+        <li><strong>選配之外部整合（Notion / 自訂 Webhook）</strong>：僅當您主動設定個人 Notion Integration Token 或自訂 Webhook 網址並下達相關語音指令時，才會將該次指令內容直接傳送至您指定的端點。</li>
+      </ul>
+
+      <h2>3. 機密金鑰與本機資料保護</h2>
+      <ul>
+        <li>您所輸入的 Gemini API 金鑰、Notion Token 與 Webhook 憑證皆使用 Android Keystore 硬體加密（<code>EncryptedSharedPreferences</code> / AES-256-GCM）儲存於裝置本機。</li>
+        <li>您可隨時於應用程式設定頁一鍵移除金鑰、清除指令紀錄，或透過移除應用程式徹底刪除所有本機資料。</li>
+      </ul>
+
+      <h2>4. 聯絡方式</h2>
+      <p>
+        若您對本隱私權政策有任何疑問，請聯繫開發者：
+        <a href="mailto:dw3lin@gmail.com">dw3lin@gmail.com</a>，或造訪專案原始碼儲存庫
+        <a href="https://github.com/dwyanelin/dwyane-bot">github.com/dwyanelin/dwyane-bot</a>。
+      </p>
+    </section>
+
+    <section class="card" lang="en">
+      <h1>Dwyane Bot Privacy Policy</h1>
+      <p class="meta">Last Updated: 2026-12-17 | Package: <code>com.dwyanelin.dwyanebot</code></p>
+      <p>
+        Dwyane Bot is a zero-login, ad-free Android voice command assistant built with Privacy-by-Design. All deterministic command parsing, macro routing, and optional accessibility workflows run locally on your device.
+      </p>
+
+      <h2>1. Data We Do Not Collect</h2>
+      <ul>
+        <li>We operate <strong>no developer backend or telemetry server</strong>. We never collect, store, sell, or share your identity, voice transcripts, command history, or analytics.</li>
+        <li>The app requires no account registration and contains zero third-party advertising or tracking SDKs.</li>
+      </ul>
+
+      <h2>2. Permissions &amp; On-Device Processing</h2>
+      <ul>
+        <li><strong>Microphone (<code>RECORD_AUDIO</code> / <code>FOREGROUND_SERVICE_MICROPHONE</code>)</strong>: Used solely while voice standby or single-shot listening is active. By default, speech recognition uses Android's built-in <code>Google SpeechRecognizer</code>. Only if you voluntarily configure your own Google Gemini API key are audio clips or complex prompts sent directly from your device over TLS 1.3 to Google's Gemini API.</li>
+        <li><strong>Installed Apps (<code>QUERY_ALL_PACKAGES</code>)</strong>: Used strictly on-device to resolve spoken app launch names and preferred media apps; never transmitted off-device.</li>
+        <li><strong>Optional Accessibility Service (<code>DwyaneAccessibilityService</code>)</strong>: Disabled by default and strictly opt-in. Runs deterministic on-device UI assistance steps (such as filling search boxes or message drafts) only upon explicit user voice commands. Screen contents never leave your device, and diagnostic UI snapshots redact text nodes longer than 24 characters before copying to your local clipboard.</li>
+        <li><strong>Optional User-Configured Integrations (Notion / Webhooks)</strong>: Data is sent directly to Notion's official API or your chosen webhook endpoint only when you configure credentials and trigger a matching command.</li>
+      </ul>
+
+      <h2>3. Local Security &amp; Data Deletion</h2>
+      <ul>
+        <li>User-provided API keys and tokens are encrypted at rest on your device using Android Keystore (<code>EncryptedSharedPreferences</code>, AES-256-GCM).</li>
+        <li>You may delete stored credentials or command history at any time in Settings, or uninstall the app to remove all local data permanently.</li>
+      </ul>
+
+      <h2>4. Contact</h2>
+      <p>
+        For privacy inquiries, please contact the developer at
+        <a href="mailto:dw3lin@gmail.com">dw3lin@gmail.com</a> or visit
+        <a href="https://github.com/dwyanelin/dwyane-bot">github.com/dwyanelin/dwyane-bot</a>.
+      </p>
+    </section>
+  </main>
+</body>
+</html>
