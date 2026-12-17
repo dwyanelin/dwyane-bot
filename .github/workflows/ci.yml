@@ -44,7 +44,7 @@ jobs:
           :app:bundlePlayRelease
           --no-daemon
 
-      - name: Verify Google Play Manifest Policy Compliance
+      - name: Verify Google Play Manifest Policy & R8 Mapping Compliance
         run: |
           PLAY_MANIFEST="app/build/intermediates/merged_manifest/playRelease/processPlayReleaseMainManifest/AndroidManifest.xml"
           test -f "$PLAY_MANIFEST"
@@ -52,4 +52,10 @@ jobs:
             echo "ERROR: play flavor manifest must NOT include REQUEST_INSTALL_PACKAGES!" >&2
             exit 1
           fi
-          echo "Verified: playRelease merged manifest excludes REQUEST_INSTALL_PACKAGES."
+          if grep -q "FileProvider" "$PLAY_MANIFEST"; then
+            echo "ERROR: play flavor manifest must NOT include APK FileProvider!" >&2
+            exit 1
+          fi
+          MAPPING_FILE="app/build/outputs/mapping/playRelease/mapping.txt"
+          test -s "$MAPPING_FILE"
+          echo "Verified: playRelease excludes REQUEST_INSTALL_PACKAGES & FileProvider, and generated R8 mapping.txt."
