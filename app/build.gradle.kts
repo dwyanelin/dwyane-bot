@@ -7,12 +7,12 @@ plugins {
 
 android {
     namespace = "com.dwyanelin.dwyanebot"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.dwyanelin.dwyanebot"
         minSdk = 28
-        targetSdk = 35
+        targetSdk = 36
         versionCode = 250
         versionName = "2.5.0"
 

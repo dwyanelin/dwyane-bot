@@ -65,6 +65,15 @@ jobs:
           test -f "$AAB_SRC"
           jarsigner -verify "$AAB_SRC"
 
+      - name: Upload Signed Google Play AAB & Mapping Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dwyane-bot-play-release-aab-v2.5.0
+          path: |
+            app/build/outputs/bundle/playRelease/*.aab
+            app/build/outputs/mapping/playRelease/mapping.txt
+          retention-days: 30
+
       - name: Publish Signed Play AAB to Google Play Internal Testing
         uses: r0adkll/upload-google-play@v1
         with:
@@ -74,15 +83,6 @@ jobs:
           mappingFile: app/build/outputs/mapping/playRelease/mapping.txt
           track: internal
           status: completed
-
-      - name: Upload Signed Google Play AAB & Mapping Artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: dwyane-bot-play-release-aab-v2.5.0
-          path: |
-            app/build/outputs/bundle/playRelease/*.aab
-            app/build/outputs/mapping/playRelease/mapping.txt
-          retention-days: 30
 
       - name: Prepare & Verify Signed GitHub APK Artifacts
         run: |
