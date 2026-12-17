@@ -60,7 +60,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
 import com.dwyanelin.dwyanebot.domain.model.ListeningMode
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
@@ -240,10 +239,10 @@ private fun UpdateAvailableBanner(
             } else {
                 Button(onClick = onInstallUpdate) {
                     Text(
-                        when {
-                            isReadyToInstall -> "重新啟動並完成更新"
-                            BuildConfig.ENABLE_IN_APP_APK_INSTALL -> "一鍵下載並更新"
-                            else -> "透過 Google Play 更新"
+                        if (isReadyToInstall) {
+                            "重新啟動並完成更新"
+                        } else {
+                            "透過 Google Play 更新"
                         }
                     )
                 }

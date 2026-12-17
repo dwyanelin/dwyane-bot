@@ -5,6 +5,16 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization")
 }
 
+val resolvedVersionCode: Int =
+    (project.findProperty("versionCode")?.toString() ?: System.getenv("DWYANE_VERSION_CODE"))
+        ?.toIntOrNull()
+        ?: 251
+
+val resolvedVersionName: String =
+    (project.findProperty("versionName")?.toString() ?: System.getenv("DWYANE_VERSION_NAME"))
+        ?.takeIf { it.isNotBlank() }
+        ?: "2.5.$resolvedVersionCode"
+
 android {
     namespace = "com.dwyanelin.dwyanebot"
     compileSdk = 36
@@ -13,24 +23,12 @@ android {
         applicationId = "com.dwyanelin.dwyanebot"
         minSdk = 28
         targetSdk = 36
-        versionCode = 250
-        versionName = "2.5.0"
+        versionCode = resolvedVersionCode
+        versionName = resolvedVersionName
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
             useSupportLibrary = true
-        }
-    }
-
-    flavorDimensions += "distribution"
-    productFlavors {
-        create("github") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_IN_APP_APK_INSTALL", "true")
-        }
-        create("play") {
-            dimension = "distribution"
-            buildConfigField("boolean", "ENABLE_IN_APP_APK_INSTALL", "false")
         }
     }
 
@@ -103,6 +101,7 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.8.7")
     implementation("androidx.activity:activity-compose:1.9.3")
+    implementation("androidx.fragment:fragment-ktx:1.8.5")
 
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
@@ -114,8 +113,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.7.3")
 
-    "playImplementation"("com.google.android.play:app-update:2.1.0")
-    "playImplementation"("com.google.android.play:app-update-ktx:2.1.0")
+    implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.android.play:app-update-ktx:2.1.0")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.9.0")
