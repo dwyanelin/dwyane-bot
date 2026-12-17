@@ -54,6 +54,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
+import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
@@ -278,8 +279,11 @@ private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstall
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = updateState.statusMessage
-                    ?: "每次切回前景自動偵測 GitHub 最新版本，也可隨時點下方按鈕手動檢查。",
+                text = updateState.statusMessage ?: if (BuildConfig.ENABLE_IN_APP_APK_INSTALL) {
+                    "每次切回前景自動偵測 GitHub 最新版本，也可隨時點下方按鈕手動檢查。"
+                } else {
+                    "透過 Google Play 應用程式內更新自動檢查新版本，也可點下方按鈕手動檢查。"
+                },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -301,8 +305,12 @@ private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstall
                     Text(
                         when {
                             updateState.isChecking -> "檢查中…"
-                            hasNew -> "立即下載並安裝 v${updateState.availableUpdate?.latestVersion}"
-                            else -> "檢查 GitHub 最新版本"
+                            updateState.isReadyToInstall -> "重新啟動並完成更新"
+                            hasNew && BuildConfig.ENABLE_IN_APP_APK_INSTALL ->
+                                "立即下載並安裝 v${updateState.availableUpdate?.latestVersion}"
+                            hasNew -> "透過 Google Play 背景更新"
+                            BuildConfig.ENABLE_IN_APP_APK_INSTALL -> "檢查 GitHub 最新版本"
+                            else -> "檢查 Google Play 更新"
                         }
                     )
                 }

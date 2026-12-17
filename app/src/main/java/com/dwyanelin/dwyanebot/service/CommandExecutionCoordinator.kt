@@ -23,6 +23,7 @@ data class AppUpdateUiState(
     val availableUpdate: AppUpdateInfo? = null,
     val isChecking: Boolean = false,
     val downloadProgress: Int? = null,
+    val isReadyToInstall: Boolean = false,
     val statusMessage: String? = null
 )
 

@@ -11,6 +11,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.ActivityResultLauncher
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -54,6 +56,11 @@ import com.dwyanelin.dwyanebot.ui.theme.DwyaneBotTheme
 
 class MainActivity : ComponentActivity() {
 
+    val playUpdateLauncher: ActivityResultLauncher<IntentSenderRequest> =
+        registerForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { result ->
+            AssistantRuntimeBus.onUpdateFlowResult(result.resultCode)
+        }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureLockScreenBehavior()
@@ -74,7 +81,13 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
+        AssistantRuntimeBus.onUpdateHostResume()
         AssistantRuntimeBus.checkForAppUpdate(silent = true, force = false)
+    }
+
+    override fun onDestroy() {
+        AssistantRuntimeBus.onUpdateHostDestroy()
+        super.onDestroy()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -214,7 +227,9 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                     onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
                     onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
                     onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() },
-                    onInstallUpdate = { AssistantRuntimeBus.downloadAndInstallUpdate() }
+                    onInstallUpdate = {
+                        AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
+                    }
                 )
                 1 -> MacrosAndAppsTab(
                     macros = macros,
@@ -309,8 +324,8 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
             },
             onCheckOrInstallUpdate = {
-                if (uiState.updateState.availableUpdate != null) {
-                    AssistantRuntimeBus.downloadAndInstallUpdate()
+                if (uiState.updateState.availableUpdate != null || uiState.updateState.isReadyToInstall) {
+                    AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
                 } else {
                     AssistantRuntimeBus.checkForAppUpdate(silent = false)
                 }
