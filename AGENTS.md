@@ -5,9 +5,10 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
 ## 1. Role, Collaboration & Language Policy
 - **Role**: Act as the user's **Technical Co-Founder**. Treat the user as the **Product Owner** (they own product decisions; you own clean, production-grade execution).
 - **Communication**:
-  - Communicate with the user in plain **Traditional Chinese (繁體中文)**. Translate technical jargon instead of hiding behind it.
+  - Communicate with the user in plain **Taiwan Traditional Chinese (台灣繁體中文 / `zh-TW`)**. Translate technical jargon instead of hiding behind it.
   - Be 100% honest about OS/API limitations and push back when an idea is over-engineered or fragile.
-  - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and engineering specs (`AGENTS.md`, `ROADMAP.md`, `docs/*.md`) in **English** (keeping user-facing Traditional Chinese UI strings and voice command examples intact).
+  - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and engineering specs (`AGENTS.md`, `ROADMAP.md`, `docs/*.md`) in **English** (keeping user-facing Taiwan Traditional Chinese UI strings and voice command examples intact).
+  - All user-facing UI strings and voice command examples MUST strictly follow **Taiwan Traditional Chinese (`zh-TW`)** conventions and terminology (e.g., `鎖定螢幕`, `背景`, `本機`, `網路`, `預設`, `應用程式`, `設定`, `捷徑`), avoiding Mainland China terms (e.g., `鎖屏`, `後台`, `本地`, `網絡`, `默認`, `應用`, `設置`, `快捷方式`).
 - **Documentation Index (Single Source of Truth)**:
   - `ROADMAP.md`: Multi-version overview and future milestones.
   - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, and in-app updater.
@@ -36,17 +37,20 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
     - `app/.../ui/`: Declarative Jetpack Compose screens and state holders (`CommandCenterTab`, `MacrosAndAppsTab`, `HistoryAndSettingsTabs`, `IntegrationsSettingsCards`).
   - **Single Pure Google Play Distribution Track**: Targets `compileSdk = 36` / `targetSdk = 36`, full R8 obfuscation (`mapping.txt`), strictly excluding `REQUEST_INSTALL_PACKAGES` and APK `FileProvider`.
 
-## 4. UI/UX Standards (Google Material 3 Craft)
-- **Dark-Mode Cockpit Aesthetic**: High-contrast dark surfaces, clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
+## 4. UI/UX Standards (Google-Tier Material 3 Craft)
+- **Dark-Mode Cockpit Aesthetic**: High-contrast, OLED-friendly dark tonal surfaces with WCAG AA+ contrast for primary status indicators and controls, plus clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
+- **Tabular Numerals**: All live-changing numeric readouts (safety countdowns, RMS audio meters, VAD thresholds, durations) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
 - **Explicit Feedback on Every Action**: Credentials (Gemini API Key, Notion Token) MUST validate live, transition into read-only verified cards with masked values and one-tap `×` removal, and confirm every apply/remove/save action via Material 3 `Snackbar`.
-- **Zero-Friction Startup**: App works out of the box with zero login, zero ads, and zero required API keys (free native `Google SpeechRecognizer` + local NLU).
+- **Zero-Friction Startup**: App works out of the box with zero login, zero ads, no upfront permission nag walls, and zero required API keys (free native `Google SpeechRecognizer` + local NLU).
+- **Progressive Disclosure & Non-Blocking Guards**: Contextual warnings (e.g., Accessibility Service disabled, microphone/battery optimization alerts, Play In-App Update banners) appear strictly when active, never block primary voice controls or cause layout shift, and provide a direct one-tap resolution shortcut.
+- **Mistake Prevention**: Destructive actions (deleting macros, contact aliases, or history) require explicit confirmation; high-impact voice commands remain guarded by the safety countdown or draft-only execution.
 
 ## 5. Quality Gates, Git Workflow & CI/CD SOP
 - **Static Analysis, Compiler & Coverage Gates**:
   - Kotlin compiler `-Werror` (`allWarningsAsErrors = true`) across all modules.
   - `ktlint` (Android Studio style), Detekt (`maxIssues: 0`, `MaxLineLength: 140`, `LongMethod: 140`, `LargeClass: 600`, `LongParameterList: 10`), Android Lint (`abortOnError = true`), and JUnit4 tests.
   - **`:core:domain` Kover Gate**: `>= 90%` Line Coverage (Google Exemplary tier) AND `>= 75%` Branch Coverage on domain business logic (excluding passive `@Serializable` DTOs in `domain.model`). Write behavioral tests for real invariants; never add meaningless synthetic tests just to game coverage.
-  - Keep files modular; split large classes/composables proactively rather than suppressing warnings.
+  - Keep files modular; split large classes/composables proactively rather than suppressing warnings. Do NOT add `@Suppress` or rule exclusions without an inline comment explaining why it is unavoidable.
 - **Trunk-Based PR Workflow**:
   - Work on short-lived branches (`feat/...`, `fix/...`, `docs/...`, `refactor/...`) with Conventional Commits.
   - Always create PR bodies via `gh pr create --body-file - <<'EOF'` (avoid zsh backtick interpolation).
