@@ -28,7 +28,7 @@ High-level version plan for **Dwyane Bot**. Detailed behavioral contracts, domai
   - One-tap 5-second privacy-redacted UI tree snapshot tool for rapid selector alignment after third-party app UI updates.
 
 ## v2.2.0 — Google-Standard Architecture, Guardrails & Play Distribution Flavors (Shipped)
-- **Architecture**: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
+- **Architecture**: [AGENTS.md (Section 3)](AGENTS.md#3-tech-stack--architecture-native-android)
 - **Focus**:
   - Flattened pure Native Android project to repository root (retiring the legacy `android/` subfolder).
   - Extracted zero-Android-dependency pure JVM module `:core:domain` (models, NLU, VAD, SemVer updater, Accessibility recipes) for millisecond test runs and strict architectural boundaries.
