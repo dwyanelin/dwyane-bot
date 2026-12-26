@@ -14,7 +14,7 @@ flowchart TD
     NLU --> Conf{"Confidence >= 0.80\nor Offline?"}
     Conf -- Yes --> Safety
     Conf -- "Low Confidence +\nGemini Key" --> GeminiNLU["Gemini Text NLU\n(gemini-3.5-flash-lite JSON Mode)"]
-    GeminiNLU --> Safety{"SafetyGatePolicy\n(Call / IG / LINE?)"}
+    GeminiNLU --> Safety{"SafetyGatePolicy\n(Call / High-Impact?)"}
     Safety -- "Safe" --> Coord["CommandExecutionCoordinator"]
     Safety -- "High Impact" --> Gate["3s Cancellable Voice/Touch Countdown"]
     Gate --> Coord
@@ -43,7 +43,8 @@ dwyane-bot/
 │   ├── privacy-policy.html          # Bilingual zh-TW/EN privacy policy (GitHub Pages)
 │   ├── v1-spec.md                   # v1.0.0–v1.5.3 foundation specification
 │   ├── v2-spec.md                   # v2.0.0 Notion, RVX, Alarm labels, Device Control, Webhooks
-│   └── v2.1-spec.md                 # v2.1.0 Multi-Step Accessibility Engine & Contact Aliases
+│   ├── v2.1-spec.md                 # v2.1.0 Multi-Step Accessibility Engine & Contact Aliases
+│   └── v2.5-spec.md                 # v2.5 Pure Google Play, Centered Update Modal & zh-TW UI Craft
 ├── core/domain/                     # Pure JVM Kotlin module (zero Android dependencies)
 │   └── src/main/kotlin/com/dwyanelin/dwyanebot/domain/
 │       ├── model/                   # Command models, presets, settings, contact aliases
@@ -53,9 +54,9 @@ dwyane-bot/
 │       └── automation/              # UiWorkflowModels, AppWorkflowRecipes
 └── app/                             # Native Android Jetpack Compose + Material 3 app (Pure Google Play)
     └── src/main/java/com/dwyanelin/dwyanebot/
-        ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Play In-App Updates, App scanner
+        ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Play In-App Updates & State Transitions, App scanner
         ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
-        └── ui/                      # Jetpack Compose Material 3 cockpit & settings screens
+        └── ui/                      # Jetpack Compose Material 3 cockpit, UpdatePromptDialog, UiDisplayLabels & settings screens
 ```
 
 ## Key Architectural Boundaries
@@ -64,4 +65,4 @@ dwyane-bot/
 2. **Pure Google Play Distribution**: Single release track (`compileSdk / targetSdk = 36`, full R8 obfuscation + `mapping.txt`, official Google Play In-App Updates `AppUpdateType.FLEXIBLE`), verified in CI to exclude `REQUEST_INSTALL_PACKAGES` and APK `FileProvider`.
 3. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state, while `CommandExecutionCoordinator` handles workflow construction and asynchronous cloud/local dispatch.
 4. **Privacy-First Credential Storage**: Gemini API keys and Notion Integration Tokens are encrypted via Android Keystore (`EncryptedSharedPreferences`) and validated live before persisting.
-5. **On-Device Closed-App Automation**: `DwyaneAccessibilityService` + `AccessibilityNodeMatcher` run multi-step workflows entirely on-device with a 28-second TTL, mandatory 3-second confirmation for IG/LINE messages, and privacy-redacted UI tree snapshots (> 24 chars masked).
+5. **On-Device Closed-App Automation**: `DwyaneAccessibilityService` + `AccessibilityNodeMatcher` run multi-step workflows entirely on-device with a 28-second TTL, immediate draft-only execution for IG/LINE messages (never auto-clicks Send), and privacy-redacted UI tree snapshots (> 24 chars masked).
