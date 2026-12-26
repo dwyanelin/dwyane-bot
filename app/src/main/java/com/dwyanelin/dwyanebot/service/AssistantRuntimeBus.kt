@@ -218,7 +218,7 @@ object AssistantRuntimeBus {
     fun removeAppliedApiKey(onRemoved: () -> Unit) {
         preferencesRepository.setGeminiApiKey("")
         _apiKeyState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
-        _snackbarMessage.value = "已移除 API 金鑰並取消套用，恢復免費本地引擎"
+        _snackbarMessage.value = "已移除 API 金鑰並取消套用，恢復免費本機引擎"
         onRemoved()
     }
 

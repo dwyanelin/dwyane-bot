@@ -46,7 +46,7 @@ object WebhookClient {
 
             val code = conn.responseCode
             if (code in 200..299) {
-                WebhookExecutionResult(true, "已觸發智慧捷徑「${shortcut.triggerPhrase}」")
+                WebhookExecutionResult(true, "已觸發 Webhook 捷徑「${shortcut.triggerPhrase}」")
             } else {
                 WebhookExecutionResult(false, "Webhook 回應 HTTP $code")
             }

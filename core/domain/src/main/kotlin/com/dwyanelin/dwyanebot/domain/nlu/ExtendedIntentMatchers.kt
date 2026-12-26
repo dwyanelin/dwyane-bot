@@ -192,7 +192,7 @@ object ExtendedIntentMatchers {
             cleanedCommand = text,
             targetAppName = matched.triggerPhrase,
             query = matched.id,
-            spokenReply = "正在執行智慧捷徑「${matched.triggerPhrase}」",
+            spokenReply = "正在執行 Webhook 捷徑「${matched.triggerPhrase}」",
             confidence = 0.99,
             sourceEngine = "WEBHOOK"
         )
