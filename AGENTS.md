@@ -11,11 +11,12 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
   - All user-facing UI strings and voice command examples MUST strictly follow **Taiwan Traditional Chinese (`zh-TW`)** conventions and terminology (e.g., `鎖定螢幕`, `背景`, `本機`, `網路`, `預設`, `應用程式`, `設定`, `捷徑`), avoiding Mainland China terms (e.g., `鎖屏`, `後台`, `本地`, `網絡`, `默認`, `應用`, `設置`, `快捷方式`).
 - **Documentation Index (Single Source of Truth)**:
   - `ROADMAP.md`: Multi-version overview and future milestones.
-  - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, and in-app updater.
+  - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, and superseded v1 updater reference.
   - `docs/v2-spec.md`: v2.0.0 Notion dual-target API writer, RVX media routing, alarm labels, local device controls, and webhooks.
   - `docs/v2.1-spec.md`: v2.1.0 local multi-step Accessibility workflow engine (IG DM, LINE, Shopee, Uber Eats), contact aliases, and UI alignment capture tool.
+  - `docs/v2.5-spec.md`: v2.5 pure Google Play distribution, centered `UpdatePromptDialog` modal, `AppUpdateStateTransitions`, `zh-TW` UI localization, and `UiDisplayLabels`.
   - `docs/ARCHITECTURE.md`: Current end-to-end system architecture and module boundaries.
-  - Always read the relevant version spec before changing existing behavior or adding a new feature.
+  - **Mandatory Doc Synchronization (Hard Rule)**: Always read the relevant version spec before changing existing behavior or adding a new feature. In the **same PR**, whenever you modify behavior covered by an existing `docs/*-spec.md`, update that spec to match; whenever you add a new user-facing feature or architectural component, update `ROADMAP.md`, add or extend the corresponding version spec under `docs/`, and keep `docs/ARCHITECTURE.md` in sync.
 
 ## 2. Verification & Minimal-Change Discipline (Hard Rules)
 1. **Verify Official Docs & Empirically Test First**:
