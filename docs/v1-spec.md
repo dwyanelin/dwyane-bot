@@ -3,8 +3,8 @@
 > **Status**: Shipped (v1.0.0 → v1.5.3)  
 > **App Name**: `Dwyane Bot`  
 > **Application ID**: `com.dwyanelin.dwyanebot`  
-> **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`, `compileSdk = 35`, `targetSdk = 35`; primary test device: Samsung Galaxy S24 / One UI 9)  
-> **Repository**: Public GitHub (`dwyanelin/dwyane-bot`) → Signed Release APK via GitHub Releases
+> **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`; originally `compileSdk = 35` in v1, upgraded to `compileSdk = 36` / `targetSdk = 36` in v2.5; primary test device: Samsung Galaxy S24 / One UI 9)  
+> **Repository**: Public GitHub (`dwyanelin/dwyane-bot`) → Distributed via Google Play Internal Testing (superseded v1 GitHub APK distribution in [docs/v2.5-spec.md](v2.5-spec.md))
 
 ---
 
@@ -36,8 +36,8 @@
   - Uses Android's built-in `Google SpeechRecognizer` locked to `zh-TW` (highest accuracy for Taiwanese Mandarin short commands, zero cost).
   - **Media Auto-Yield Protection**: Because `Google SpeechRecognizer` forcibly grabs Android `AudioFocus` (pausing background YouTube/Spotify), the service checks `AudioManager.isMusicActive` before each cycle when `autoYieldDuringMediaPlayback = true`:
     - While Dwyane's own TTS is speaking (`AssistantRuntimeBus.isTtsSpeaking()`), pauses briefly (700ms) without falsely reporting background media playback.
-    - While external media plays, pauses recognizer cycling, updates engine label to `系統語音引擎（影音播放中 · 已自動避讓）`, and shows `偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快捷磚觸發）`.
-    - Within ~2.5s after media stops (and on `onReadyForSpeech`), immediately restores `本地語音待命中（可正常使用）— …` and normal engine label.
+    - While external media plays, pauses recognizer cycling, updates engine label to `系統語音引擎（影音播放中 · 已自動避讓）`, and shows `偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）` *(wording refined to `zh-TW` in v2.5)*.
+    - Within ~2.5s after media stops (and on `onReadyForSpeech`), immediately restores `本機語音待命中（可正常使用）— …` and normal engine label.
 - **Mode B — Zero-Interrupt Cockpit Engine (Optional, Gemini API Key Configured)**:
   - Uses low-level `AudioRecord` (16kHz mono 16-bit PCM) + hardware `AcousticEchoCanceler` + `NoiseSuppressor` + pure-Kotlin `VoiceActivityBuffer` (VAD + 44-byte WAV encoder). Never requests Android `AudioFocus`, so background YouTube/Spotify playback never pauses.
   - **Galaxy S24 Mic Priority (Locked)**: `AudioSource.VOICE_COMMUNICATION` MUST be attempted first (preserves Samsung hardware AGC/AEC for far-field speech), falling back to `VOICE_RECOGNITION` and `MIC`; default `vadSensitivityRms = 1100` (slider `400..2500`).
@@ -50,7 +50,7 @@
 
 ### F3. Dual-Core NLU, Multi-Command Chaining & Voice Macros
 - **Local Deterministic NLU (`LocalIntentParser` + `ChineseNumberParser` + `AppAliasCatalog`)**:
-  - Supports navigation (`導航到台北101`, `附近美食`), timers (`設定3分鐘計時器`, `一個半小時`), alarms (`設明天早上七點半的鬧鐘`), media search (YouTube, YouTube Music, Spotify), phone dial, LINE/SMS drafts, camera, system settings, AI app launch, installed app discovery with Taiwanese aliases (`賴` → LINE, `哀居` → Instagram, `脆` → Threads, `熊貓` → foodpanda), and fallback web search.
+  - Supports navigation (`導航到台北 101`, `附近美食`), timers (`設定 3 分鐘計時器`, `一個半小時`), alarms (`設明天早上七點半的鬧鐘`), media search (YouTube, YouTube Music, Spotify), phone dial, LINE/SMS drafts, camera, system settings, AI app launch, installed app discovery with Taiwanese aliases (`賴` → LINE, `哀居` → Instagram, `脆` → Threads, `熊貓` → foodpanda), and explicit web search *(unrecognized casual speech returns silent `NO_OP` since v2.4.2 instead of defaulting to Google search)*.
 - **Multi-Command Chaining (`CompoundCommandPlanner`)**:
   - Splits compound utterances or Voice Macros on conjunctions (`並`, `並且`, `然後`, `接著`, `順便`, `同時`, `+`, `and`, `then`).
   - Orders steps so background/fast actions (timers/alarms) execute first, media playback executes with a 2.8s launch buffer, and foreground-dominant navigation (Google Maps) launches last.
@@ -58,7 +58,9 @@
   - User-editable personal trigger phrases (e.g., `下班模式` → `導航去台北車站並開啟 YouTube Music 排行榜音樂`).
 - **Gemini Text NLU Fallback (`GeminiIntentClient.resolveWithGemini`)**:
   - Triggered only for single utterances with local confidence `< 0.80` when a Gemini API key is configured.
-  - Automatically routes transcribe-only models (`*transcribe*`) to `gemini-3.5-flash-lite` (fallback `gemini-4-hydrogen`) for JSON-mode text intent parsing.
+  - Automatically routes transcribe-only models (`*transcribe*`) to `gemini-3.5-flash-lite` (fallback `gemini-4-hydrogen`) for JSON-mode text intent parsing, enforcing `Taiwan Traditional Chinese (zh-TW)` `spokenReply` *(updated in v2.5)*.
+- **Localized Display Labels (`UiDisplayLabels`, added in v2.5)**:
+  - Command Center and History tabs render localized `zh-TW` engine and action labels rather than raw enum/engine identifiers.
 - **AC**: `導航去租屋並開啟 YouTube Music 排行榜音樂` launches YouTube Music first and Google Maps navigation last; macros expand deterministically in < 10ms.
 
 ### F4. 3-Second Anti-Mistake Safety Gate (`SafetyGatePolicy`)
@@ -72,11 +74,9 @@
 - Tapping the trailing `×` icon removes the key, restores the input form, switches back to the free local engine, and displays a cancellation `Snackbar`.
 - **AC**: Invalid keys show inline error feedback without saving; valid keys lock into a non-editable card with one-tap removal.
 
-### F6. In-App GitHub Releases Auto-Updater (Locked Product Decision)
-- `MainActivity.onCreate` (forced) and `onResume` (60s throttled) check GitHub Releases via API + 302 `/releases/latest` redirect fallback (`AppUpdateManager` + `AppUpdateChecker`).
-- When a newer SemVer exists, displays an update banner on the home screen; tapping downloads the signed APK to `cacheDir` with progress indicator and triggers Android package install via `FileProvider` + `REQUEST_INSTALL_PACKAGES`.
-- **Locked Decision**: Retain in-app APK installation for best UX even though sideloaded APKs show a Google Play Protect prompt until published on Google Play.
-- **AC**: Returning to foreground on an older version displays the update banner and installs the latest signed APK without losing local preferences or history.
+### F6. In-App Auto-Updater *(Superseded in v2.5 — see [docs/v2.5-spec.md](v2.5-spec.md))*
+- *Historical v1 behavior*: `MainActivity` checked GitHub Releases via API + 302 `/releases/latest` redirect fallback, rendered a home-screen update banner, and installed signed APKs via `FileProvider` + `REQUEST_INSTALL_PACKAGES`.
+- **Current Behavior (v2.5+)**: Migrated to pure Google Play distribution using the official **Google Play In-App Updates API (`AppUpdateType.FLEXIBLE`)** with zero `REQUEST_INSTALL_PACKAGES` / APK `FileProvider`, and replaced the home-screen top banner with a **top-level centered Material 3 modal (`UpdatePromptDialog`)** backed by `AppUpdateStateTransitions`. See [docs/v2.5-spec.md](v2.5-spec.md) for current contracts and acceptance criteria.
 
 ---
 
@@ -100,7 +100,7 @@
 | `CompoundCommandPlanner` | `domain/nlu/CompoundCommandPlanner.kt` | Conjunction splitting, macro expansion, and foreground-safe step ordering |
 | `SafetyGatePolicy` | `domain/nlu/SafetyGatePolicy.kt` | Determines whether a command requires the 3-second confirmation gate |
 | `VoiceActivityBuffer` | `domain/audio/VoiceActivityBuffer.kt` | Pure-Kotlin RMS VAD framer with pre-roll and 44-byte WAV encoder |
-| `AppUpdateChecker` | `domain/update/AppUpdateChecker.kt` | SemVer comparison and release update decision logic |
+| `AppUpdateInfo` / `AppUpdateStateTransitions` | `domain/update/` & `app/.../data/` | Update metadata and Google Play Flexible modal state transitions *(replaced legacy v1 `AppUpdateChecker` in v2.5)* |
 
 ---
 

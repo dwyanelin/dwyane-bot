@@ -32,7 +32,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
     - **Database (HTTP 2xx)**: Inspects `properties` to dynamically locate the property whose `type == "title"` (works regardless of whether the user named the title column `Name`, `名稱`, `任務`, etc.), then calls `POST /v1/pages` to insert a new row.
     - **Page (otherwise)**: Calls `PATCH /v1/blocks/{id}/children` (`Notion-Version: 2026-03-11`) with `"position": { "type": "start" }` to prepend an unchecked `to_do` checkbox block (for To-Do commands) or a `bulleted_list_item` block (for Idea commands) directly at the top of the page.
 - **Voice Patterns (`ExtendedIntentMatchers.parseNotionIntent`)**:
-  - To-Do bucket (`NOTION_TODO`): `「打開 Notion 紀錄我等等要去藥局的 To-Do List」`, `「記待辦 去蝦皮取貨」`, `「在 Notion 新增待辦 ...」`.
+  - To-Do bucket (`NOTION_TODO`): `「打開 Notion 記錄我等等要去藥局的 To-Do List」`, `「記待辦 去蝦皮取貨」`, `「在 Notion 新增待辦 ...」` *(parser accepts both `記錄` and `紀錄`; UI examples strictly use verb `記錄` and `資料庫` / `由新到舊排序` since v2.5)*.
   - Idea bucket (`NOTION_IDEA`): `「存靈感進 Notion 明天寫產品提案」`, `「記靈感 ...」`.
 - **UX**: Executes asynchronously in ~0.5s in the background without leaving the active foreground app (e.g., Google Maps or YouTube), reporting success/error via TTS and command history.
 - **AC**: Pasting either a Notion Page URL or a Notion Database URL works seamlessly without requiring the user to restructure their Notion workspace; voice commands strip boilerplate phrases cleanly (`打開notion紀錄我等等要去藥局的toDoList` → `我等等要去藥局`).
@@ -55,7 +55,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 - **OS-Restricted Android 10+ Toggles**:
   - Mobile hotspot (`開熱點`), Wi-Fi (`Wi-Fi 設定`), Bluetooth (`藍牙設定`), Airplane mode (`飛航模式`) open the exact Android system Settings Panel cleanly (respecting Android 10+ background toggle restrictions).
 - **Generic Smart Home Webhook Connector (`WebhookClient.kt` + `WebhookShortcutsCard`)**:
-  - Allows binding any spoken trigger phrase (e.g., `開客廳冷氣`) to an HTTP `POST`/`GET` URL with optional Bearer token and custom JSON body (`{{command}}` placeholder), compatible with Home Assistant, IFTTT, Make, and n8n.
+  - Allows binding any spoken trigger phrase (e.g., `開客廳冷氣`) to a `Webhook 網址` (`POST`/`GET`) with optional Bearer token and custom JSON body (`{{command}}` placeholder), compatible with Home Assistant, IFTTT, Make, and n8n *(UI terminology unified as `Webhook 網址` and `Webhook 捷徑` in v2.5)*.
   - Includes one-tap live test button in Settings and background TTS confirmation on execution.
 - **AC**: Flashlight and volume commands execute immediately; hotspot/airplane commands open the corresponding system panel; configured Webhook triggers fire over HTTP in the background and confirm via TTS.
 
