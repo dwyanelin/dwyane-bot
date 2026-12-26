@@ -80,8 +80,8 @@ fun NotionIntegrationCard(
             Spacer(modifier = Modifier.height(4.dp))
             Text(
                 text = "於 notion.so/profile/integrations 建立免費 Integration Token，" +
-                    "並在目標頁面右上角「Connections」加入授權，開口說「打開 Notion 紀錄去藥局的 To-Do」" +
-                    "或「存靈感進 Notion…」即可 0.5 秒背景置頂寫入頁面最上方！（若目標為 Database，建議於 Notion 設為依建立時間降冪排序）",
+                    "並在目標頁面右上角「Connections」加入授權，開口說「打開 Notion 記錄去藥局的 To-Do」" +
+                    "或「存靈感進 Notion…」即可 0.5 秒背景置頂寫入頁面最上方！（若目標為資料庫，建議於 Notion 設為依建立時間由新到舊排序）",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -120,11 +120,11 @@ fun NotionIntegrationCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
-                label = { Text("To-Do 頁面或資料庫網址（自動辨識 Page / DB）") },
+                label = { Text("To-Do 頁面或資料庫網址（自動辨識頁面／資料庫）") },
                 supportingText = {
                     val idPreview = NotionClient.extractNotionId(todoUrlDraft)
                     val hint = if (todoUrlDraft.isBlank()) {
-                        "直接貼上 Notion 頁面或 Database 分享連結即可"
+                        "直接貼上 Notion 頁面或資料庫分享連結即可"
                     } else if (idPreview != null) {
                         "已解析目標 ID：${idPreview.take(8)}…"
                     } else {
@@ -225,7 +225,7 @@ private fun NotionTokenInputForm(
             } else {
                 PasswordVisualTransformation()
             },
-            label = { Text("貼上 Notion Internal Integration Secret (ntn_...)") },
+            label = { Text("貼上 Notion Internal Integration Token（ntn_...）") },
             supportingText = if (errorMessage != null) {
                 { Text(text = errorMessage, color = MaterialTheme.colorScheme.error) }
             } else {
@@ -343,7 +343,7 @@ fun WebhookShortcutsCard(
             Text("智慧家電／自動化 Webhook 擴充介面", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "預留給 Home Assistant、IFTTT、Make 或 n8n：綁定語音觸發詞與 Webhook URL，說出口令即自動觸發。",
+                text = "預留給 Home Assistant、IFTTT、Make 或 n8n：綁定語音觸發詞與 Webhook 網址，說出口令即自動觸發。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -392,7 +392,7 @@ fun WebhookShortcutsCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
-                label = { Text("Webhook URL（https://...）") }
+                label = { Text("Webhook 網址（https://...）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
@@ -412,7 +412,7 @@ fun WebhookShortcutsCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("新增 Webhook 語音捷徑")
+                Text("新增 Webhook 捷徑")
             }
         }
     }

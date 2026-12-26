@@ -94,7 +94,7 @@ class VoiceStandbyService : Service() {
 
         if (useZeroInterrupt) {
             destroyRecognizer()
-            val label = "零打斷座艙引擎 (${settings.geminiModel} · 不暫停 YouTube)"
+            val label = "零打斷座艙引擎（${settings.geminiModel} · 不暫停 YouTube）"
             AssistantRuntimeBus.updateActiveEngineLabel(label)
             promoteToForeground("零打斷待命中 — 背景播 YouTube 也不中斷")
 
@@ -146,8 +146,8 @@ class VoiceStandbyService : Service() {
     }
 
     private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
-        ListeningMode.ALWAYS_ON -> "本地語音待命中（可正常使用）— 請直接說出指令…"
-        else -> "本地語音待命中（可正常使用）— 說「嘿 Dwyane」即可喚醒…"
+        ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 請直接說出指令…"
+        else -> "本機語音待命中（可正常使用）— 說「嘿 Dwyane」即可喚醒…"
     }
 
     private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
@@ -384,7 +384,7 @@ class VoiceStandbyService : Service() {
         private const val CHANNEL_ID = "dwyane_voice_standby_channel"
         private const val NOTIFICATION_ID = 1008
         private const val MEDIA_YIELD_MESSAGE =
-            "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快捷磚觸發）"
+            "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）"
         const val ACTION_START_STANDBY = "com.dwyanelin.dwyanebot.START_STANDBY"
         const val ACTION_STOP_STANDBY = "com.dwyanelin.dwyanebot.STOP_STANDBY"
         const val ACTION_SINGLE_SHOT = "com.dwyanelin.dwyanebot.SINGLE_SHOT"

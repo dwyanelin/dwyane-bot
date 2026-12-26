@@ -78,7 +78,7 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "指令執行紀錄 (${history.size})",
+                text = "指令執行紀錄（${history.size}）",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -92,7 +92,7 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
 
         if (history.isEmpty()) {
             Text(
-                text = "尚無執行紀錄。回首頁說一句指令或點選範例晶片即可體驗！",
+                text = "尚無執行紀錄。回首頁說一句指令或點選範例指令即可體驗！",
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
         } else {
@@ -117,7 +117,7 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
                                 )
                                 Text(
                                     text = "${formatter.format(Date(item.timestampEpochMs))} · " +
-                                        "${item.sourceEngine} · ${item.latencyMs}ms",
+                                        "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -207,7 +207,7 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
         )
 
         SettingToggleCard(
-            title = "語音播報回饋 (TTS)",
+            title = "語音播報回饋（TTS）",
             subtitle = "不看螢幕也能聽見 Dwyane 回報執行進度",
             checked = settings.ttsEnabled,
             onCheckedChange = { callbacks.onUpdateSettings(settings.copy(ttsEnabled = it), null) }
@@ -389,7 +389,7 @@ private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = "將住家位置、辦公室或隨身藍牙耳機/手錶加入系統「延伸解鎖 (Smart Lock)」，" +
+                text = "將住家位置、辦公室或隨身藍牙耳機／手錶加入系統「延伸解鎖（Smart Lock）」，" +
                     "即可在安全環境下省去指紋解鎖，實現真正的零接觸開口即執行！",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -618,7 +618,7 @@ private fun ApiKeyInputForm(
             } else {
                 PasswordVisualTransformation()
             },
-            label = { Text("貼上 Gemini API Key（AIzaSy... 或 AQ....）") },
+            label = { Text("貼上 Gemini API 金鑰（AIzaSy... 或 AQ....）") },
             supportingText = if (errorMessage != null) {
                 { Text(text = errorMessage, color = MaterialTheme.colorScheme.error) }
             } else {

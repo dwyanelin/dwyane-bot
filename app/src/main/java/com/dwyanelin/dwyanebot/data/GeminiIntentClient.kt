@@ -214,7 +214,7 @@ object GeminiIntentClient {
                 AudioTranscriptionResult.Success(text, model)
             }
         }.getOrElse { ex ->
-            AudioTranscriptionResult.Failure("$model 連線逾時或異常 (${ex.javaClass.simpleName})")
+            AudioTranscriptionResult.Failure("$model 連線逾時或異常（${ex.javaClass.simpleName}）")
         }
     }
 
@@ -418,7 +418,7 @@ object GeminiIntentClient {
               "hour": 0-23 or null,
               "minute": 0-59 or null,
               "durationSeconds": integer seconds or null,
-              "spokenReply": "concise Traditional Chinese confirmation (empty string for NO_OP)",
+              "spokenReply": "concise Taiwan Traditional Chinese (zh-TW) confirmation using Taiwan terminology (empty string for NO_OP)",
               "riskLevel": "SAFE|CONFIRM_REQUIRED"
             }
             Rule: If speech is NOT a clear executable command (e.g. casual chat or background noise),

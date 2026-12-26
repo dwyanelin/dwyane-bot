@@ -298,7 +298,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
             },
             onSaveWebhooks = { updated ->
                 AssistantRuntimeBus.saveWebhooks(updated)
-                AssistantRuntimeBus.showSnackbar("已更新 Webhook 智慧捷徑")
+                AssistantRuntimeBus.showSnackbar("已更新 Webhook 捷徑")
             },
             onTestWebhook = { hook ->
                 AssistantRuntimeBus.testWebhook(hook)
