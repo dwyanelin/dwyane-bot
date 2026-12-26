@@ -41,7 +41,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,8 +73,7 @@ fun CommandCenterTab(
     onChangeMode: (ListeningMode) -> Unit,
     onSubmitTextCommand: (String) -> Unit,
     onConfirmSafety: () -> Unit,
-    onCancelSafety: () -> Unit,
-    onInstallUpdate: () -> Unit = {}
+    onCancelSafety: () -> Unit
 ) {
     val status = uiState.status
     val isStandbyActive = uiState.isStandbyActive
@@ -100,18 +98,6 @@ fun CommandCenterTab(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        val availableUpdate = uiState.updateState.availableUpdate
-        if (availableUpdate != null || uiState.updateState.isReadyToInstall) {
-            UpdateAvailableBanner(
-                latestVersion = availableUpdate?.latestVersion ?: uiState.updateState.currentVersion,
-                downloadProgress = uiState.updateState.downloadProgress,
-                isReadyToInstall = uiState.updateState.isReadyToInstall,
-                statusMessage = uiState.updateState.statusMessage,
-                onInstallUpdate = onInstallUpdate
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-        }
-
         if (pendingConfirmation != null) {
             SafetyConfirmationCard(
                 pending = pendingConfirmation,
@@ -186,66 +172,6 @@ fun CommandCenterTab(
                         )
                     }
                 )
-            }
-        }
-    }
-}
-
-@Composable
-private fun UpdateAvailableBanner(
-    latestVersion: String,
-    downloadProgress: Int?,
-    isReadyToInstall: Boolean,
-    statusMessage: String?,
-    onInstallUpdate: () -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.primaryContainer
-        ),
-        shape = RoundedCornerShape(18.dp)
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(
-                text = if (isReadyToInstall) {
-                    "新版更新已下載就緒"
-                } else {
-                    "發現新版 Dwyane Bot（$latestVersion）"
-                },
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onPrimaryContainer
-            )
-            if (!statusMessage.isNullOrBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = statusMessage,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            if (downloadProgress != null) {
-                LinearProgressIndicator(
-                    progress = { downloadProgress / 100f },
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "下載中 $downloadProgress%…",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
-            } else {
-                Button(onClick = onInstallUpdate) {
-                    Text(
-                        if (isReadyToInstall) {
-                            "重新啟動並完成更新"
-                        } else {
-                            "透過 Google Play 更新"
-                        }
-                    )
-                }
             }
         }
     }
