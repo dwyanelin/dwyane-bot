@@ -42,6 +42,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.core.content.ContextCompat
+import com.dwyanelin.dwyanebot.service.AppUpdateUiState
 import com.dwyanelin.dwyanebot.service.AssistantRuntimeBus
 import com.dwyanelin.dwyanebot.service.DwyaneAccessibilityService
 import com.dwyanelin.dwyanebot.service.VoiceStandbyService
@@ -52,6 +53,7 @@ import com.dwyanelin.dwyanebot.ui.MacrosAndAppsTab
 import com.dwyanelin.dwyanebot.ui.SettingsAndGuideTab
 import com.dwyanelin.dwyanebot.ui.SettingsCallbacks
 import com.dwyanelin.dwyanebot.ui.SettingsUiState
+import com.dwyanelin.dwyanebot.ui.UpdatePromptDialog
 import com.dwyanelin.dwyanebot.ui.theme.DwyaneBotTheme
 
 class MainActivity : ComponentActivity() {
@@ -210,8 +212,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                         liveTranscript = liveTranscript,
                         lastParsedCommand = lastParsed,
                         pendingConfirmation = pendingConfirmation,
-                        settings = settings,
-                        updateState = updateState
+                        settings = settings
                     ),
                     onToggleStandby = {
                         if (isStandbyActive) {
@@ -226,10 +227,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                     },
                     onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
                     onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
-                    onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() },
-                    onInstallUpdate = {
-                        AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
-                    }
+                    onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
                 )
                 1 -> MacrosAndAppsTab(
                     macros = macros,
@@ -265,6 +263,23 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
             }
         }
     }
+
+    UpdatePromptHost(activity = activity, updateState = updateState)
+}
+
+@Composable
+private fun UpdatePromptHost(activity: MainActivity, updateState: AppUpdateUiState) {
+    if (!updateState.showAvailableDialog && !updateState.showInstallReadyDialog) return
+    UpdatePromptDialog(
+        state = updateState,
+        onStartUpdate = {
+            AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
+        },
+        onCompleteUpdate = {
+            AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
+        },
+        onDismiss = { AssistantRuntimeBus.dismissUpdateDialog() }
+    )
 }
 
 @Composable

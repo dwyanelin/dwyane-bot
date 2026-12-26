@@ -24,6 +24,10 @@ data class AppUpdateUiState(
     val isChecking: Boolean = false,
     val downloadProgress: Int? = null,
     val isReadyToInstall: Boolean = false,
+    val showAvailableDialog: Boolean = false,
+    val showInstallReadyDialog: Boolean = false,
+    val dismissedAvailableVersion: String? = null,
+    val dismissedInstallReadyVersion: String? = null,
     val statusMessage: String? = null
 )
 

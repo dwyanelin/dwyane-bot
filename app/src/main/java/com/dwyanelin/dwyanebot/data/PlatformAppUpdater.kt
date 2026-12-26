@@ -64,17 +64,11 @@ object PlatformAppUpdater {
             }
             .addOnFailureListener { error ->
                 cachedPlayInfo = null
-                val friendlyMsg = if (silent) {
-                    currentState().statusMessage
-                } else {
-                    mapPlayUpdateError(error)
-                }
                 updateState(
-                    currentState().copy(
-                        isChecking = false,
-                        availableUpdate = null,
-                        isReadyToInstall = false,
-                        statusMessage = friendlyMsg
+                    AppUpdateStateTransitions.onCheckFailed(
+                        state = currentState(),
+                        silent = silent,
+                        errorMessage = mapPlayUpdateError(error)
                     )
                 )
             }
@@ -90,7 +84,7 @@ object PlatformAppUpdater {
         val mgr = manager(context)
         val state = currentState()
         if (state.isReadyToInstall) {
-            updateState(state.copy(statusMessage = "正在重新啟動並套用 Google Play 更新…"))
+            updateState(AppUpdateStateTransitions.onCompleteUpdate(state))
             mgr.completeUpdate()
             return
         }
@@ -98,6 +92,7 @@ object PlatformAppUpdater {
         val playInfo = cachedPlayInfo ?: return
         if (launcher == null) return
 
+        updateState(AppUpdateStateTransitions.onStartUpdateFlow(state))
         registerListener(mgr, currentState, updateState)
         val started = runCatching {
             mgr.startUpdateFlowForResult(
@@ -122,12 +117,10 @@ object PlatformAppUpdater {
             if (info.installStatus() == InstallStatus.DOWNLOADED) {
                 cachedPlayInfo = info
                 updateState(
-                    currentState().copy(
-                        isChecking = false,
-                        downloadProgress = null,
-                        isReadyToInstall = true,
-                        availableUpdate = buildDisplayInfo(info),
-                        statusMessage = "新版已於背景下載完成，點擊即可重新啟動完成升級"
+                    AppUpdateStateTransitions.onUpdateDownloaded(
+                        state = currentState(),
+                        info = buildDisplayInfo(info),
+                        fromLiveListener = false
                     )
                 )
             }
@@ -161,12 +154,10 @@ object PlatformAppUpdater {
         if (info.installStatus() == InstallStatus.DOWNLOADED) {
             cachedPlayInfo = info
             updateState(
-                currentState().copy(
-                    isChecking = false,
-                    downloadProgress = null,
-                    isReadyToInstall = true,
-                    availableUpdate = buildDisplayInfo(info),
-                    statusMessage = "新版已於背景下載完成，點擊即可重新啟動完成升級"
+                AppUpdateStateTransitions.onUpdateDownloaded(
+                    state = currentState(),
+                    info = buildDisplayInfo(info),
+                    fromLiveListener = !silent
                 )
             )
             return
@@ -177,28 +168,21 @@ object PlatformAppUpdater {
         if (hasFlexibleUpdate) {
             cachedPlayInfo = info
             updateState(
-                currentState().copy(
-                    isChecking = false,
-                    isReadyToInstall = false,
-                    availableUpdate = buildDisplayInfo(info),
-                    statusMessage = "Google Play 發現新版本，點擊即可於背景下載更新"
+                AppUpdateStateTransitions.onUpdateAvailable(
+                    state = currentState(),
+                    info = buildDisplayInfo(info),
+                    silent = silent
                 )
             )
             return
         }
 
         cachedPlayInfo = null
-        val msg = if (silent) {
-            currentState().statusMessage
-        } else {
-            "目前已是 Google Play 最新版本（v${BuildConfig.VERSION_NAME}）"
-        }
         updateState(
-            currentState().copy(
-                isChecking = false,
-                availableUpdate = null,
-                isReadyToInstall = false,
-                statusMessage = msg
+            AppUpdateStateTransitions.onUpToDate(
+                state = currentState(),
+                silent = silent,
+                currentVersionName = BuildConfig.VERSION_NAME
             )
         )
     }
@@ -214,30 +198,28 @@ object PlatformAppUpdater {
                     } else {
                         0
                     }
-                    updateState(
-                        currentState().copy(
-                            downloadProgress = pct,
-                            statusMessage = "Google Play 背景下載更新中（$pct%）…"
-                        )
-                    )
+                    updateState(AppUpdateStateTransitions.onDownloadProgress(currentState(), pct))
                 }
                 InstallStatus.DOWNLOADED -> {
+                    val info = currentState().availableUpdate
+                        ?: cachedPlayInfo?.let { buildDisplayInfo(it) }
+                        ?: AppUpdateInfo(
+                            latestVersion = "Play",
+                            releaseNotes = "",
+                            apkDownloadUrl = "",
+                            isNewerThanCurrent = true
+                        )
                     updateState(
-                        currentState().copy(
-                            downloadProgress = null,
-                            isReadyToInstall = true,
-                            statusMessage = "新版已於背景下載完成，點擊即可重新啟動完成升級"
+                        AppUpdateStateTransitions.onUpdateDownloaded(
+                            state = currentState(),
+                            info = info,
+                            fromLiveListener = true
                         )
                     )
                 }
                 InstallStatus.FAILED,
                 InstallStatus.CANCELED -> {
-                    updateState(
-                        currentState().copy(
-                            downloadProgress = null,
-                            statusMessage = "Google Play 更新未完成，請稍後重試"
-                        )
-                    )
+                    updateState(AppUpdateStateTransitions.onDownloadFailedOrCanceled(currentState()))
                 }
                 else -> Unit
             }

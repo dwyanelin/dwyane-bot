@@ -5,6 +5,7 @@ import android.provider.Settings
 import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
+import com.dwyanelin.dwyanebot.data.AppUpdateStateTransitions
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.data.InstalledAppsProvider
 import com.dwyanelin.dwyanebot.data.NotionClient
@@ -314,6 +315,10 @@ object AssistantRuntimeBus {
             currentState = { _updateState.value },
             updateState = { _updateState.value = it }
         )
+    }
+
+    fun dismissUpdateDialog() {
+        _updateState.value = AppUpdateStateTransitions.onDismissDialog(_updateState.value)
     }
 
     fun updateStandbyState(active: Boolean) {
