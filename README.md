@@ -39,7 +39,6 @@
 - **[AGENTS.md](./AGENTS.md)**：工程規範、模組架構與執行邊界（單一真值）、品質閘門與資安紅線。
 - **[ROADMAP.md](./ROADMAP.md)**：跨版本藍圖總覽（`v1` → `v2.5` 與未來規劃）。
 - **[docs/](./docs/)**：各版本產品與技術規格（[v1-spec.md](./docs/v1-spec.md)、[v2-spec.md](./docs/v2-spec.md)、[v2.1-spec.md](./docs/v2.1-spec.md)、[v2.5-spec.md](./docs/v2.5-spec.md)）與 [privacy-policy.html](./docs/privacy-policy.html)。
-- **[CONTRIBUTING.md](./CONTRIBUTING.md)**：開發貢獻指引。
 
 ---
 
