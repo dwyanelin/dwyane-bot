@@ -6,7 +6,7 @@
 flowchart TD
     User(["Voice Command / Quick Tile / Text"]) --> Audio{"Audio Engine Mode"}
     Audio -- "No API Key (Default)" --> LocalSTT["Android Google SpeechRecognizer (zh-TW)\nMedia Auto-Yield + TTS Guard"]
-    Audio -- "Gemini Key Present" --> ZeroInt["Zero-Interrupt AudioRecord + VAD\n(VOICE_COMMUNICATION · 1100 RMS)\ngemini-transcribe-1 -> gemini-3.5-transcribe"]
+    Audio -- "Gemini Key Present" --> ZeroInt["Zero-Interrupt AudioRecord + VAD\n(Context-Aware Route · 1100 RMS)\ngemini-transcribe-1 -> gemini-3.5-transcribe"]
     LocalSTT --> Wake["WakeWordDetector\n(Wake-Word / Always-On / Single-Shot)"]
     ZeroInt --> Wake
     Wake --> Planner["CompoundCommandPlanner\n(Macros + Multi-Command Splitting + Priority Order)"]
@@ -49,19 +49,19 @@ dwyane-bot/
 │   └── src/main/kotlin/com/dwyanelin/dwyanebot/domain/
 │       ├── model/                   # Command models, presets, settings, contact aliases
 │       ├── nlu/                     # LocalIntentParser, ExtendedIntentMatchers, CompoundPlanner, WakeWord
-│       ├── audio/                   # VoiceActivityBuffer (VAD + WAV framing)
+│       ├── audio/                   # VoiceActivityBuffer (VAD + WAV framing), ZeroInterruptRoutingPolicy
 │       ├── update/                  # AppUpdateInfo
 │       └── automation/              # UiWorkflowModels, AppWorkflowRecipes
 └── app/                             # Native Android Jetpack Compose + Material 3 app (Pure Google Play)
     └── src/main/java/com/dwyanelin/dwyanebot/
         ├── data/                    # Keystore prefs, Gemini, Notion, Webhook, Play In-App Updates & State Transitions, App scanner
-        ├── service/                 # Standby, AudioRecord, Accessibility engine, Dispatcher, Bus
+        ├── service/                 # Standby, AudioRecord, MediaAudioRouteMonitor, Accessibility engine, Dispatcher, Bus
         └── ui/                      # Jetpack Compose Material 3 cockpit, UpdatePromptDialog, UiDisplayLabels & settings screens
 ```
 
 ## Key Architectural Boundaries
 
-1. **Zero-Dependency Pure JVM Domain Module (`:core:domain`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing (`VoiceActivityBuffer`), and Accessibility step definitions (`AppWorkflowRecipes`) compile on pure JVM with zero `android.*` imports, running deterministic JUnit4 tests in milliseconds under a strict Kover gate (`>= 90%` Line, `>= 75%` Branch on business logic).
+1. **Zero-Dependency Pure JVM Domain Module (`:core:domain`)**: NLU rules (`LocalIntentParser`, `ExtendedIntentMatchers`, `CompoundCommandPlanner`, `WakeWordDetector`, `ChineseNumberParser`), VAD/WAV framing & routing policy (`VoiceActivityBuffer`, `ZeroInterruptRoutingPolicy`), and Accessibility step definitions (`AppWorkflowRecipes`) compile on pure JVM with zero `android.*` imports, running deterministic JUnit4 tests in milliseconds under a strict Kover gate (`>= 90%` Line, `>= 75%` Branch on business logic).
 2. **Pure Google Play Distribution**: Single release track (`compileSdk / targetSdk = 36`, full R8 obfuscation + `mapping.txt`, official Google Play In-App Updates `AppUpdateType.FLEXIBLE`), verified in CI to exclude `REQUEST_INSTALL_PACKAGES` and APK `FileProvider`.
 3. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state, while `CommandExecutionCoordinator` handles workflow construction and asynchronous cloud/local dispatch.
 4. **Privacy-First Credential Storage**: Gemini API keys and Notion Integration Tokens are encrypted via Android Keystore (`EncryptedSharedPreferences`) and validated live before persisting.
