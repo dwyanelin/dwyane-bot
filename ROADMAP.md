@@ -53,6 +53,7 @@ High-level version plan for **Dwyane Bot**. Detailed behavioral contracts, domai
   - Consolidated to a single pure Google Play distribution track (`compileSdk / targetSdk = 36`, automatic monotonic `versionCode`, Google Play Flexible In-App Updates, bilingual privacy policy, Internal Testing CD + archival GitHub Releases, zero `REQUEST_INSTALL_PACKAGES` / APK `FileProvider`).
   - Replaced the home-screen top update banner with a top-level centered Material 3 `AlertDialog` modal (`UpdatePromptDialog` + `AppUpdateStateTransitions`) with dismissal persistence across silent resumes and live download-complete prompts.
   - Standardized all UI copy and AI spoken replies to strict Taiwan Traditional Chinese (`zh-TW`) conventions and added `UiDisplayLabels` to eliminate raw enum/engine identifiers from the UI.
+  - Added context-aware automatic audio output routing (`ZeroInterruptRoutingPolicy` + `MediaAudioRouteMonitor`) so the Zero-Interrupt engine stays continuously active on Bluetooth/wired headsets and car audio while automatically yielding during phone built-in speaker playback (zero manual toggles, no API quota burn) and muting VAD during own TTS replies.
 
 ## Future Ideas (v2.6+ / v3 — Not Scheduled Yet)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).
