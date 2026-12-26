@@ -9,14 +9,12 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
   - Be 100% honest about OS/API limitations and push back when an idea is over-engineered or fragile.
   - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and engineering specs (`AGENTS.md`, `ROADMAP.md`, `docs/*.md`) in **English** (keeping user-facing Taiwan Traditional Chinese UI strings and voice command examples intact).
   - All user-facing UI strings and voice command examples MUST strictly follow **Taiwan Traditional Chinese (`zh-TW`)** conventions and terminology (e.g., `鎖定螢幕`, `背景`, `本機`, `網路`, `預設`, `應用程式`, `設定`, `捷徑`), avoiding Mainland China terms (e.g., `鎖屏`, `後台`, `本地`, `網絡`, `默認`, `應用`, `設置`, `快捷方式`).
-- **Documentation Index (Single Source of Truth)**:
-  - `ROADMAP.md`: Multi-version overview and future milestones.
-  - `docs/v1-spec.md`: v1.0–v1.5.3 core voice standby, local/zero-interrupt engines, NLU, safety lock, and superseded v1 updater reference.
-  - `docs/v2-spec.md`: v2.0.0 Notion dual-target API writer, RVX media routing, alarm labels, local device controls, and webhooks.
-  - `docs/v2.1-spec.md`: v2.1.0 local multi-step Accessibility workflow engine (IG DM, LINE, Shopee, Uber Eats), contact aliases, and UI alignment capture tool.
-  - `docs/v2.5-spec.md`: v2.5 pure Google Play distribution, centered `UpdatePromptDialog` modal, `AppUpdateStateTransitions`, `zh-TW` UI localization, and `UiDisplayLabels`.
-  - `docs/ARCHITECTURE.md`: Current end-to-end system architecture and module boundaries.
-  - **Mandatory Doc Synchronization (Hard Rule)**: Always read the relevant version spec before changing existing behavior or adding a new feature. In the **same PR**, whenever you modify behavior covered by an existing `docs/*-spec.md`, update that spec to match; whenever you add a new user-facing feature or architectural component, update `ROADMAP.md`, add or extend the corresponding version spec under `docs/`, and keep `docs/ARCHITECTURE.md` in sync.
+- **Documentation (Single Source of Truth)**:
+  - Before designing or implementing any change, consult `ROADMAP.md` and the relevant version specs under `docs/v*-spec.md` (`v1-spec.md`, `v2-spec.md`, `v2.1-spec.md`, `v2.5-spec.md`); where versions overlap, **the latest effective spec** is the source of truth for behavior, domain rules, and acceptance criteria.
+  - Keep documentation synchronized conditionally based on change scope (pure bug fixes and internal refactors that preserve specified behavior require no doc edits):
+    - **Specs (`docs/v*-spec.md`)**: Update the latest effective spec whenever user-visible behavior, domain rules, or acceptance criteria change; create a new `docs/vX.Y-spec.md` for a new version milestone.
+    - **Roadmap (`ROADMAP.md`)**: Update when adding or adjusting version milestones, or when completing major capabilities.
+    - **Architecture (`AGENTS.md` Section 3)**: Update when changing module structure, execution tiers, dependency boundaries, or core ports/adapters (single source of truth; no separate `docs/ARCHITECTURE.md`).
 
 ## 2. Verification & Minimal-Change Discipline (Hard Rules)
 1. **Verify Official Docs & Empirically Test First**:
@@ -30,13 +28,21 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
    - **Closed-App Automation Safety**: Never automate financial checkout/payment buttons (e.g., Uber Eats stops at store search); messaging automations (IG/LINE) MUST run immediately as **draft-only** (open app → search contact → enter chat → type draft text, NEVER click Send — the user always presses Send manually).
 
 ## 3. Tech Stack & Architecture (Native Android)
-- **Two-Module Native Android Architecture (Repository Root)**:
-  - **`:core:domain` (`core/domain/`)**: Pure JVM Kotlin 2.0 library (`kotlinx-serialization-json`, zero Android SDK dependencies) containing `domain/model/`, `domain/nlu/`, `domain/audio/`, `domain/update/`, and `domain/automation/`. Enforces Kover coverage (`>= 90%` Line, `>= 75%` Branch on business logic) and runs JUnit4 tests in milliseconds.
-  - **`:app` (`app/`)**: Native Android app with Jetpack Compose, Material 3 (Dark Theme), Coroutines + `StateFlow`, `EncryptedSharedPreferences` (Android Keystore), `ForegroundService` (`microphone`), `QuickVoiceTileService`, and `DwyaneAccessibilityService`.
-    - `app/.../data/`: External adapters (`PreferencesRepository`, `GeminiIntentClient`, `NotionClient`, `WebhookClient`, `PlatformAppUpdater`, `InstalledAppsProvider`).
-    - `app/.../service/`: OS integration (`VoiceStandbyService`, `AudioRecordStandbyEngine`, `DwyaneAccessibilityService`, `AccessibilityNodeMatcher`, `IntentDispatcher`, `DeviceControlExecutor`, `AssistantRuntimeBus`, `CommandExecutionCoordinator`).
-    - `app/.../ui/`: Declarative Jetpack Compose screens and state holders (`CommandCenterTab`, `MacrosAndAppsTab`, `HistoryAndSettingsTabs`, `IntegrationsSettingsCards`).
-  - **Single Pure Google Play Distribution Track**: Targets `compileSdk = 36` / `targetSdk = 36`, full R8 obfuscation (`mapping.txt`), strictly excluding `REQUEST_INSTALL_PACKAGES` and APK `FileProvider`.
+- **Platform & Tooling**: Native Android (`minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`; Kotlin `2.0.21`, AGP `8.7.2`, Jetpack Compose, Material 3 Dark Theme, Coroutines + `StateFlow`, `EncryptedSharedPreferences` / Android Keystore, Google Play In-App Updates `2.1.0`, Kover, `ktlint`, Detekt, Android Lint, JUnit4).
+- **Two-Module Architecture (Repository Root)**:
+  ```text
+  :app          -> Entry point, Compose UI, Android Services & External Adapters
+    ├── data/   -> PreferencesRepository, GeminiIntentClient, NotionClient, WebhookClient, PlatformAppUpdater, AppUpdateStateTransitions, InstalledAppsProvider
+    ├── service/-> VoiceStandbyService, AudioRecordStandbyEngine, DwyaneAccessibilityService, AccessibilityNodeMatcher, IntentDispatcher, DeviceControlExecutor, AssistantRuntimeBus, CommandExecutionCoordinator
+    └── ui/     -> CommandCenterTab, MacrosAndAppsTab, HistoryAndSettingsTabs, IntegrationsSettingsCards, UpdatePromptDialog, UiDisplayLabels
+  :core:domain  -> Pure JVM Kotlin library (ZERO android.* dependencies; >= 90% Line / >= 75% Branch Kover gate)
+    └── domain/ -> model/, nlu/ (LocalIntentParser, ExtendedIntentMatchers, CompoundCommandPlanner, WakeWordDetector, ChineseNumberParser, SafetyGatePolicy), audio/ (VoiceActivityBuffer), update/ (AppUpdateInfo), automation/ (UiWorkflowModels, AppWorkflowRecipes)
+  ```
+- **Execution Pipeline & Hard Boundaries**:
+  1. **Audio → Wake → NLU → Dispatch**: Audio capture (`Google SpeechRecognizer` with media auto-yield, or zero-interrupt `AudioRecord` + VAD → `gemini-transcribe-1` / `gemini-3.5-transcribe`) → `WakeWordDetector` → `CompoundCommandPlanner` + `LocalIntentParser` / `ExtendedIntentMatchers` (fallback `gemini-3.5-flash-lite` JSON NLU when confidence `< 0.80`; unrecognized speech stays silent `NO_OP`) → `SafetyGatePolicy` (3s cancellable countdown for calls/high-impact intents) → `CommandExecutionCoordinator` dispatching across 4 tiers: (T1) Native OS Intents & Device Controls, (T2) Official Cloud REST APIs (Notion Page/DB, Webhooks), (T3) Media & App Deep-Link Routing (RVX/YouTube/Spotify), (T4) On-Device Multi-Step Accessibility Engine (28s TTL, draft-only IG/LINE, redacted > 24-char UI snapshots).
+  2. **Pure `:core:domain`**: Zero `android.*` / `androidx.*` imports; deterministic JUnit4 tests run in milliseconds.
+  3. **State & Execution Separation**: `AssistantRuntimeBus` owns reactive `StateFlow` UI state; `CommandExecutionCoordinator` owns workflow construction and async cloud/local dispatch.
+  4. **Single Pure Google Play Track**: Full R8 obfuscation (`mapping.txt`), strictly excluding `REQUEST_INSTALL_PACKAGES` and APK `FileProvider` (verified in CI/CD).
 
 ## 4. UI/UX Standards (Google-Tier Material 3 Craft)
 - **Dark-Mode Cockpit Aesthetic**: High-contrast, OLED-friendly dark tonal surfaces with WCAG AA+ contrast for primary status indicators and controls, plus clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
@@ -66,6 +72,6 @@ This file is the authoritative engineering and collaboration rulebook for **Dwya
 - This repository is **PUBLIC**. **NEVER** commit, print into git history, or embed in tests/PRs/artifacts:
   - Gemini API keys (`AIza...`, `AQ....`), Notion tokens (`ntn_...`, `secret_...`), Webhook secrets
   - Android Release Keystores (`.jks`, `.keystore`, `.p12`) or signing passwords
-  - Personal credentials or unredacted private messages
+  - Personal credentials, billing account IDs, or unredacted private messages
 - On-device secrets live strictly in Android Keystore `EncryptedSharedPreferences`; zero third-party analytics or cloud tracking servers.
 - UI Tree diagnostic snapshots MUST redact long text nodes (> 24 chars) before copying to the clipboard.
