@@ -27,9 +27,20 @@ class AudioRecordStandbyEngine(
     private val context: Context,
     private val scope: CoroutineScope,
     private val onTranscriptReady: (String) -> Unit,
-    private val onStatusUpdate: (String) -> Unit
+    private val onStatusUpdate: (String) -> Unit,
+    private val isOwnTtsSpeaking: () -> Boolean = { false }
 ) {
     private var captureJob: Job? = null
+    private var activeApiKey: String? = null
+    private var activeModel: String? = null
+    private var activeVadThresholdRms: Int? = null
+
+    fun isRunningWith(apiKey: String, model: String, vadThresholdRms: Int): Boolean {
+        return captureJob?.isActive == true &&
+            activeApiKey == apiKey &&
+            activeModel == model &&
+            activeVadThresholdRms == vadThresholdRms
+    }
 
     fun start(apiKey: String, model: String, vadThresholdRms: Int) {
         stop()
@@ -40,6 +51,9 @@ class AudioRecordStandbyEngine(
             return
         }
 
+        activeApiKey = apiKey
+        activeModel = model
+        activeVadThresholdRms = vadThresholdRms
         captureJob = scope.launch(Dispatchers.IO) {
             runCaptureLoop(apiKey = apiKey, model = model, vadThresholdRms = vadThresholdRms)
         }
@@ -48,6 +62,9 @@ class AudioRecordStandbyEngine(
     fun stop() {
         captureJob?.cancel()
         captureJob = null
+        activeApiKey = null
+        activeModel = null
+        activeVadThresholdRms = null
     }
 
     @SuppressLint("MissingPermission")
@@ -120,6 +137,13 @@ class AudioRecordStandbyEngine(
     ): Boolean {
         val readCount = recorder.read(frameBuffer, 0, frameBuffer.size)
         if (readCount <= 0) return wasSpeaking
+
+        if (isOwnTtsSpeaking()) {
+            if (wasSpeaking || vad.isCurrentlySpeaking) {
+                vad.reset()
+            }
+            return false
+        }
 
         val utterancePcm = vad.feedFrame(frameBuffer, readCount)
         val speakingNow = vad.isCurrentlySpeaking
