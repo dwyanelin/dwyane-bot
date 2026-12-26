@@ -211,7 +211,7 @@ private fun UpdateAvailableBanner(
                 text = if (isReadyToInstall) {
                     "新版更新已下載就緒"
                 } else {
-                    "發現新版 Dwyane Bot ($latestVersion)"
+                    "發現新版 Dwyane Bot（$latestVersion）"
                 },
                 fontWeight = FontWeight.Bold,
                 color = MaterialTheme.colorScheme.onPrimaryContainer
@@ -353,12 +353,12 @@ private fun ModeSelectorRow(currentMode: ListeningMode, onChangeMode: (Listening
         FilterChip(
             selected = currentMode == ListeningMode.WAKE_WORD,
             onClick = { onChangeMode(ListeningMode.WAKE_WORD) },
-            label = { Text("喚醒詞模式 (防旁人誤觸)") }
+            label = { Text("喚醒詞模式（防旁人誤觸）") }
         )
         FilterChip(
             selected = currentMode == ListeningMode.ALWAYS_ON,
             onClick = { onChangeMode(ListeningMode.ALWAYS_ON) },
-            label = { Text("免喚醒詞直達 (極速)") }
+            label = { Text("免喚醒詞直達（極速）") }
         )
     }
 }
@@ -391,7 +391,7 @@ private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -
                     Text("立即執行")
                 }
                 OutlinedButton(onClick = onCancel) {
-                    Text("取消 (或喊「取消」)")
+                    Text("取消（或喊「取消」）")
                 }
             }
         }
@@ -415,13 +415,15 @@ private fun TranscriptFeedbackCard(liveTranscript: String, lastParsed: ParsedCom
             )
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = liveTranscript.ifBlank { "等待語音輸入…（例如：「嘿 Dwyane，導航去台北101」）" },
+                text = liveTranscript.ifBlank { "等待語音輸入…（例如：「嘿 Dwyane，導航去台北 101」）" },
                 style = MaterialTheme.typography.bodyLarge
             )
             if (lastParsed != null) {
                 Spacer(modifier = Modifier.height(10.dp))
+                val engineLabel = UiDisplayLabels.engineLabel(lastParsed.sourceEngine)
+                val actionLabel = UiDisplayLabels.actionLabel(lastParsed.actionType)
                 Text(
-                    text = "解析引擎：${lastParsed.sourceEngine} · 動作：${lastParsed.actionType.name}",
+                    text = "解析引擎：$engineLabel · 動作：$actionLabel",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )

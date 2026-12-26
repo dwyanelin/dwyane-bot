@@ -191,7 +191,7 @@ object PlatformAppUpdater {
         val msg = if (silent) {
             currentState().statusMessage
         } else {
-            "目前已是 Google Play 最新版本 (v${BuildConfig.VERSION_NAME})"
+            "目前已是 Google Play 最新版本（v${BuildConfig.VERSION_NAME}）"
         }
         updateState(
             currentState().copy(
@@ -217,7 +217,7 @@ object PlatformAppUpdater {
                     updateState(
                         currentState().copy(
                             downloadProgress = pct,
-                            statusMessage = "Google Play 背景下載更新中 ($pct%)…"
+                            statusMessage = "Google Play 背景下載更新中（$pct%）…"
                         )
                     )
                 }

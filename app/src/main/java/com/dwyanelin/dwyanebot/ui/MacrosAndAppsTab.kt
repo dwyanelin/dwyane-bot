@@ -55,7 +55,7 @@ fun MacrosAndAppsTab(
     ) {
         item {
             Text(
-                text = "個人語音捷徑 (一句暗號執行完整指令)",
+                text = "語音捷徑（一句暗號執行完整指令）",
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.Bold
             )
@@ -71,7 +71,7 @@ fun MacrosAndAppsTab(
                             id = UUID.randomUUID().toString(),
                             triggerPhrase = triggerInput.trim(),
                             targetCommand = targetCommandInput.trim(),
-                            description = "自訂個人語音捷徑"
+                            description = "自訂語音捷徑"
                         )
                         onSaveMacros(listOf(added) + macros)
                         triggerInput = ""
@@ -97,7 +97,7 @@ fun MacrosAndAppsTab(
         item {
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "本機可語音開啟的應用程式 (${installedApps.size})",
+                text = "本機可語音開啟的應用程式（${installedApps.size}）",
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
