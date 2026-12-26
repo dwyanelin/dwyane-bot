@@ -8,7 +8,6 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
-import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -24,6 +23,9 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.dwyanelin.dwyanebot.MainActivity
 import com.dwyanelin.dwyanebot.R
+import com.dwyanelin.dwyanebot.domain.audio.MediaOutputRoute
+import com.dwyanelin.dwyanebot.domain.audio.ZeroInterruptCaptureAction
+import com.dwyanelin.dwyanebot.domain.audio.ZeroInterruptRoutingPolicy
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.ListeningMode
 import com.dwyanelin.dwyanebot.domain.nlu.WakeWordDetector
@@ -36,17 +38,35 @@ class VoiceStandbyService : Service() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var mediaAudioRouteMonitor: MediaAudioRouteMonitor
     private var speechRecognizer: SpeechRecognizer? = null
     private var audioRecordEngine: AudioRecordStandbyEngine? = null
     private var shouldContinueListening = false
     private var isSingleShot = false
     private var isYieldingToMedia = false
+    private var isZeroInterruptModeActive = false
+    private var isZeroInterruptYieldingToSpeaker = false
+    private var lastNotificationText: String? = null
     private var awakeWindowUntilMs = 0L
+
+    private val zeroInterruptResumeRunnable = Runnable {
+        if (shouldContinueListening && isZeroInterruptModeActive) {
+            reconcileZeroInterruptRouting(allowImmediateResume = true)
+        }
+    }
+
+    private val zeroInterruptReconcileRunnable = Runnable {
+        if (shouldContinueListening && isZeroInterruptModeActive) {
+            reconcileZeroInterruptRouting(allowImmediateResume = false)
+            schedulePeriodicZeroInterruptReconcile()
+        }
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onCreate() {
         super.onCreate()
+        mediaAudioRouteMonitor = MediaAudioRouteMonitor(this)
         ensureNotificationChannel()
     }
 
@@ -59,7 +79,7 @@ class VoiceStandbyService : Service() {
             ACTION_SINGLE_SHOT -> {
                 isSingleShot = true
                 shouldContinueListening = false
-                audioRecordEngine?.stop()
+                stopZeroInterruptOrchestration()
                 promoteToForeground("正在聆聽單次語音指令…")
                 AssistantRuntimeBus.updateStandbyState(true)
                 AssistantRuntimeBus.updateActiveEngineLabel("單次即時語音收音")
@@ -77,8 +97,8 @@ class VoiceStandbyService : Service() {
 
     override fun onDestroy() {
         shouldContinueListening = false
+        stopZeroInterruptOrchestration()
         mainHandler.removeCallbacksAndMessages(null)
-        audioRecordEngine?.stop()
         destroyRecognizer()
         serviceScope.cancel()
         AssistantRuntimeBus.updateStandbyState(false)
@@ -94,28 +114,18 @@ class VoiceStandbyService : Service() {
 
         if (useZeroInterrupt) {
             destroyRecognizer()
-            val label = "零打斷座艙引擎（${settings.geminiModel} · 不暫停 YouTube）"
-            AssistantRuntimeBus.updateActiveEngineLabel(label)
-            promoteToForeground("零打斷待命中 — 背景播 YouTube 也不中斷")
-
-            val engine = audioRecordEngine ?: AudioRecordStandbyEngine(
-                context = this,
-                scope = serviceScope,
-                onTranscriptReady = { transcript ->
-                    mainHandler.post { processRecognizedSpeech(transcript) }
-                },
-                onStatusUpdate = { statusMsg ->
-                    mainHandler.post { AssistantRuntimeBus.updateLiveTranscript(statusMsg) }
+            isYieldingToMedia = false
+            isZeroInterruptModeActive = true
+            isZeroInterruptYieldingToSpeaker = false
+            mediaAudioRouteMonitor.startObserving(mainHandler) {
+                if (shouldContinueListening && isZeroInterruptModeActive) {
+                    reconcileZeroInterruptRouting(allowImmediateResume = false)
                 }
-            ).also { audioRecordEngine = it }
-
-            engine.start(
-                apiKey = apiKey,
-                model = settings.geminiModel,
-                vadThresholdRms = settings.vadSensitivityRms
-            )
+            }
+            reconcileZeroInterruptRouting(allowImmediateResume = true)
+            schedulePeriodicZeroInterruptReconcile()
         } else {
-            audioRecordEngine?.stop()
+            stopZeroInterruptOrchestration()
             isYieldingToMedia = false
             AssistantRuntimeBus.updateActiveEngineLabel(
                 systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
@@ -126,13 +136,126 @@ class VoiceStandbyService : Service() {
         }
     }
 
+    private fun stopZeroInterruptOrchestration() {
+        isZeroInterruptModeActive = false
+        isZeroInterruptYieldingToSpeaker = false
+        mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+        mainHandler.removeCallbacks(zeroInterruptReconcileRunnable)
+        if (::mediaAudioRouteMonitor.isInitialized) {
+            mediaAudioRouteMonitor.stopObserving()
+        }
+        audioRecordEngine?.stop()
+    }
+
+    private fun schedulePeriodicZeroInterruptReconcile() {
+        mainHandler.removeCallbacks(zeroInterruptReconcileRunnable)
+        mainHandler.postDelayed(zeroInterruptReconcileRunnable, ZERO_INTERRUPT_RECONCILE_MS)
+    }
+
+    private fun reconcileZeroInterruptRouting(allowImmediateResume: Boolean) {
+        val settings = AssistantRuntimeBus.settings.value
+        val apiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey()
+        if (!settings.zeroInterruptAudioMode || apiKey.isBlank()) {
+            startAppropriateStandbyEngine()
+            return
+        }
+
+        val decision = ZeroInterruptRoutingPolicy.evaluate(
+            isMediaPlaying = mediaAudioRouteMonitor.isMediaCurrentlyPlaying(),
+            outputRoute = mediaAudioRouteMonitor.currentMediaOutputRoute(),
+            isOwnTtsSpeaking = AssistantRuntimeBus.isTtsSpeaking()
+        )
+
+        when (decision.action) {
+            ZeroInterruptCaptureAction.PAUSE_FOR_OWN_TTS -> {
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                if (lastNotificationText == null) {
+                    promoteToForegroundIfChanged("零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓")
+                }
+            }
+            ZeroInterruptCaptureAction.YIELD_FOR_SPEAKER_MEDIA -> {
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                audioRecordEngine?.stop()
+                isZeroInterruptYieldingToSpeaker = true
+                AssistantRuntimeBus.updateActiveEngineLabel(
+                    "零打斷座艙引擎（${settings.geminiModel} · 喇叭外放自動避讓）"
+                )
+                AssistantRuntimeBus.updateLiveTranscript(SPEAKER_YIELD_MESSAGE)
+                promoteToForegroundIfChanged("手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）")
+            }
+            ZeroInterruptCaptureAction.LISTEN_CONTINUOUSLY -> {
+                val switchingToIsolatedHeadset =
+                    decision.outputRoute == MediaOutputRoute.ISOLATED_EXTERNAL
+                if (isZeroInterruptYieldingToSpeaker && !allowImmediateResume && !switchingToIsolatedHeadset) {
+                    mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                    mainHandler.postDelayed(zeroInterruptResumeRunnable, SPEAKER_RESUME_DEBOUNCE_MS)
+                    return
+                }
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                val recoveredFromSpeakerYield = isZeroInterruptYieldingToSpeaker
+                isZeroInterruptYieldingToSpeaker = false
+
+                val activeExternalPlayback = decision.isMediaPlaying && switchingToIsolatedHeadset
+                val engineLabel = if (activeExternalPlayback) {
+                    "零打斷座艙引擎（${settings.geminiModel} · 耳機／外接音訊不中斷）"
+                } else {
+                    "零打斷座艙引擎（${settings.geminiModel} · 自動偵測輸出）"
+                }
+                val notificationText = if (activeExternalPlayback) {
+                    "耳機／外接音訊播放中 — 零打斷持續待命"
+                } else {
+                    "零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓"
+                }
+                AssistantRuntimeBus.updateActiveEngineLabel(engineLabel)
+                promoteToForegroundIfChanged(notificationText)
+
+                val engine = ensureAudioRecordEngine()
+                if (!engine.isRunningWith(apiKey, settings.geminiModel, settings.vadSensitivityRms)) {
+                    engine.start(
+                        apiKey = apiKey,
+                        model = settings.geminiModel,
+                        vadThresholdRms = settings.vadSensitivityRms
+                    )
+                }
+                if (recoveredFromSpeakerYield) {
+                    val resumeMsg = if (activeExternalPlayback) {
+                        "已切換至耳機／外接音訊 — 零打斷待命已自動恢復…"
+                    } else {
+                        "喇叭外放已結束 — 零打斷待命已自動恢復…"
+                    }
+                    AssistantRuntimeBus.updateLiveTranscript(resumeMsg)
+                }
+            }
+        }
+    }
+
+    private fun ensureAudioRecordEngine(): AudioRecordStandbyEngine {
+        return audioRecordEngine ?: AudioRecordStandbyEngine(
+            context = this,
+            scope = serviceScope,
+            onTranscriptReady = { transcript ->
+                mainHandler.post { processRecognizedSpeech(transcript) }
+            },
+            onStatusUpdate = { statusMsg ->
+                mainHandler.post {
+                    if (!isZeroInterruptYieldingToSpeaker) {
+                        AssistantRuntimeBus.updateLiveTranscript(statusMsg)
+                    }
+                }
+            },
+            isOwnTtsSpeaking = { AssistantRuntimeBus.isTtsSpeaking() }
+        ).also { audioRecordEngine = it }
+    }
+
     private fun stopStandbyAndSelf() {
         shouldContinueListening = false
         isYieldingToMedia = false
+        lastNotificationText = null
+        stopZeroInterruptOrchestration()
         mainHandler.removeCallbacksAndMessages(null)
-        audioRecordEngine?.stop()
         destroyRecognizer()
-        if (AssistantRuntimeBus.liveTranscript.value == MEDIA_YIELD_MESSAGE) {
+        val currentTranscript = AssistantRuntimeBus.liveTranscript.value
+        if (currentTranscript == MEDIA_YIELD_MESSAGE || currentTranscript == SPEAKER_YIELD_MESSAGE) {
             AssistantRuntimeBus.updateLiveTranscript("")
         }
         AssistantRuntimeBus.updateStandbyState(false)
@@ -140,10 +263,7 @@ class VoiceStandbyService : Service() {
         stopSelf()
     }
 
-    private fun isMediaCurrentlyPlaying(): Boolean {
-        val audioManager = getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-        return audioManager?.isMusicActive == true
-    }
+    private fun isMediaCurrentlyPlaying(): Boolean = mediaAudioRouteMonitor.isMediaCurrentlyPlaying()
 
     private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
         ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 請直接說出指令…"
@@ -328,7 +448,13 @@ class VoiceStandbyService : Service() {
         }
     }
 
+    private fun promoteToForegroundIfChanged(contentText: String) {
+        if (lastNotificationText == contentText) return
+        promoteToForeground(contentText)
+    }
+
     private fun promoteToForeground(contentText: String) {
+        lastNotificationText = contentText
         val notification = buildNotification(contentText)
         val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
@@ -383,8 +509,12 @@ class VoiceStandbyService : Service() {
     companion object {
         private const val CHANNEL_ID = "dwyane_voice_standby_channel"
         private const val NOTIFICATION_ID = 1008
+        private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L
+        private const val ZERO_INTERRUPT_RECONCILE_MS = 1_500L
         private const val MEDIA_YIELD_MESSAGE =
             "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）"
+        private const val SPEAKER_YIELD_MESSAGE =
+            "偵測到手機喇叭外放音樂，已自動暫停背景收音以防誤觸與浪費額度（戴上耳機或暫停音樂即自動恢復，也可點「單次收音」）"
         const val ACTION_START_STANDBY = "com.dwyanelin.dwyanebot.START_STANDBY"
         const val ACTION_STOP_STANDBY = "com.dwyanelin.dwyanebot.STOP_STANDBY"
         const val ACTION_SINGLE_SHOT = "com.dwyanelin.dwyanebot.SINGLE_SHOT"

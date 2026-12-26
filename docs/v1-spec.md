@@ -40,6 +40,7 @@
     - Within ~2.5s after media stops (and on `onReadyForSpeech`), immediately restores `本機語音待命中（可正常使用）— …` and normal engine label.
 - **Mode B — Zero-Interrupt Cockpit Engine (Optional, Gemini API Key Configured)**:
   - Uses low-level `AudioRecord` (16kHz mono 16-bit PCM) + hardware `AcousticEchoCanceler` + `NoiseSuppressor` + pure-Kotlin `VoiceActivityBuffer` (VAD + 44-byte WAV encoder). Never requests Android `AudioFocus`, so background YouTube/Spotify playback never pauses.
+  - **Context-Aware Output Routing (Added in v2.5, see [docs/v2.5-spec.md](v2.5-spec.md))**: Automatically stays continuously active for Bluetooth earbuds, wired/USB headsets, and car Bluetooth while auto-yielding when media plays through the phone's built-in speaker (preventing acoustic loopback and Gemini API quota burn), and mutes VAD frames during own TTS playback.
   - **Galaxy S24 Mic Priority (Locked)**: `AudioSource.VOICE_COMMUNICATION` MUST be attempted first (preserves Samsung hardware AGC/AEC for far-field speech), falling back to `VOICE_RECOGNITION` and `MIC`; default `vadSensitivityRms = 1100` (slider `400..2500`).
   - **Official Dedicated 2-Model Speech Failover**:
     - Primary: `gemini-transcribe-1` (Google official dedicated speech-to-text model).

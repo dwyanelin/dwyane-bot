@@ -325,7 +325,7 @@ private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean
                     Text("零打斷座艙引擎（不暫停 YouTube）", fontWeight = FontWeight.SemiBold)
                     Text(
                         text = if (hasGeminiKey) {
-                            "已啟用：底層 AudioRecord（不搶 AudioFocus）＋ Gemini 音訊直解"
+                            "已啟用：耳機／車機播歌不中斷，手機喇叭外放時自動避讓防誤觸與省額度"
                         } else {
                             "請於上方驗證並套用 Gemini API 金鑰後方可啟用"
                         },
@@ -358,7 +358,7 @@ private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean
             }
             Text(
                 text = "零打斷收音門檻：${settings.vadSensitivityRms} RMS（車內吵雜往右調高，安靜室內往左調低）",
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Slider(
