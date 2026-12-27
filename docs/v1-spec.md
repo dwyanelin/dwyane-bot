@@ -1,6 +1,7 @@
-# v1 Product & Technical Specification (v1.0.0 – v1.5.3)
+# v1 (v1.0.0 – v1.5.3) — Voice Command Cockpit & Dual-Engine Foundation
 
-> **Status**: Shipped (v1.0.0 → v1.5.3)  
+> **Status**: Completed  
+> **Releases**: `v1.0.0` → `v1.5.3`  
 > **App Name**: `Dwyane Bot`  
 > **Application ID**: `com.dwyanelin.dwyanebot`  
 > **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`; originally `compileSdk = 35` in v1, upgraded to `compileSdk = 36` / `targetSdk = 36` in v2.5; primary test device: Samsung Galaxy S24 / One UI 9)  
@@ -51,7 +52,7 @@
 
 ### F3. Dual-Core NLU, Multi-Command Chaining & Voice Macros
 - **Local Deterministic NLU (`LocalIntentParser` + `ChineseNumberParser` + `AppAliasCatalog`)**:
-  - Supports navigation (`導航到台北 101`, `附近美食`), timers (`設定 3 分鐘計時器`, `一個半小時`), alarms (`設明天早上七點半的鬧鐘`), media search (YouTube, YouTube Music, Spotify), phone dial, LINE/SMS drafts, camera, system settings, AI app launch, installed app discovery with Taiwanese aliases (`賴` → LINE, `哀居` → Instagram, `脆` → Threads, `熊貓` → foodpanda), and explicit web search *(unrecognized casual speech returns silent `NO_OP` since v2.4.2 instead of defaulting to Google search)*.
+  - Supports navigation (`導航到台北 101`, `附近美食`), timers (`設定 3 分鐘計時器`, `一個半小時`), alarms (`設明天早上七點半的鬧鐘`), media search (YouTube, YouTube Music, Spotify), phone dial, LINE/SMS drafts, camera, system settings, AI app launch, installed app discovery with Taiwanese aliases (`賴` → LINE, `哀居` → Instagram, `脆` → Threads, `熊貓` → foodpanda), and explicit web search *(unrecognized casual speech returns silent `NO_OP` since v2.4.2; see [docs/v2.4-spec.md](v2.4-spec.md))*.
 - **Multi-Command Chaining (`CompoundCommandPlanner`)**:
   - Splits compound utterances or Voice Macros on conjunctions (`並`, `並且`, `然後`, `接著`, `順便`, `同時`, `+`, `and`, `then`).
   - Orders steps so background/fast actions (timers/alarms) execute first, media playback executes with a 2.8s launch buffer, and foreground-dominant navigation (Google Maps) launches last.

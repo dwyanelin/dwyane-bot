@@ -1,6 +1,7 @@
-# v2.0.0 Product & Technical Specification
+# v2.0.0 — Personal Workflows, Notion API, RVX Routing & Device Controls
 
-> **Status**: Shipped (`v2.0.0`, `versionCode = 200`, PR #8)  
+> **Status**: Completed  
+> **Releases**: `v2.0.0` (`versionCode = 200`, PR #8)  
 > **Builds On**: [docs/v1-spec.md](v1-spec.md)  
 > **Focus**: Personal productivity workflows & device integrations that mainstream assistants cannot easily replace out of the box (Notion official API, RVX media routing, custom alarm reminder labels, native device controls, and generic Smart Home Webhooks).
 
@@ -30,7 +31,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 - **Auto-Adaptive Page vs. Database Write**:
   - Probes `GET /v1/databases/{id}` first:
     - **Database (HTTP 2xx)**: Inspects `properties` to dynamically locate the property whose `type == "title"` (works regardless of whether the user named the title column `Name`, `名稱`, `任務`, etc.), then calls `POST /v1/pages` to insert a new row.
-    - **Page (otherwise)**: Calls `PATCH /v1/blocks/{id}/children` (`Notion-Version: 2026-03-11`) with `"position": { "type": "start" }` to prepend an unchecked `to_do` checkbox block (for To-Do commands) or a `bulleted_list_item` block (for Idea commands) directly at the top of the page.
+    - **Page (otherwise)**: Calls `PATCH /v1/blocks/{id}/children` to write an unchecked `to_do` checkbox block (for To-Do commands) or a `bulleted_list_item` block (for Idea commands) *(upgraded in v2.4.1 to top-of-page prepend via `Notion-Version: 2026-03-11`; see [docs/v2.4-spec.md](v2.4-spec.md))*.
 - **Voice Patterns (`ExtendedIntentMatchers.parseNotionIntent`)**:
   - To-Do bucket (`NOTION_TODO`): `「打開 Notion 記錄我等等要去藥局的 To-Do List」`, `「記待辦 去蝦皮取貨」`, `「在 Notion 新增待辦 ...」` *(parser accepts both `記錄` and `紀錄`; UI examples strictly use verb `記錄` and `資料庫` / `由新到舊排序` since v2.5)*.
   - Idea bucket (`NOTION_IDEA`): `「存靈感進 Notion 明天寫產品提案」`, `「記靈感 ...」`.
@@ -44,7 +45,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 - **Routing Priority (`ExtendedIntentMatchers.parseMediaIntent` + `IntentDispatcher`)**:
   1. Explicit voice override (`「用 RVX 播放周杰倫晴天」`, `「打開 RVX Music 播排行榜」`) routes directly to the matching installed RVX/ReVanced package.
   2. Generic commands (`「我想聽告五人的歌」`, `「播放...」`) route to `settings.defaultMusicPackage` or `settings.defaultVideoPackage`.
-  3. `IntentDispatcher.dispatchMediaSearch()` supports direct `MEDIA_PLAY_FROM_SEARCH` and deep-link search across all YouTube/RVX/ReVanced/Spotify packages.
+  3. `IntentDispatcher.dispatchMediaSearch()` supports direct `MEDIA_PLAY_FROM_SEARCH` and deep-link search across all YouTube/RVX/ReVanced/Spotify packages *(unified with single-step mini-player-safe Accessibility playback across the YouTube/RVX Music & Video families in [docs/v2.4-spec.md](v2.4-spec.md))*.
 - **AC**: Selecting RVX / RVX Music in Settings causes generic media commands to launch RVX / RVX Music by default, while explicit voice commands can override at any time.
 
 ### F4. Native Local Device Controls (`DEVICE_CONTROL`) & Generic Smart Home Webhooks (`WEBHOOK`)
