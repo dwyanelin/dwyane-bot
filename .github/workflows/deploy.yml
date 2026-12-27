@@ -3,6 +3,7 @@ name: CD Build & Publish Signed Android Release
 on:
   push:
     branches: [main]
+    paths-ignore: ['**/*.md', '.githooks/**']
   workflow_dispatch:
 
 permissions:
