@@ -71,6 +71,43 @@ class V21WorkflowTest {
     }
 
     @Test
+    fun `parses IG and LINE drafts cleanly even when ASR emits Simplified Chinese verbs`() {
+        val aliases = listOf(
+            ContactAlias(
+                id = "c1",
+                spokenName = "Stacy",
+                instagramHandle = "stacy_chen99",
+                lineDisplayName = "Stacy Lin"
+            )
+        )
+        val igCmd = LocalIntentParser.parse(
+            rawTranscript = "打開 IG 跟 Stacy 说雨也太大了吧",
+            contactAliases = aliases
+        )
+        assertEquals(CommandActionType.SEND_MESSAGE, igCmd.actionType)
+        assertEquals(AppWorkflowRecipes.PKG_INSTAGRAM, igCmd.targetPackage)
+        assertEquals("stacy_chen99", igCmd.recipient)
+        assertEquals("雨也太大了吧", igCmd.messageBody)
+
+        val lineCmd = LocalIntentParser.parse(
+            rawTranscript = "打开 LINE 跟 Stacy 说我快到了",
+            contactAliases = aliases
+        )
+        assertEquals(CommandActionType.SEND_MESSAGE, lineCmd.actionType)
+        assertEquals(AppWorkflowRecipes.PKG_LINE, lineCmd.targetPackage)
+        assertEquals("Stacy Lin", lineCmd.recipient)
+        assertEquals("我快到了", lineCmd.messageBody)
+
+        val directMsgCmd = LocalIntentParser.parse(
+            rawTranscript = "密 Stacy 说等一下见",
+            contactAliases = aliases
+        )
+        assertEquals(CommandActionType.SEND_MESSAGE, directMsgCmd.actionType)
+        assertEquals("Stacy Lin", directMsgCmd.recipient)
+        assertEquals("等一下见", directMsgCmd.messageBody)
+    }
+
+    @Test
     fun `parses Shopee top-sales search without splitting sort clause and builds 4-step workflow`() {
         val planned = CompoundCommandPlanner.plan("蝦皮搜尋無線耳機並使用月銷熱賣排序")
         assertEquals(1, planned.size)

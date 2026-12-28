@@ -405,7 +405,7 @@ object AssistantRuntimeBus {
                 return@launch
             }
 
-            val localResult = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
+            val finalCommand = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
                 rawTranscript = commandText,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
@@ -414,18 +414,6 @@ object AssistantRuntimeBus {
                 webhooks = _webhooks.value,
                 contactAliases = _contactAliases.value
             )
-
-            val apiKey = preferencesRepository.getGeminiApiKey()
-            val finalCommand = if (localResult.confidence < 0.80 && apiKey.isNotBlank()) {
-                GeminiIntentClient.resolveWithGemini(
-                    transcript = commandText,
-                    apiKey = apiKey,
-                    model = _settings.value.geminiModel,
-                    installedApps = _installedApps.value
-                ) ?: localResult
-            } else {
-                localResult
-            }
 
             if (finalCommand.actionType == CommandActionType.NO_OP) {
                 _status.value = if (_isStandbyActive.value) {

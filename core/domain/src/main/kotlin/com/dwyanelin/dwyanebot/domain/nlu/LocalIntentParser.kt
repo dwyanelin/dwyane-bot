@@ -248,7 +248,9 @@ object LocalIntentParser {
         nowEpochMs: Long
     ): ParsedCommand? {
         val lineMsgMatch = Regex(
-            """^(?:(?:打開|開啟|用)\s*(?:LINE|line|賴|頼)\s*)?(?:傳(?:LINE|line|賴|訊息|簡訊)?給|密|發訊息給)\s*([^說:：,，]+?)(?:\s*(?:說|內容是|:|：)\s*(.+))?$"""
+            """^(?:(?:打開|打开|開啟|开启|用)\s*(?:LINE|line|賴|赖|頼)\s*)?""" +
+                """(?:傳(?:LINE|line|賴|赖|訊息|讯息|簡訊|简讯)?[給给]|传(?:LINE|line|賴|赖|訊息|讯息|簡訊|简讯)?[給给]|""" +
+                """密|發訊息給|发讯息给)\s*([^說说:：,，]+?)(?:\s*(?:說|说|內容是|内容是|:|：)\s*(.+))?$"""
         ).find(text) ?: return null
 
         val spokenRecipient = lineMsgMatch.groupValues[1].trim()
