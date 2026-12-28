@@ -56,6 +56,7 @@ High-level version plan for **Dwyane Bot**. Every milestone uses a standardized 
   - Replaced the home-screen top update banner with a top-level centered Material 3 `AlertDialog` modal (`UpdatePromptDialog` + `AppUpdateStateTransitions`) with dismissal persistence across silent resumes and live download-complete prompts.
   - Standardized all UI copy and AI spoken replies to strict Taiwan Traditional Chinese (`zh-TW`) conventions and added `UiDisplayLabels` to eliminate raw enum/engine identifiers from the UI.
   - Added context-aware automatic audio output routing (`ZeroInterruptRoutingPolicy` + `MediaAudioRouteMonitor`) so the Zero-Interrupt engine stays continuously active on Bluetooth/wired headsets and car audio while automatically yielding during phone built-in speaker playback (zero manual toggles, no API quota burn) and muting VAD during own TTS replies.
+  - Added voice playback speed control (`PlaybackSpeedIntentParser` + `PlaybackSpeedNodeHelper`) for the YouTube / RVX Video and YouTube Music / RVX Music families with absolute & smart relative `±0.25x` commands, foreground-first + smart background wakeup routing, and dual-path Accessibility automation.
 
 ## v2.6+ / v3 — Future Backlog (Planned)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).

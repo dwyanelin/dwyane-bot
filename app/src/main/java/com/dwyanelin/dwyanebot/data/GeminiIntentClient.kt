@@ -404,7 +404,7 @@ object GeminiIntentClient {
     }
 
     private fun buildRequestJson(transcript: String, appHints: String, model: String): String {
-        val actionList = "NAVIGATE|MEDIA_SEARCH|SET_TIMER|SET_ALARM|OPEN_APP|" +
+        val actionList = "NAVIGATE|MEDIA_SEARCH|MEDIA_PLAYBACK_SPEED|SET_TIMER|SET_ALARM|OPEN_APP|" +
             "SEND_MESSAGE|CALL_PHONE|WEB_SEARCH|ASK_AI|OPEN_CAMERA|SYSTEM_SETTINGS|NO_OP"
         val systemInstruction = """
             You are Dwyane Bot's Android intent parser. Return ONLY raw JSON matching:

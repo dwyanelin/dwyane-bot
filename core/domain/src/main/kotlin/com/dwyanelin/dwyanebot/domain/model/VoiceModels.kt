@@ -23,6 +23,7 @@ enum class AssistantStatus {
 enum class CommandActionType {
     NAVIGATE,
     MEDIA_SEARCH,
+    MEDIA_PLAYBACK_SPEED,
     SET_TIMER,
     SET_ALARM,
     OPEN_APP,

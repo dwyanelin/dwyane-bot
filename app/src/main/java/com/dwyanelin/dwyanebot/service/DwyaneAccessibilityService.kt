@@ -13,6 +13,7 @@ import com.dwyanelin.dwyanebot.BuildConfig
 import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.dwyanebot.domain.automation.UiStepAction
 import com.dwyanelin.dwyanebot.domain.automation.UiStepRule
+import com.dwyanelin.dwyanebot.domain.nlu.PlaybackSpeedIntentParser
 
 class DwyaneAccessibilityService : AccessibilityService() {
 
@@ -24,6 +25,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private var backRecoveryCount = 0
     private var lastBackPressedAtMs = 0L
     private var relaunchedOnceAfterBack = false
+    private var workflowRememberedSpeed: Double? = null
+    private var lastAppliedSpeedLabel: String? = null
 
     private val workflowTick = object : Runnable {
         override fun run() {
@@ -51,6 +54,10 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val pkg = event?.packageName?.toString() ?: return
+        lastObservedForegroundPackage = pkg
+        if (PlaybackSpeedIntentParser.isSupportedSpeedPackage(pkg)) {
+            lastObservedMediaPackage = pkg
+        }
 
         if (activeWorkflow == null) {
             val queuedWorkflow = AssistantRuntimeBus.consumeMultiStepWorkflowIfValid(pkg)
@@ -84,11 +91,13 @@ class DwyaneAccessibilityService : AccessibilityService() {
         backRecoveryCount = 0
         lastBackPressedAtMs = 0L
         relaunchedOnceAfterBack = false
+        workflowRememberedSpeed = null
+        lastAppliedSpeedLabel = null
         stepStartedAtMs = System.currentTimeMillis()
-        val initialDelayMs = if (workflow.steps.firstOrNull()?.action == UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON) {
-            1_100L
-        } else {
-            450L
+        val initialDelayMs = when {
+            workflow.steps.firstOrNull()?.action == UiStepAction.CLICK_TOP_RIGHT_HEADER_BUTTON -> 1_100L
+            workflow.steps.lastOrNull()?.action == UiStepAction.SELECT_PLAYBACK_SPEED -> 250L
+            else -> 450L
         }
         nextAllowedStepAtMs = stepStartedAtMs + initialDelayMs
         if (BuildConfig.DEBUG) {
@@ -162,7 +171,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
         stepStartedAtMs = now
         nextAllowedStepAtMs = now + completedStep.settleDelayMs
         if (currentStepIndex >= workflow.steps.size) {
-            finishWorkflow(succeeded = true, reason = "已完成：${workflow.label}")
+            val doneMsg = lastAppliedSpeedLabel?.let { "已將播放速度調整為 $it" }
+                ?: "已完成：${workflow.label}"
+            finishWorkflow(succeeded = true, reason = doneMsg)
         } else {
             val next = workflow.steps[currentStepIndex]
             AssistantRuntimeBus.updateStatusBanner(
@@ -180,6 +191,28 @@ class DwyaneAccessibilityService : AccessibilityService() {
         val isClickStep = currentStep.action == UiStepAction.CLICK_NODE ||
             currentStep.action == UiStepAction.CLICK_OPTIONAL
         if (!isClickStep) return false
+
+        val speedStepIndex = workflow.steps.indexOfFirst { it.action == UiStepAction.SELECT_PLAYBACK_SPEED }
+        if (speedStepIndex > currentStepIndex && PlaybackSpeedNodeHelper.isSpeedSelectorDialogVisible(root)) {
+            currentStepIndex = speedStepIndex
+            backRecoveryCount = 0
+            stepStartedAtMs = now
+            nextAllowedStepAtMs = now + 120L
+            AssistantRuntimeBus.updateStatusBanner("已進入倍速選單，正在套用速度…")
+            return true
+        }
+
+        val readyAheadIndex = findReadyOptionalChainStep(root, workflow, currentStep)
+        if (readyAheadIndex != null) {
+            val targetStep = workflow.steps[readyAheadIndex]
+            currentStepIndex = readyAheadIndex
+            backRecoveryCount = 0
+            stepStartedAtMs = now
+            nextAllowedStepAtMs = now + 150L
+            AssistantRuntimeBus.updateStatusBanner("已就位，直接執行：${targetStep.description}")
+            return true
+        }
+
         val nextStep = workflow.steps.getOrNull(currentStepIndex + 1) ?: return false
 
         val nextReady = when {
@@ -198,6 +231,24 @@ class DwyaneAccessibilityService : AccessibilityService() {
         nextAllowedStepAtMs = now + 150L
         AssistantRuntimeBus.updateStatusBanner("已就位，直接執行：${nextStep.description}")
         return true
+    }
+
+    private fun findReadyOptionalChainStep(root: AccessibilityNodeInfo, workflow: MultiStepUiWorkflow, currentStep: UiStepRule): Int? {
+        if (currentStep.action != UiStepAction.CLICK_OPTIONAL) return null
+        val isPreControlStep = currentStep.stepId == "speed_expand_mini_player" ||
+            currentStep.stepId == "speed_reveal_video_controls"
+        if (!isPreControlStep) return null
+
+        for (idx in (currentStepIndex + 1) until workflow.steps.size) {
+            val candidate = workflow.steps[idx]
+            val isDirectOrMenuStep = candidate.stepId == "speed_tap_rvx_direct_button" ||
+                candidate.stepId == "speed_tap_player_settings" ||
+                candidate.stepId == "speed_tap_menu_row"
+            if (isDirectOrMenuStep && AccessibilityNodeMatcher.findMatchingNode(root, candidate) != null) {
+                return idx
+            }
+        }
+        return null
     }
 
     private fun tryBackRecovery(workflow: MultiStepUiWorkflow, now: Long): Boolean {
@@ -236,6 +287,11 @@ class DwyaneAccessibilityService : AccessibilityService() {
                         }
                         ?.let { AccessibilityNodeMatcher.findResultNodeByText(root, it) }
                     ?: return false
+                if (step.stepId == "speed_tap_rvx_direct_button" || step.stepId == "speed_tap_menu_row") {
+                    PlaybackSpeedNodeHelper.readSpeedFromNode(target)?.let { detected ->
+                        workflowRememberedSpeed = detected
+                    }
+                }
                 AccessibilityNodeMatcher.clickNodeOrAncestor(this, target)
             }
             UiStepAction.INPUT_TEXT -> {
@@ -272,6 +328,17 @@ class DwyaneAccessibilityService : AccessibilityService() {
                 ) ?: return false
                 AccessibilityNodeMatcher.tapNodeBounds(this, target)
             }
+            UiStepAction.SELECT_PLAYBACK_SPEED -> {
+                val speedSpec = step.textPayload ?: return false
+                val applied = PlaybackSpeedNodeHelper.selectPlaybackSpeed(
+                    service = this,
+                    root = root,
+                    speedSpec = speedSpec,
+                    rememberedCurrentSpeed = workflowRememberedSpeed
+                ) ?: return false
+                lastAppliedSpeedLabel = PlaybackSpeedIntentParser.formatSpeedLabel(applied)
+                true
+            }
         }
     }
 
@@ -281,6 +348,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
         backRecoveryCount = 0
         lastBackPressedAtMs = 0L
         relaunchedOnceAfterBack = false
+        workflowRememberedSpeed = null
+        lastAppliedSpeedLabel = null
         mainHandler.removeCallbacks(workflowTick)
         AssistantRuntimeBus.updateStatusBanner(reason)
         if (succeeded) {
@@ -333,6 +402,31 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
         @Volatile
         private var instance: DwyaneAccessibilityService? = null
+
+        @Volatile
+        private var lastObservedForegroundPackage: String? = null
+
+        @Volatile
+        private var lastObservedMediaPackage: String? = null
+
+        fun currentForegroundPackage(): String? = instance?.rootInActiveWindow?.packageName?.toString() ?: lastObservedForegroundPackage
+
+        fun lastObservedMediaPackage(): String? = lastObservedMediaPackage
+
+        fun triggerQueuedWorkflowIfForeground(packageName: String): Boolean {
+            val service = instance ?: return false
+            service.mainHandler.post {
+                val currentPkg = service.rootInActiveWindow?.packageName?.toString()
+                    ?: lastObservedForegroundPackage
+                if (currentPkg == packageName) {
+                    val queued = AssistantRuntimeBus.consumeMultiStepWorkflowIfValid(packageName)
+                    if (queued != null) {
+                        service.startWorkflow(queued)
+                    }
+                }
+            }
+            return true
+        }
 
         fun requestDelayedUiSnapshot(): Boolean {
             val service = instance ?: return false

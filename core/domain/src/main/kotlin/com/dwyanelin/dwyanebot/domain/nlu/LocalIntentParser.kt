@@ -65,6 +65,13 @@ object LocalIntentParser {
             engineTag,
             nowEpochMs
         )?.let { return it }
+        PlaybackSpeedIntentParser.parse(
+            original,
+            workingText,
+            installedApps,
+            settings,
+            engineTag
+        )?.let { return it }
         ExtendedIntentMatchers.parseMediaIntent(
             original,
             workingText,

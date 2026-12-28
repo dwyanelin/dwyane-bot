@@ -7,7 +7,8 @@ enum class UiStepAction {
     CLICK_RESULT_TEXT,
     CLICK_OPTIONAL,
     CLICK_TOP_RIGHT_HEADER_BUTTON,
-    CLICK_OVERLAY_ROW
+    CLICK_OVERLAY_ROW,
+    SELECT_PLAYBACK_SPEED
 }
 
 data class UiStepRule(

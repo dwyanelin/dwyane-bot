@@ -24,6 +24,7 @@ object UiDisplayLabels {
     fun actionLabel(actionType: CommandActionType): String = when (actionType) {
         CommandActionType.NAVIGATE -> "地圖導航"
         CommandActionType.MEDIA_SEARCH -> "影音播放"
+        CommandActionType.MEDIA_PLAYBACK_SPEED -> "調整播放速度"
         CommandActionType.SET_TIMER -> "計時器"
         CommandActionType.SET_ALARM -> "鬧鐘"
         CommandActionType.OPEN_APP -> "開啟應用程式"

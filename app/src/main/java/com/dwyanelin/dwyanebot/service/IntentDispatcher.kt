@@ -22,6 +22,7 @@ class IntentDispatcher(context: Context) {
             CommandActionType.SET_ALARM -> dispatchAlarm(command)
             CommandActionType.NAVIGATE -> dispatchNavigation(command)
             CommandActionType.MEDIA_SEARCH -> dispatchMediaSearch(command)
+            CommandActionType.MEDIA_PLAYBACK_SPEED -> dispatchMediaPlaybackSpeed(command)
             CommandActionType.CALL_PHONE -> dispatchDial(command)
             CommandActionType.SEND_MESSAGE -> dispatchMessage(command)
             CommandActionType.OPEN_CAMERA -> dispatchCamera()
@@ -124,6 +125,18 @@ class IntentDispatcher(context: Context) {
                 Uri.parse("https://www.youtube.com/results?search_query=$encoded")
             )
         )
+    }
+
+    private fun dispatchMediaPlaybackSpeed(command: ParsedCommand): Boolean {
+        val pkg = command.targetPackage ?: return false
+        if (!AssistantRuntimeBus.isAccessibilityServiceEnabled()) {
+            return false
+        }
+        val foregroundPkg = DwyaneAccessibilityService.currentForegroundPackage()
+        if (foregroundPkg == pkg) {
+            return DwyaneAccessibilityService.triggerQueuedWorkflowIfForeground(pkg)
+        }
+        return launchPackageByName(pkg)
     }
 
     private fun dispatchDirectMediaPlay(query: String, packageName: String): Boolean {
