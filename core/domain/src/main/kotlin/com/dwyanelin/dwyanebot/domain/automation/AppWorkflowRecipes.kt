@@ -432,4 +432,148 @@ object AppWorkflowRecipes {
             maxBackRecoveries = 0
         )
     }
+
+    /**
+     * Dual-path Accessibility workflow for adjusting playback speed on the YouTube / RVX Video
+     * and YouTube Music / RVX Music families.
+     *
+     * Path 1 (Fast): Taps RVX's direct player overlay speed button if enabled/visible.
+     * Path 2 (Standard fallback): Opens player Settings / More menu -> taps "播放速度".
+     * Final step: Selects the exact target speed or smart relative +/-0.25x speed option.
+     */
+    fun buildYouTubePlaybackSpeedWorkflow(
+        packageName: String,
+        speedSpec: String,
+        speedSummary: String,
+        nowEpochMs: Long = System.currentTimeMillis()
+    ): MultiStepUiWorkflow {
+        val isMusic = isYouTubeMusicFamily(packageName)
+        val steps = mutableListOf<UiStepRule>()
+
+        steps.add(
+            UiStepRule(
+                stepId = "speed_expand_mini_player",
+                description = "展開播放器",
+                action = UiStepAction.CLICK_OPTIONAL,
+                viewIdHints = listOf(
+                    "mini_player_metadata",
+                    "mini_player",
+                    "floaty_bar_subtitle_text",
+                    "floaty_bar_title_text"
+                ),
+                excludeViewIdHints = listOf(
+                    "play_pause",
+                    "close",
+                    "dismiss",
+                    "next",
+                    "previous"
+                ),
+                settleDelayMs = 650L,
+                maxWaitMs = 950L,
+                optional = true
+            )
+        )
+
+        if (!isMusic) {
+            steps.add(
+                UiStepRule(
+                    stepId = "speed_reveal_video_controls",
+                    description = "顯示影片控制列",
+                    action = UiStepAction.CLICK_OPTIONAL,
+                    viewIdHints = listOf(
+                        "player_view",
+                        "watch_player",
+                        "player_fragment_container",
+                        "player_overlays"
+                    ),
+                    descHints = listOf("影片播放器", "video player"),
+                    excludeViewIdHints = listOf(
+                        "mini_player",
+                        "pivot_bar",
+                        "toolbar"
+                    ),
+                    settleDelayMs = 450L,
+                    maxWaitMs = 1_100L,
+                    optional = true
+                )
+            )
+        }
+
+        steps.add(
+            UiStepRule(
+                stepId = "speed_tap_rvx_direct_button",
+                description = "點擊倍速按鈕",
+                action = UiStepAction.CLICK_OPTIONAL,
+                viewIdHints = listOf(
+                    "revanced_playback_speed",
+                    "rvx_playback_speed",
+                    "playback_speed_button",
+                    "speed_dialog_button",
+                    "speed_button"
+                ),
+                descHints = listOf("播放速度", "playback speed", "倍速"),
+                excludeViewIdHints = listOf("mini_player", "pivot_bar"),
+                settleDelayMs = 600L,
+                maxWaitMs = 1_100L,
+                optional = true
+            )
+        )
+
+        steps.add(
+            UiStepRule(
+                stepId = "speed_tap_player_settings",
+                description = if (isMusic) "開啟播放器選單" else "開啟影片設定",
+                action = UiStepAction.CLICK_OPTIONAL,
+                viewIdHints = if (isMusic) {
+                    listOf("player_overflow_button", "menu_button", "overflow_button", "action_menu")
+                } else {
+                    listOf("player_overflow_button", "settings_button", "menu_anchor")
+                },
+                descHints = if (isMusic) {
+                    listOf("更多選項", "選單", "設定", "more options", "menu", "settings")
+                } else {
+                    listOf("設定", "settings", "更多選項", "more options")
+                },
+                excludeViewIdHints = listOf("mini_player", "pivot_bar", "search"),
+                settleDelayMs = 600L,
+                maxWaitMs = 2_200L,
+                optional = true
+            )
+        )
+
+        steps.add(
+            UiStepRule(
+                stepId = "speed_tap_menu_row",
+                description = "開啟播放速度選單",
+                action = UiStepAction.CLICK_OPTIONAL,
+                textHints = listOf("播放速度", "playback speed", "倍速"),
+                descHints = listOf("播放速度", "playback speed", "倍速"),
+                excludeViewIdHints = listOf("mini_player", "pivot_bar"),
+                settleDelayMs = 600L,
+                maxWaitMs = 2_400L,
+                optional = true
+            )
+        )
+
+        steps.add(
+            UiStepRule(
+                stepId = "speed_select_value",
+                description = "套用$speedSummary",
+                action = UiStepAction.SELECT_PLAYBACK_SPEED,
+                textPayload = speedSpec,
+                settleDelayMs = 450L,
+                maxWaitMs = 4_500L,
+                optional = false
+            )
+        )
+
+        return MultiStepUiWorkflow(
+            id = UUID.randomUUID().toString(),
+            label = "調整播放速度（$speedSummary）",
+            targetPackage = packageName,
+            steps = steps,
+            expiresAtEpochMs = nowEpochMs + WORKFLOW_TTL_MS,
+            maxBackRecoveries = 0
+        )
+    }
 }

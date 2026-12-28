@@ -51,6 +51,7 @@ object AssistantRuntimeBus {
     private var tts: TextToSpeech? = null
     private var ttsReady = false
     private var confirmationJob: Job? = null
+    private var lastLaunchedMediaPackage: String? = null
 
     private val _status = MutableStateFlow(AssistantStatus.IDLE)
     val status: StateFlow<AssistantStatus> = _status.asStateFlow()
@@ -457,8 +458,9 @@ object AssistantRuntimeBus {
 
         var allOk = true
         for (step in steps) {
-            val cmd = step.command
+            val cmd = resolveRuntimeTarget(step.command)
             _lastParsedCommand.value = cmd
+            rememberMediaPackageIfApplicable(cmd)
             prepareAccessibilityAutomation(cmd)
             val (stepOk, _) = CommandExecutionCoordinator.dispatchCommandAsync(
                 command = cmd,
@@ -533,27 +535,31 @@ object AssistantRuntimeBus {
     private fun executeCommandNow(command: ParsedCommand, latencyMs: Long, alreadySpoke: Boolean = false) {
         scope.launch {
             _status.value = AssistantStatus.EXECUTING
-            val isAsyncCloud = command.actionType == CommandActionType.NOTION_WRITE ||
-                command.actionType == CommandActionType.WEBHOOK
-            if (!alreadySpoke && !isAsyncCloud) {
-                speakIfEnabled(command.spokenReply)
+            val resolvedCommand = resolveRuntimeTarget(command)
+            rememberMediaPackageIfApplicable(resolvedCommand)
+            val isAsyncCloud = resolvedCommand.actionType == CommandActionType.NOTION_WRITE ||
+                resolvedCommand.actionType == CommandActionType.WEBHOOK
+            val missingA11yForSpeed = resolvedCommand.actionType == CommandActionType.MEDIA_PLAYBACK_SPEED &&
+                !isAccessibilityServiceEnabled()
+            if (!alreadySpoke && !isAsyncCloud && !missingA11yForSpeed) {
+                speakIfEnabled(resolvedCommand.spokenReply)
             }
 
-            prepareAccessibilityAutomation(command)
+            prepareAccessibilityAutomation(resolvedCommand)
 
             val (ok, resultBanner) = CommandExecutionCoordinator.dispatchCommandAsync(
-                command = command,
+                command = resolvedCommand,
                 settings = _settings.value,
                 webhooks = _webhooks.value,
                 preferencesRepository = preferencesRepository,
                 intentDispatcher = intentDispatcher
             )
-            val resolvedReply = resultBanner ?: if (ok) {
-                command.spokenReply
-            } else {
-                "找不到對應應用程式，已改用網頁開啟"
+            val resolvedReply = resultBanner ?: when {
+                missingA11yForSpeed -> "請先於設定頁開啟系統無障礙服務，才能聲控調整播放速度"
+                ok -> resolvedCommand.spokenReply
+                else -> "找不到對應應用程式，已改用網頁開啟"
             }
-            if (isAsyncCloud) {
+            if (isAsyncCloud || missingA11yForSpeed) {
                 speakIfEnabled(resolvedReply)
             }
             _statusBanner.value = resolvedReply
@@ -561,10 +567,10 @@ object AssistantRuntimeBus {
             val entry = CommandHistoryEntry(
                 id = UUID.randomUUID().toString(),
                 timestampEpochMs = System.currentTimeMillis(),
-                rawTranscript = command.rawTranscript,
+                rawTranscript = resolvedCommand.rawTranscript,
                 resolvedSummary = resolvedReply,
-                actionType = command.actionType,
-                sourceEngine = command.sourceEngine,
+                actionType = resolvedCommand.actionType,
+                sourceEngine = resolvedCommand.sourceEngine,
                 latencyMs = latencyMs,
                 succeeded = ok
             )
@@ -576,6 +582,22 @@ object AssistantRuntimeBus {
             } else {
                 AssistantStatus.IDLE
             }
+        }
+    }
+
+    private fun resolveRuntimeTarget(command: ParsedCommand): ParsedCommand = CommandExecutionCoordinator.resolveCommandTargetIfNeeded(
+        command = command,
+        installedApps = _installedApps.value,
+        settings = _settings.value,
+        foregroundPackage = DwyaneAccessibilityService.currentForegroundPackage(),
+        lastActiveMediaPackage = DwyaneAccessibilityService.lastObservedMediaPackage()
+            ?: lastLaunchedMediaPackage
+    )
+
+    private fun rememberMediaPackageIfApplicable(command: ParsedCommand) {
+        val pkg = command.targetPackage ?: return
+        if (com.dwyanelin.dwyanebot.domain.nlu.PlaybackSpeedIntentParser.isSupportedSpeedPackage(pkg)) {
+            lastLaunchedMediaPackage = pkg
         }
     }
 

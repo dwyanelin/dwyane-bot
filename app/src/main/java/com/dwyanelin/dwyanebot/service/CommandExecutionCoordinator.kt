@@ -8,9 +8,11 @@ import com.dwyanelin.dwyanebot.domain.automation.AppWorkflowRecipes
 import com.dwyanelin.dwyanebot.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
+import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.ParsedCommand
 import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 import com.dwyanelin.dwyanebot.domain.nlu.LocalIntentParser
+import com.dwyanelin.dwyanebot.domain.nlu.PlaybackSpeedIntentParser
 import com.dwyanelin.dwyanebot.domain.update.AppUpdateInfo
 
 data class PendingConfirmation(
@@ -43,6 +45,24 @@ data class ApiKeyUiState(
  * for AssistantRuntimeBus to keep runtime bus state management concise.
  */
 object CommandExecutionCoordinator {
+
+    fun resolveCommandTargetIfNeeded(
+        command: ParsedCommand,
+        installedApps: List<InstalledAppInfo>,
+        settings: AppSettings,
+        foregroundPackage: String?,
+        lastActiveMediaPackage: String?
+    ): ParsedCommand {
+        if (command.actionType != CommandActionType.MEDIA_PLAYBACK_SPEED) return command
+        val resolvedPkg = PlaybackSpeedIntentParser.resolveTargetMediaPackage(
+            explicitPackage = command.targetPackage,
+            foregroundPackage = foregroundPackage,
+            lastActiveMediaPackage = lastActiveMediaPackage,
+            installedApps = installedApps,
+            settings = settings
+        )
+        return command.copy(targetPackage = resolvedPkg)
+    }
 
     fun buildWorkflowForCommand(command: ParsedCommand): MultiStepUiWorkflow? {
         val pkg = command.targetPackage ?: return null
@@ -91,8 +111,26 @@ object CommandExecutionCoordinator {
                     packageName = pkg,
                     query = query
                 )
+            command.actionType == CommandActionType.MEDIA_PLAYBACK_SPEED &&
+                PlaybackSpeedIntentParser.isSupportedSpeedPackage(pkg) &&
+                !query.isNullOrBlank() ->
+                AppWorkflowRecipes.buildYouTubePlaybackSpeedWorkflow(
+                    packageName = pkg,
+                    speedSpec = query,
+                    speedSummary = describeSpeedSpec(query)
+                )
             else -> null
         }
+    }
+
+    private fun describeSpeedSpec(speedSpec: String): String = when {
+        speedSpec == PlaybackSpeedIntentParser.SPEC_FASTER -> "加快一階"
+        speedSpec == PlaybackSpeedIntentParser.SPEC_SLOWER -> "放慢一階"
+        speedSpec.startsWith(PlaybackSpeedIntentParser.SPEC_SET_PREFIX) -> {
+            val value = speedSpec.removePrefix(PlaybackSpeedIntentParser.SPEC_SET_PREFIX).toDoubleOrNull()
+            if (value != null) PlaybackSpeedIntentParser.formatSpeedLabel(value) else speedSpec
+        }
+        else -> speedSpec
     }
 
     suspend fun dispatchCommandAsync(
