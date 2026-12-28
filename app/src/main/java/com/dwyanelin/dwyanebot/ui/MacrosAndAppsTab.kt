@@ -1,6 +1,7 @@
 package com.dwyanelin.dwyanebot.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,17 +21,21 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +64,7 @@ fun MacrosAndAppsTab(
     var triggerInput by remember { mutableStateOf("") }
     var targetCommandInput by remember { mutableStateOf("") }
     var appSearchQuery by remember { mutableStateOf("") }
+    var pendingEditMacro by remember { mutableStateOf<VoiceMacro?>(null) }
     var pendingDeleteMacro by remember { mutableStateOf<VoiceMacro?>(null) }
     val focusManager = LocalFocusManager.current
 
@@ -135,6 +141,7 @@ fun MacrosAndAppsTab(
                         )
                     },
                     onRun = { onRunCommand(macro.triggerPhrase) },
+                    onRequestEdit = { pendingEditMacro = macro },
                     onRequestDelete = { pendingDeleteMacro = macro }
                 )
             }
@@ -154,6 +161,26 @@ fun MacrosAndAppsTab(
                 onOpen = { onRunCommand("打開 ${app.appName}") }
             )
         }
+    }
+
+    val macroToEdit = pendingEditMacro
+    if (macroToEdit != null) {
+        EditMacroDialog(
+            macro = macroToEdit,
+            onSave = { newTrigger, newTargetCommand ->
+                val updated = updateVoiceMacro(
+                    macros = macros,
+                    targetId = macroToEdit.id,
+                    newTriggerPhrase = newTrigger,
+                    newTargetCommand = newTargetCommand
+                )
+                if (updated != null) {
+                    onSaveMacros(updated, "已更新語音捷徑「${newTrigger.trim()}」")
+                }
+                pendingEditMacro = null
+            },
+            onDismiss = { pendingEditMacro = null }
+        )
     }
 
     val macroToDelete = pendingDeleteMacro
@@ -290,41 +317,150 @@ private fun AddMacroCard(
 }
 
 @Composable
-private fun MacroItemCard(macro: VoiceMacro, onToggle: (Boolean) -> Unit, onRun: () -> Unit, onRequestDelete: () -> Unit) {
+private fun MacroItemCard(
+    macro: VoiceMacro,
+    onToggle: (Boolean) -> Unit,
+    onRun: () -> Unit,
+    onRequestEdit: () -> Unit,
+    onRequestDelete: () -> Unit
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = "「${macro.triggerPhrase}」", fontWeight = FontWeight.Bold)
-                Text(
-                    text = "➔ ${macro.targetCommand}",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.primary
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(onClick = onRequestEdit)
+                    .padding(start = 16.dp, end = 14.dp, top = 14.dp, bottom = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = "「${macro.triggerPhrase}」", fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = "➔ ${macro.targetCommand}",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Switch(checked = macro.enabled, onCheckedChange = onToggle)
+            }
+            HorizontalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f),
+                modifier = Modifier.padding(horizontal = 14.dp)
+            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 2.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                TextButton(onClick = onRun) {
+                    Icon(
+                        imageVector = Icons.Default.PlayArrow,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("測試執行")
+                }
+                TextButton(onClick = onRequestEdit) {
+                    Icon(
+                        imageVector = Icons.Default.Edit,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text("編輯")
+                }
+                IconButton(onClick = onRequestDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "刪除語音捷徑",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun EditMacroDialog(macro: VoiceMacro, onSave: (triggerPhrase: String, targetCommand: String) -> Unit, onDismiss: () -> Unit) {
+    var triggerDraft by remember(macro.id) { mutableStateOf(macro.triggerPhrase) }
+    var targetDraft by remember(macro.id) { mutableStateOf(macro.targetCommand) }
+    val trimmedTrigger = triggerDraft.trim()
+    val trimmedTarget = targetDraft.trim()
+    val hasChanges = trimmedTrigger != macro.triggerPhrase || trimmedTarget != macro.targetCommand
+    val canSave = trimmedTrigger.isNotEmpty() && trimmedTarget.isNotEmpty() && hasChanges
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+        title = {
+            Text(text = "編輯語音捷徑", style = MaterialTheme.typography.titleLarge)
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = triggerDraft,
+                    onValueChange = { triggerDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                    label = { Text("觸發口令") }
+                )
+                OutlinedTextField(
+                    value = targetDraft,
+                    onValueChange = { targetDraft = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(14.dp),
+                    minLines = 2,
+                    maxLines = 4,
+                    label = { Text("自動轉換執行指令") }
                 )
             }
-            IconButton(onClick = onRun) {
-                Icon(
-                    imageVector = Icons.Default.PlayArrow,
-                    contentDescription = "立即測試",
-                    tint = MaterialTheme.colorScheme.primary
-                )
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(trimmedTrigger, trimmedTarget) },
+                enabled = canSave
+            ) {
+                Text("儲存變更")
             }
-            IconButton(onClick = onRequestDelete) {
-                Icon(
-                    imageVector = Icons.Default.Delete,
-                    contentDescription = "刪除語音捷徑",
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("取消")
             }
-            Switch(checked = macro.enabled, onCheckedChange = onToggle)
+        }
+    )
+}
+
+internal fun updateVoiceMacro(
+    macros: List<VoiceMacro>,
+    targetId: String,
+    newTriggerPhrase: String,
+    newTargetCommand: String
+): List<VoiceMacro>? {
+    val cleanedTrigger = newTriggerPhrase.trim()
+    val cleanedCommand = newTargetCommand.trim()
+    if (cleanedTrigger.isEmpty() || cleanedCommand.isEmpty()) return null
+    if (macros.none { it.id == targetId }) return null
+    return macros.map { item ->
+        if (item.id == targetId) {
+            item.copy(
+                triggerPhrase = cleanedTrigger,
+                targetCommand = cleanedCommand
+            )
+        } else {
+            item
         }
     }
 }
