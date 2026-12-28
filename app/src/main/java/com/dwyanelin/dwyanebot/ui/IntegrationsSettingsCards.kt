@@ -4,7 +4,6 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -18,14 +17,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -33,7 +31,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -42,8 +39,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -55,6 +50,8 @@ import com.dwyanelin.dwyanebot.domain.model.InstalledAppInfo
 import com.dwyanelin.dwyanebot.domain.model.WebhookShortcut
 import com.dwyanelin.dwyanebot.domain.nlu.AppAliasCatalog
 import com.dwyanelin.dwyanebot.service.ApiKeyUiState
+import com.dwyanelin.dwyanebot.ui.theme.ConfirmDestructiveDialog
+import com.dwyanelin.dwyanebot.ui.theme.VerifiedCredentialBanner
 import java.util.UUID
 
 @Composable
@@ -74,7 +71,11 @@ fun NotionIntegrationCard(
         mutableStateOf(settings.notionIdeaTarget)
     }
 
-    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Notion 官方 API 背景直寫（To-Do & 靈感）", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -93,8 +94,11 @@ fun NotionIntegrationCard(
                 label = "notion_token_state"
             ) { applied ->
                 if (applied) {
-                    VerifiedNotionTokenCard(
-                        maskedToken = notionTokenState.maskedKey,
+                    VerifiedCredentialBanner(
+                        title = "Notion Token 已驗證套用",
+                        maskedValue = notionTokenState.maskedKey,
+                        subtitle = "已由 Android Keystore 硬體加密鎖定",
+                        removeContentDescription = "移除 Notion Token",
                         onRemove = {
                             tokenDraft = ""
                             onRemoveToken()
@@ -149,53 +153,6 @@ fun NotionIntegrationCard(
                 shape = RoundedCornerShape(14.dp)
             ) {
                 Text("儲存 Notion 目標網址")
-            }
-        }
-    }
-}
-
-@Composable
-private fun VerifiedNotionTokenCard(maskedToken: String, onRemove: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0C2A25),
-        border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.VerifiedUser,
-                contentDescription = "已驗證",
-                tint = Color(0xFF34D399),
-                modifier = Modifier.size(24.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = "Notion Token 已驗證套用",
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.Bold,
-                    color = Color(0xFFD1FAE5)
-                )
-                Text(
-                    text = maskedToken,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = Color(0xFFA7F3D0)
-                )
-            }
-            IconButton(onClick = onRemove) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "移除 Notion Token",
-                    tint = Color(0xFFA7F3D0)
-                )
             }
         }
     }
@@ -277,7 +234,11 @@ fun MediaDefaultsCard(
         AppAliasCatalog.detectInstalledMusicApps(installedApps)
     }
 
-    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("預設影音與音樂 App（支援 RVX / RVX Music）", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -293,7 +254,10 @@ fun MediaDefaultsCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 videoApps.forEach { app ->
                     val selected = settings.defaultVideoPackage == app.packageName ||
                         (settings.defaultVideoPackage.isBlank() && app.packageName == "com.google.android.youtube")
@@ -311,7 +275,10 @@ fun MediaDefaultsCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
                 musicApps.forEach { app ->
                     val selected = settings.defaultMusicPackage == app.packageName ||
                         (
@@ -337,8 +304,13 @@ fun WebhookShortcutsCard(
 ) {
     var phraseDraft by remember { mutableStateOf("") }
     var urlDraft by remember { mutableStateOf("") }
+    var pendingDeleteHook by remember { mutableStateOf<WebhookShortcut?>(null) }
 
-    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("智慧家電／自動化 Webhook 擴充介面", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -366,12 +338,18 @@ fun WebhookShortcutsCard(
                         )
                     }
                     IconButton(onClick = { onTestWebhook(hook) }) {
-                        Icon(Icons.Default.PlayArrow, contentDescription = "測試觸發")
+                        Icon(
+                            imageVector = Icons.Default.PlayArrow,
+                            contentDescription = "測試觸發",
+                            tint = MaterialTheme.colorScheme.primary
+                        )
                     }
-                    IconButton(
-                        onClick = { onSaveWebhooks(webhooks.filterNot { it.id == hook.id }) }
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "刪除 Webhook")
+                    IconButton(onClick = { pendingDeleteHook = hook }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "刪除 Webhook",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -416,6 +394,20 @@ fun WebhookShortcutsCard(
             }
         }
     }
+
+    val hookToDelete = pendingDeleteHook
+    if (hookToDelete != null) {
+        ConfirmDestructiveDialog(
+            title = "刪除 Webhook 捷徑",
+            message = "確定要刪除「${hookToDelete.triggerPhrase}」Webhook 捷徑嗎？此操作無法復原。",
+            confirmLabel = "確認刪除",
+            onConfirm = {
+                onSaveWebhooks(webhooks.filterNot { it.id == hookToDelete.id })
+                pendingDeleteHook = null
+            },
+            onDismiss = { pendingDeleteHook = null }
+        )
+    }
 }
 
 @Composable
@@ -423,8 +415,13 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
     var spokenDraft by remember { mutableStateOf("") }
     var igDraft by remember { mutableStateOf("") }
     var lineDraft by remember { mutableStateOf("") }
+    var pendingDeleteAlias by remember { mutableStateOf<ContactAlias?>(null) }
 
-    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("IG / LINE 常用聯絡人別名表", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -446,17 +443,13 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                         Text(text = alias.spokenName, fontWeight = FontWeight.SemiBold)
                         val detail = buildString {
                             if (alias.instagramHandle.isNotBlank()) {
-                                append(
-                                    "IG: ${alias.instagramHandle}"
-                                )
+                                append("IG: ${alias.instagramHandle}")
                             }
                             if (alias.instagramHandle.isNotBlank() && alias.lineDisplayName.isNotBlank()) {
                                 append(" · ")
                             }
                             if (alias.lineDisplayName.isNotBlank()) {
-                                append(
-                                    "LINE: ${alias.lineDisplayName}"
-                                )
+                                append("LINE: ${alias.lineDisplayName}")
                             }
                         }.ifBlank { "使用原名稱搜尋" }
                         Text(
@@ -465,10 +458,12 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
-                    IconButton(
-                        onClick = { onSaveAliases(aliases.filterNot { it.id == alias.id }) }
-                    ) {
-                        Icon(Icons.Default.Delete, contentDescription = "刪除聯絡人別名")
+                    IconButton(onClick = { pendingDeleteAlias = alias }) {
+                        Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "刪除聯絡人別名",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 }
             }
@@ -523,5 +518,19 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                 Text("新增聯絡人對應")
             }
         }
+    }
+
+    val aliasToDelete = pendingDeleteAlias
+    if (aliasToDelete != null) {
+        ConfirmDestructiveDialog(
+            title = "刪除聯絡人別名",
+            message = "確定要刪除「${aliasToDelete.spokenName}」的聯絡人對應設定嗎？此操作無法復原。",
+            confirmLabel = "確認刪除",
+            onConfirm = {
+                onSaveAliases(aliases.filterNot { it.id == aliasToDelete.id })
+                pendingDeleteAlias = null
+            },
+            onDismiss = { pendingDeleteAlias = null }
+        )
     }
 }

@@ -7,6 +7,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -21,11 +23,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Replay
-import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -48,17 +50,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.dwyanelin.dwyanebot.data.GeminiIntentClient
 import com.dwyanelin.dwyanebot.domain.model.AppSettings
 import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
 import com.dwyanelin.dwyanebot.service.ApiKeyUiState
 import com.dwyanelin.dwyanebot.service.AppUpdateUiState
+import com.dwyanelin.dwyanebot.ui.theme.ConfirmDestructiveDialog
+import com.dwyanelin.dwyanebot.ui.theme.GoogleBrandColors
+import com.dwyanelin.dwyanebot.ui.theme.SectionHeader
+import com.dwyanelin.dwyanebot.ui.theme.VerifiedCredentialBanner
+import com.dwyanelin.dwyanebot.ui.theme.tabular
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -66,6 +72,7 @@ import java.util.Locale
 @Composable
 fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, onClearHistory: () -> Unit) {
     val formatter = remember { SimpleDateFormat("MM/dd HH:mm:ss", Locale.TAIWAN) }
+    var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
         modifier = Modifier
@@ -79,28 +86,60 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
         ) {
             Text(
                 text = "指令執行紀錄（${history.size}）",
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleMedium.tabular(),
                 fontWeight = FontWeight.Bold
             )
             if (history.isNotEmpty()) {
-                OutlinedButton(onClick = onClearHistory) {
+                OutlinedButton(onClick = { showClearConfirm = true }) {
                     Text("清除紀錄")
                 }
             }
         }
-        Spacer(modifier = Modifier.height(10.dp))
+        Spacer(modifier = Modifier.height(12.dp))
 
         if (history.isEmpty()) {
-            Text(
-                text = "尚無執行紀錄。回首頁說一句指令或點選範例指令即可體驗！",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "尚無指令執行紀錄",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "回到待命中心說一句語音指令，或直接點選範例指令即可立即體驗。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(history, key = { it.id }) { item ->
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(14.dp)
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
                     ) {
                         Row(
                             modifier = Modifier
@@ -110,26 +149,50 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(text = item.rawTranscript, fontWeight = FontWeight.SemiBold)
+                                Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = item.resolvedSummary,
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.primary
+                                    color = if (item.succeeded) {
+                                        MaterialTheme.colorScheme.tertiary
+                                    } else {
+                                        GoogleBrandColors.YellowDark
+                                    }
                                 )
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = "${formatter.format(Date(item.timestampEpochMs))} · " +
+                                        "${UiDisplayLabels.actionLabel(item.actionType)} · " +
                                         "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
-                                    style = MaterialTheme.typography.labelSmall,
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                             IconButton(onClick = { onReplay(item.rawTranscript) }) {
-                                Icon(Icons.Default.Replay, contentDescription = "重新執行")
+                                Icon(
+                                    imageVector = Icons.Default.Replay,
+                                    contentDescription = "重新執行",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
                             }
                         }
                     }
                 }
             }
         }
+    }
+
+    if (showClearConfirm) {
+        ConfirmDestructiveDialog(
+            title = "清除所有執行紀錄",
+            message = "確定要清除全部 ${history.size} 筆指令執行紀錄嗎？此操作無法復原。",
+            confirmLabel = "確認清除",
+            onConfirm = {
+                showClearConfirm = false
+                onClearHistory()
+            },
+            onDismiss = { showClearConfirm = false }
+        )
     }
 }
 
@@ -147,7 +210,38 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             .padding(horizontal = 20.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        SectionHeader(title = "語音待命與 Google AI 引擎")
+
         SmartUnlockGuideCard(onOpenSecuritySettings = callbacks.onOpenSecuritySettings)
+
+        GeminiKeyCard(
+            apiKeyState = uiState.apiKeyState,
+            selectedModel = settings.geminiModel,
+            onSelectModel = { model ->
+                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
+            },
+            onApplyKey = callbacks.onApplyApiKey,
+            onRemoveKey = callbacks.onRemoveApiKey
+        )
+
+        AudioEngineSettingsCard(
+            settings = settings,
+            hasGeminiKey = uiState.apiKeyState.isApplied,
+            onUpdateSettings = { updated -> callbacks.onUpdateSettings(updated, null) }
+        )
+
+        WakeWordsCard(
+            wakeWordsDraft = wakeWordsDraft,
+            onDraftChange = { wakeWordsDraft = it },
+            onSave = { parsed ->
+                callbacks.onUpdateSettings(
+                    settings.copy(wakePhrases = parsed),
+                    "已儲存自訂喚醒詞"
+                )
+            }
+        )
+
+        SectionHeader(title = "個人生產力與預設應用程式")
 
         NotionIntegrationCard(
             notionTokenState = uiState.notionTokenState,
@@ -160,11 +254,6 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
                     "已儲存 Notion 目標網址"
                 )
             }
-        )
-
-        ContactAliasesCard(
-            aliases = uiState.contactAliases,
-            onSaveAliases = callbacks.onSaveContactAliases
         )
 
         MediaDefaultsCard(
@@ -184,26 +273,21 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             }
         )
 
-        GeminiKeyCard(
-            apiKeyState = uiState.apiKeyState,
-            selectedModel = settings.geminiModel,
-            onSelectModel = { model ->
-                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
+        ContactAliasesCard(
+            aliases = uiState.contactAliases,
+            onSaveAliases = callbacks.onSaveContactAliases
+        )
+
+        SectionHeader(title = "無障礙自動化、智慧家庭與安全防護")
+
+        AccessibilitySetupCard(
+            enabledInPrefs = settings.autoAccessibilityEnabled,
+            serviceActive = uiState.accessibilityActive,
+            onTogglePref = {
+                callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
             },
-            onApplyKey = callbacks.onApplyApiKey,
-            onRemoveKey = callbacks.onRemoveApiKey
-        )
-
-        AudioEngineSettingsCard(
-            settings = settings,
-            hasGeminiKey = uiState.apiKeyState.isApplied,
-            onUpdateSettings = { updated -> callbacks.onUpdateSettings(updated, null) }
-        )
-
-        WebhookShortcutsCard(
-            webhooks = uiState.webhooks,
-            onSaveWebhooks = callbacks.onSaveWebhooks,
-            onTestWebhook = callbacks.onTestWebhook
+            onOpenSettings = callbacks.onOpenAccessibilitySettings,
+            onCaptureUiSnapshot = callbacks.onCaptureUiSnapshot
         )
 
         SettingToggleCard(
@@ -222,44 +306,13 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             }
         )
 
-        AccessibilitySetupCard(
-            enabledInPrefs = settings.autoAccessibilityEnabled,
-            serviceActive = uiState.accessibilityActive,
-            onTogglePref = {
-                callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
-            },
-            onOpenSettings = callbacks.onOpenAccessibilitySettings,
-            onCaptureUiSnapshot = callbacks.onCaptureUiSnapshot
+        WebhookShortcutsCard(
+            webhooks = uiState.webhooks,
+            onSaveWebhooks = callbacks.onSaveWebhooks,
+            onTestWebhook = callbacks.onTestWebhook
         )
 
-        Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp)) {
-                Text("自訂喚醒詞（以逗號分隔）", fontWeight = FontWeight.Bold)
-                Spacer(modifier = Modifier.height(6.dp))
-                OutlinedTextField(
-                    value = wakeWordsDraft,
-                    onValueChange = { wakeWordsDraft = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Button(
-                    onClick = {
-                        val parsed = wakeWordsDraft.split(",", "，")
-                            .map { it.trim() }
-                            .filter { it.isNotEmpty() }
-                        if (parsed.isNotEmpty()) {
-                            callbacks.onUpdateSettings(
-                                settings.copy(wakePhrases = parsed),
-                                "已儲存自訂喚醒詞"
-                            )
-                        }
-                    }
-                ) {
-                    Text("儲存喚醒詞")
-                }
-            }
-        }
+        SectionHeader(title = "版本資訊與自動更新")
 
         AppVersionUpdateCard(
             updateState = uiState.updateState,
@@ -269,11 +322,48 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
 }
 
 @Composable
+private fun WakeWordsCard(wakeWordsDraft: String, onDraftChange: (String) -> Unit, onSave: (List<String>) -> Unit) {
+    val parsed = remember(wakeWordsDraft) {
+        wakeWordsDraft.split(",", "，")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("自訂喚醒詞（以逗號分隔）", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = wakeWordsDraft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = { onSave(parsed) },
+                enabled = parsed.isNotEmpty()
+            ) {
+                Text("儲存喚醒詞")
+            }
+        }
+    }
+}
+
+@Composable
 private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstallUpdate: () -> Unit) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text(
                 text = "App 版本與一鍵自動更新（目前 v${updateState.currentVersion}）",
+                style = MaterialTheme.typography.titleSmall.tabular(),
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(4.dp))
@@ -291,7 +381,10 @@ private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstall
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(4.dp))
-                Text("下載進度：$progress%", style = MaterialTheme.typography.labelSmall)
+                Text(
+                    text = "下載進度：$progress%",
+                    style = MaterialTheme.typography.labelSmall.tabular()
+                )
             } else {
                 val hasNew = updateState.availableUpdate != null
                 Button(
@@ -314,7 +407,11 @@ private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstall
 
 @Composable
 private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean, onUpdateSettings: (AppSettings) -> Unit) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -330,7 +427,11 @@ private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean
                             "請於上方驗證並套用 Gemini API 金鑰後方可啟用"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (hasGeminiKey) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
                     )
                 }
                 Switch(
@@ -358,7 +459,7 @@ private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean
             }
             Text(
                 text = "零打斷收音門檻：${settings.vadSensitivityRms} RMS（車內吵雜往右調高，安靜室內往左調低）",
-                style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
+                style = MaterialTheme.typography.labelSmall.tabular(),
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Slider(
@@ -376,7 +477,7 @@ private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean
 private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.primaryContainer
         )
@@ -396,7 +497,7 @@ private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenSecuritySettings) {
-                Text("前往系統安全性設定")
+                Text("前往系統安全性設定", color = MaterialTheme.colorScheme.onPrimaryContainer)
             }
         }
     }
@@ -404,7 +505,11 @@ private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
 
 @Composable
 private fun SettingToggleCard(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -432,7 +537,11 @@ private fun AccessibilitySetupCard(
     onOpenSettings: () -> Unit,
     onCaptureUiSnapshot: () -> Unit
 ) {
-    Card(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -440,12 +549,44 @@ private fun AccessibilitySetupCard(
                     Text(
                         text = if (serviceActive) "系統無障礙服務已啟用" else "尚未於系統無障礙設定中開啟",
                         style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.primary
+                        color = if (serviceActive) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            GoogleBrandColors.YellowDark
+                        }
                     )
                 }
                 Switch(checked = enabledInPrefs, onCheckedChange = onTogglePref)
             }
-            Spacer(modifier = Modifier.height(8.dp))
+            if (enabledInPrefs && !serviceActive) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoogleBrandColors.YellowContainer,
+                    border = BorderStroke(1.dp, GoogleBrandColors.YellowDark.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WarningAmber,
+                            contentDescription = null,
+                            tint = GoogleBrandColors.YellowDark,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "已開啟偏好設定，但尚未於 Android 系統無障礙設定授權啟用服務。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GoogleBrandColors.OnYellowContainer
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
             OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
                 Text("開啟 Android 無障礙設定頁")
             }
@@ -461,6 +602,7 @@ private fun AccessibilitySetupCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GeminiKeyCard(
     apiKeyState: ApiKeyUiState,
@@ -472,7 +614,11 @@ private fun GeminiKeyCard(
     var apiKeyDraft by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
 
-    Card(shape = RoundedCornerShape(20.dp), modifier = Modifier.fillMaxWidth()) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
         Column(modifier = Modifier.padding(16.dp)) {
             Text("Gemini AI 金鑰與模型設定", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
@@ -489,9 +635,12 @@ private fun GeminiKeyCard(
                 label = "api_key_state_transition"
             ) { applied ->
                 if (applied) {
-                    AppliedApiKeyCard(
-                        maskedKey = apiKeyState.maskedKey,
-                        onRemoveKey = {
+                    VerifiedCredentialBanner(
+                        title = "Gemini API 金鑰已套用",
+                        maskedValue = apiKeyState.maskedKey,
+                        subtitle = "已由 Android Keystore 硬體加密鎖定",
+                        removeContentDescription = "移除並取消套用 API 金鑰",
+                        onRemove = {
                             apiKeyDraft = ""
                             onRemoveKey()
                         }
@@ -516,79 +665,17 @@ private fun GeminiKeyCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
-                FilterChip(
-                    selected = selectedModel == modelId,
-                    onClick = { onSelectModel(modelId) },
-                    label = { Text(label) }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun AppliedApiKeyCard(maskedKey: String, onRemoveKey: () -> Unit) {
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = Color(0xFF0C2A25),
-        border = BorderStroke(1.dp, Color(0xFF34D399).copy(alpha = 0.45f)),
-        tonalElevation = 2.dp
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(
-                imageVector = Icons.Default.VerifiedUser,
-                contentDescription = "已驗證",
-                tint = Color(0xFF34D399),
-                modifier = Modifier.size(26.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        text = "Gemini API 金鑰已套用",
-                        style = MaterialTheme.typography.titleSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = Color(0xFFD1FAE5)
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
+                    FilterChip(
+                        selected = selectedModel == modelId,
+                        onClick = { onSelectModel(modelId) },
+                        label = { Text(label) }
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        shape = RoundedCornerShape(50),
-                        color = Color(0xFF065F46)
-                    ) {
-                        Text(
-                            text = "已驗證",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color(0xFF6EE7B7),
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                        )
-                    }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = maskedKey,
-                    style = MaterialTheme.typography.bodySmall,
-                    fontFamily = FontFamily.Monospace,
-                    color = Color(0xFFA7F3D0)
-                )
-                Text(
-                    text = "已由 Android Keystore 硬體加密鎖定",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = Color(0xFF6EE7B7).copy(alpha = 0.8f)
-                )
-            }
-            IconButton(onClick = onRemoveKey) {
-                Icon(
-                    imageVector = Icons.Default.Close,
-                    contentDescription = "移除並取消套用 API 金鑰",
-                    tint = Color(0xFFA7F3D0)
-                )
             }
         }
     }

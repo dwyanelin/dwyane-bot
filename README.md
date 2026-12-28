@@ -2,7 +2,7 @@
 
 [![CI Quality Gate](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml)
 [![CD Release](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
-[![License: MIT](https://img.shields.io/badge/License-MIT-38bdf8.svg)](./LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-4285F4.svg)](./LICENSE)
 
 **Dwyane Bot** is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
 

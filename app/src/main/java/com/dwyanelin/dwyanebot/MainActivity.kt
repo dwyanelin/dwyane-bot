@@ -3,34 +3,52 @@ package com.dwyanelin.dwyanebot
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Color as AndroidColor
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Mic
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.AutoAwesome
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -39,13 +57,20 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.dwyanelin.dwyanebot.domain.model.CommandHistoryEntry
+import com.dwyanelin.dwyanebot.domain.model.VoiceMacro
 import com.dwyanelin.dwyanebot.service.AppUpdateUiState
 import com.dwyanelin.dwyanebot.service.AssistantRuntimeBus
 import com.dwyanelin.dwyanebot.service.DwyaneAccessibilityService
 import com.dwyanelin.dwyanebot.service.VoiceStandbyService
+import com.dwyanelin.dwyanebot.ui.CockpitOrbState
 import com.dwyanelin.dwyanebot.ui.CommandCenterTab
 import com.dwyanelin.dwyanebot.ui.CommandCenterUiState
 import com.dwyanelin.dwyanebot.ui.HistoryTab
@@ -53,8 +78,11 @@ import com.dwyanelin.dwyanebot.ui.MacrosAndAppsTab
 import com.dwyanelin.dwyanebot.ui.SettingsAndGuideTab
 import com.dwyanelin.dwyanebot.ui.SettingsCallbacks
 import com.dwyanelin.dwyanebot.ui.SettingsUiState
+import com.dwyanelin.dwyanebot.ui.UiDisplayLabels
 import com.dwyanelin.dwyanebot.ui.UpdatePromptDialog
 import com.dwyanelin.dwyanebot.ui.theme.DwyaneBotTheme
+import com.dwyanelin.dwyanebot.ui.theme.DwyaneLogoMark
+import com.dwyanelin.dwyanebot.ui.theme.GoogleBrandColors
 
 class MainActivity : ComponentActivity() {
 
@@ -66,7 +94,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureLockScreenBehavior()
-        enableEdgeToEdge()
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+        )
         AssistantRuntimeBus.refreshInstalledApps()
         AssistantRuntimeBus.checkForAppUpdate(silent = true, force = true)
 
@@ -150,6 +181,14 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     val contactAliases by AssistantRuntimeBus.contactAliases.collectAsState()
     val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+
+    val orbState = UiDisplayLabels.resolveOrbState(
+        status = status,
+        isStandbyActive = isStandbyActive,
+        activeEngineLabel = activeEngineLabel,
+        hasPendingConfirmation = pendingConfirmation != null
+    )
 
     LaunchedEffect(snackbarMessage) {
         val msg = snackbarMessage ?: return@LaunchedEffect
@@ -168,20 +207,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     }
 
     val requestMicAndRun: (singleShot: Boolean) -> Unit = { singleShot ->
-        if (activity.hasAudioPermission()) {
-            if (singleShot) {
-                VoiceStandbyService.startSingleShot(activity)
-            } else {
-                VoiceStandbyService.startStandby(activity)
-            }
-        } else {
-            val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
-            } else {
-                arrayOf(Manifest.permission.RECORD_AUDIO)
-            }
-            permissionLauncher.launch(perms)
-        }
+        requestMicPermissionOrStart(activity, singleShot, permissionLauncher)
     }
 
     LaunchedEffect(autoTriggerSingleShot) {
@@ -190,10 +216,30 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
         }
     }
 
+    val commandCenterState = CommandCenterUiState(
+        status = status,
+        isStandbyActive = isStandbyActive,
+        activeEngineLabel = activeEngineLabel,
+        liveTranscript = liveTranscript,
+        lastParsedCommand = lastParsed,
+        pendingConfirmation = pendingConfirmation,
+        settings = settings
+    )
+    val settingsUiState = SettingsUiState(
+        settings = settings,
+        accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
+        apiKeyState = apiKeyState,
+        notionTokenState = notionTokenState,
+        installedApps = installedApps,
+        webhooks = webhooks,
+        contactAliases = contactAliases,
+        updateState = updateState
+    )
+
     Scaffold(
-        topBar = {
-            TopAppBar(title = { Text(text = "Dwyane Bot", fontWeight = FontWeight.ExtraBold) })
-        },
+        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        containerColor = MaterialTheme.colorScheme.background,
+        topBar = { DwyaneTopAppBar(orbState = orbState, scrollBehavior = scrollBehavior) },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             DwyaneBottomNavBar(
@@ -203,68 +249,178 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
         }
     ) { innerPadding ->
         Box(modifier = Modifier.padding(innerPadding)) {
-            when (selectedTab) {
-                0 -> CommandCenterTab(
-                    uiState = CommandCenterUiState(
-                        status = status,
-                        isStandbyActive = isStandbyActive,
-                        activeEngineLabel = activeEngineLabel,
-                        liveTranscript = liveTranscript,
-                        lastParsedCommand = lastParsed,
-                        pendingConfirmation = pendingConfirmation,
-                        settings = settings
-                    ),
-                    onToggleStandby = {
-                        if (isStandbyActive) {
-                            VoiceStandbyService.stopStandby(activity)
-                        } else {
-                            requestMicAndRun(false)
-                        }
-                    },
-                    onSingleShotListen = { requestMicAndRun(true) },
-                    onChangeMode = { mode ->
-                        AssistantRuntimeBus.updateSettings(settings.copy(listeningMode = mode))
-                    },
-                    onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
-                    onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
-                    onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
-                )
-                1 -> MacrosAndAppsTab(
-                    macros = macros,
-                    installedApps = installedApps,
-                    onSaveMacros = { AssistantRuntimeBus.saveMacros(it) },
-                    onRunCommand = {
-                        selectedTab = 0
-                        AssistantRuntimeBus.handleCommandTranscript(it)
-                    }
-                )
-                2 -> HistoryTab(
-                    history = history,
-                    onReplay = {
-                        selectedTab = 0
-                        AssistantRuntimeBus.handleCommandTranscript(it)
-                    },
-                    onClearHistory = { AssistantRuntimeBus.clearHistory() }
-                )
-                else -> SettingsTabHost(
-                    activity = activity,
-                    isStandbyActive = isStandbyActive,
-                    uiState = SettingsUiState(
-                        settings = settings,
-                        accessibilityActive = AssistantRuntimeBus.isAccessibilityServiceEnabled(),
-                        apiKeyState = apiKeyState,
-                        notionTokenState = notionTokenState,
-                        installedApps = installedApps,
-                        webhooks = webhooks,
-                        contactAliases = contactAliases,
-                        updateState = updateState
-                    )
-                )
-            }
+            DwyaneTabContent(
+                selectedTab = selectedTab,
+                activity = activity,
+                commandCenterState = commandCenterState,
+                settingsUiState = settingsUiState,
+                macros = macros,
+                history = history,
+                onSelectTab = { selectedTab = it },
+                onRequestMicAndRun = requestMicAndRun
+            )
         }
     }
 
     UpdatePromptHost(activity = activity, updateState = updateState)
+}
+
+private fun requestMicPermissionOrStart(
+    activity: MainActivity,
+    singleShot: Boolean,
+    permissionLauncher: ActivityResultLauncher<Array<String>>
+) {
+    if (activity.hasAudioPermission()) {
+        if (singleShot) {
+            VoiceStandbyService.startSingleShot(activity)
+        } else {
+            VoiceStandbyService.startStandby(activity)
+        }
+    } else {
+        val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(Manifest.permission.RECORD_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            arrayOf(Manifest.permission.RECORD_AUDIO)
+        }
+        permissionLauncher.launch(perms)
+    }
+}
+
+@Composable
+private fun DwyaneTabContent(
+    selectedTab: Int,
+    activity: MainActivity,
+    commandCenterState: CommandCenterUiState,
+    settingsUiState: SettingsUiState,
+    macros: List<VoiceMacro>,
+    history: List<CommandHistoryEntry>,
+    onSelectTab: (Int) -> Unit,
+    onRequestMicAndRun: (Boolean) -> Unit
+) {
+    when (selectedTab) {
+        0 -> CommandCenterTab(
+            uiState = commandCenterState,
+            onToggleStandby = {
+                if (commandCenterState.isStandbyActive) {
+                    VoiceStandbyService.stopStandby(activity)
+                } else {
+                    onRequestMicAndRun(false)
+                }
+            },
+            onSingleShotListen = { onRequestMicAndRun(true) },
+            onChangeMode = { mode ->
+                AssistantRuntimeBus.updateSettings(commandCenterState.settings.copy(listeningMode = mode))
+            },
+            onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
+            onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
+            onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
+        )
+        1 -> MacrosAndAppsTab(
+            macros = macros,
+            installedApps = settingsUiState.installedApps,
+            onSaveMacros = { updated, feedback ->
+                AssistantRuntimeBus.saveMacros(updated)
+                if (!feedback.isNullOrBlank()) {
+                    AssistantRuntimeBus.showSnackbar(feedback)
+                }
+            },
+            onRunCommand = {
+                onSelectTab(0)
+                AssistantRuntimeBus.handleCommandTranscript(it)
+            }
+        )
+        2 -> HistoryTab(
+            history = history,
+            onReplay = {
+                onSelectTab(0)
+                AssistantRuntimeBus.handleCommandTranscript(it)
+            },
+            onClearHistory = {
+                AssistantRuntimeBus.clearHistory()
+                AssistantRuntimeBus.showSnackbar("已清除所有指令執行紀錄")
+            }
+        )
+        else -> SettingsTabHost(
+            activity = activity,
+            isStandbyActive = commandCenterState.isStandbyActive,
+            uiState = settingsUiState
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DwyaneTopAppBar(orbState: CockpitOrbState, scrollBehavior: TopAppBarScrollBehavior) {
+    TopAppBar(
+        scrollBehavior = scrollBehavior,
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.surface,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                DwyaneLogoMark(size = 26.dp)
+                Spacer(modifier = Modifier.width(10.dp))
+                Text(
+                    text = "Dwyane Bot",
+                    style = MaterialTheme.typography.titleLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        actions = {
+            StandbyStatusPill(
+                orbState = orbState,
+                modifier = Modifier.padding(end = 12.dp)
+            )
+        }
+    )
+}
+
+@Composable
+private fun StandbyStatusPill(orbState: CockpitOrbState, modifier: Modifier = Modifier) {
+    val dotColor = when (orbState) {
+        CockpitOrbState.IDLE -> MaterialTheme.colorScheme.outline
+        CockpitOrbState.STANDBY -> GoogleBrandColors.GreenDark
+        CockpitOrbState.SINGLE_SHOT -> GoogleBrandColors.BlueAccent
+        CockpitOrbState.PROCESSING -> GoogleBrandColors.BlueBright
+        CockpitOrbState.YIELDING -> GoogleBrandColors.YellowDark
+        CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedDark
+        CockpitOrbState.EXECUTING -> GoogleBrandColors.GreenDark
+    }
+    val containerColor = when (orbState) {
+        CockpitOrbState.IDLE -> MaterialTheme.colorScheme.surfaceContainer
+        CockpitOrbState.YIELDING -> GoogleBrandColors.YellowContainer
+        CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedContainer
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(50),
+        color = containerColor,
+        border = BorderStroke(
+            width = 1.dp,
+            color = dotColor.copy(alpha = if (orbState == CockpitOrbState.IDLE) 0.35f else 0.55f)
+        )
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = UiDisplayLabels.statusPillLabel(orbState),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+        }
+    }
 }
 
 @Composable
@@ -312,15 +468,21 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 AssistantRuntimeBus.removeAppliedNotionToken()
             },
             onSaveWebhooks = { updated ->
+                val isRemoval = updated.size < uiState.webhooks.size
                 AssistantRuntimeBus.saveWebhooks(updated)
-                AssistantRuntimeBus.showSnackbar("已更新 Webhook 捷徑")
+                AssistantRuntimeBus.showSnackbar(
+                    if (isRemoval) "已刪除 Webhook 捷徑" else "已新增 Webhook 捷徑"
+                )
             },
             onTestWebhook = { hook ->
                 AssistantRuntimeBus.testWebhook(hook)
             },
             onSaveContactAliases = { updated ->
+                val isRemoval = updated.size < uiState.contactAliases.size
                 AssistantRuntimeBus.saveContactAliases(updated)
-                AssistantRuntimeBus.showSnackbar("已更新聯絡人別名對應表")
+                AssistantRuntimeBus.showSnackbar(
+                    if (isRemoval) "已刪除聯絡人別名" else "已新增聯絡人別名對應"
+                )
             },
             onCaptureUiSnapshot = {
                 val started = DwyaneAccessibilityService.requestDelayedUiSnapshot()
@@ -351,29 +513,56 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
 
 @Composable
 private fun DwyaneBottomNavBar(selectedTab: Int, onSelectTab: (Int) -> Unit) {
-    NavigationBar {
+    NavigationBar(
+        containerColor = MaterialTheme.colorScheme.surfaceContainer,
+        tonalElevation = 0.dp
+    ) {
         NavigationBarItem(
             selected = selectedTab == 0,
             onClick = { onSelectTab(0) },
-            icon = { Icon(Icons.Default.Mic, contentDescription = null) },
+            icon = {
+                Icon(
+                    imageVector = if (selectedTab == 0) Icons.Filled.Mic else Icons.Outlined.Mic,
+                    contentDescription = null
+                )
+            },
             label = { Text("待命中心") }
         )
         NavigationBarItem(
             selected = selectedTab == 1,
             onClick = { onSelectTab(1) },
-            icon = { Icon(Icons.Default.AutoAwesome, contentDescription = null) },
+            icon = {
+                Icon(
+                    imageVector = if (selectedTab == 1) {
+                        Icons.Filled.AutoAwesome
+                    } else {
+                        Icons.Outlined.AutoAwesome
+                    },
+                    contentDescription = null
+                )
+            },
             label = { Text("語音捷徑") }
         )
         NavigationBarItem(
             selected = selectedTab == 2,
             onClick = { onSelectTab(2) },
-            icon = { Icon(Icons.Default.History, contentDescription = null) },
+            icon = {
+                Icon(
+                    imageVector = if (selectedTab == 2) Icons.Filled.History else Icons.Outlined.History,
+                    contentDescription = null
+                )
+            },
             label = { Text("紀錄") }
         )
         NavigationBarItem(
             selected = selectedTab == 3,
             onClick = { onSelectTab(3) },
-            icon = { Icon(Icons.Default.Settings, contentDescription = null) },
+            icon = {
+                Icon(
+                    imageVector = if (selectedTab == 3) Icons.Filled.Settings else Icons.Outlined.Settings,
+                    contentDescription = null
+                )
+            },
             label = { Text("設定") }
         )
     }

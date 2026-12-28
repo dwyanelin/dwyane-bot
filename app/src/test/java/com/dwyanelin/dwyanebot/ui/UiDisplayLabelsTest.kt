@@ -1,5 +1,6 @@
 package com.dwyanelin.dwyanebot.ui
 
+import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -26,5 +27,90 @@ class UiDisplayLabelsTest {
         assertEquals("語音捷徑（多步驟）", UiDisplayLabels.engineLabel("MACRO_MULTI"))
         assertEquals("Webhook 捷徑", UiDisplayLabels.engineLabel("WEBHOOK"))
         assertEquals("CUSTOM_ENGINE", UiDisplayLabels.engineLabel("CUSTOM_ENGINE"))
+    }
+
+    @Test
+    fun resolveOrbStateCoversAllSevenLiveCockpitStates() {
+        assertEquals(
+            CockpitOrbState.IDLE,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.IDLE,
+                isStandbyActive = false,
+                activeEngineLabel = "尚未啟動待命",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.STANDBY,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.STANDBY_LISTENING,
+                isStandbyActive = true,
+                activeEngineLabel = "系統語音引擎（播音樂時自動避讓保護）",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.YIELDING,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.STANDBY_LISTENING,
+                isStandbyActive = true,
+                activeEngineLabel = "系統語音引擎（影音播放中 · 已自動避讓）",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.YIELDING,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.STANDBY_LISTENING,
+                isStandbyActive = true,
+                activeEngineLabel = "零打斷座艙引擎（gemini-transcribe-1 · 喇叭外放自動避讓）",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.SINGLE_SHOT,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.STANDBY_LISTENING,
+                isStandbyActive = true,
+                activeEngineLabel = "單次即時語音收音",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.PROCESSING,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.PROCESSING_INTENT,
+                isStandbyActive = true,
+                activeEngineLabel = "系統語音引擎",
+                hasPendingConfirmation = false
+            )
+        )
+        assertEquals(
+            CockpitOrbState.SAFETY_COUNTDOWN,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.STANDBY_LISTENING,
+                isStandbyActive = true,
+                activeEngineLabel = "系統語音引擎",
+                hasPendingConfirmation = true
+            )
+        )
+        assertEquals(
+            CockpitOrbState.EXECUTING,
+            UiDisplayLabels.resolveOrbState(
+                status = AssistantStatus.EXECUTING,
+                isStandbyActive = false,
+                activeEngineLabel = "尚未啟動待命",
+                hasPendingConfirmation = false
+            )
+        )
+    }
+
+    @Test
+    fun allCockpitOrbStatesMapToLocalizedStatusPillLabels() {
+        CockpitOrbState.entries.forEach { state ->
+            val label = UiDisplayLabels.statusPillLabel(state)
+            assertTrue("Expected non-blank status pill label for $state", label.isNotBlank())
+            assertFalse("Label should not expose raw enum name $state", label == state.name)
+        }
     }
 }
