@@ -6,7 +6,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.dp
 import com.dwyanelin.dwyanebot.service.AppUpdateUiState
+import com.dwyanelin.dwyanebot.ui.theme.DwyaneLogoMark
 
 @Composable
 fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCompleteUpdate: () -> Unit, onDismiss: () -> Unit) {
@@ -14,6 +16,8 @@ fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCom
         state.showInstallReadyDialog -> {
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                icon = { DwyaneLogoMark(size = 32.dp) },
                 title = {
                     Text(
                         text = "新版本已下載完成",
@@ -44,6 +48,8 @@ fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCom
             val versionLabel = state.availableUpdate?.latestVersion ?: return
             AlertDialog(
                 onDismissRequest = onDismiss,
+                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                icon = { DwyaneLogoMark(size = 32.dp) },
                 title = {
                     Text(
                         text = "發現新版本（$versionLabel）",

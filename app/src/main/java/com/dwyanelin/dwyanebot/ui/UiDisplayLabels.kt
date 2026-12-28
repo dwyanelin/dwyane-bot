@@ -1,9 +1,23 @@
 package com.dwyanelin.dwyanebot.ui
 
+import com.dwyanelin.dwyanebot.domain.model.AssistantStatus
 import com.dwyanelin.dwyanebot.domain.model.CommandActionType
 
 /**
- * Maps internal domain enums and engine identifiers to Taiwan Traditional Chinese (zh-TW) UI labels.
+ * Distinct live visual states for the Command Center voice orb and app bar readiness indicator.
+ */
+enum class CockpitOrbState {
+    IDLE,
+    STANDBY,
+    YIELDING,
+    SINGLE_SHOT,
+    PROCESSING,
+    SAFETY_COUNTDOWN,
+    EXECUTING
+}
+
+/**
+ * Maps internal domain enums, engine identifiers, and runtime states to Taiwan Traditional Chinese (zh-TW) UI models.
  */
 object UiDisplayLabels {
 
@@ -36,5 +50,34 @@ object UiDisplayLabels {
             else -> return sourceEngine
         }
         return if (isMulti) "$baseLabel（多步驟）" else baseLabel
+    }
+
+    fun resolveOrbState(
+        status: AssistantStatus,
+        isStandbyActive: Boolean,
+        activeEngineLabel: String,
+        hasPendingConfirmation: Boolean
+    ): CockpitOrbState = when {
+        hasPendingConfirmation || status == AssistantStatus.AWAITING_CONFIRMATION ->
+            CockpitOrbState.SAFETY_COUNTDOWN
+        status == AssistantStatus.EXECUTING -> CockpitOrbState.EXECUTING
+        status == AssistantStatus.PROCESSING_INTENT -> CockpitOrbState.PROCESSING
+        isStandbyActive && activeEngineLabel.contains("單次") -> CockpitOrbState.SINGLE_SHOT
+        isStandbyActive && isEngineActivelyYielding(activeEngineLabel) -> CockpitOrbState.YIELDING
+        isStandbyActive -> CockpitOrbState.STANDBY
+        else -> CockpitOrbState.IDLE
+    }
+
+    private fun isEngineActivelyYielding(activeEngineLabel: String): Boolean =
+        activeEngineLabel.contains("已自動避讓") || activeEngineLabel.contains("外放自動避讓")
+
+    fun statusPillLabel(orbState: CockpitOrbState): String = when (orbState) {
+        CockpitOrbState.IDLE -> "待命未啟動"
+        CockpitOrbState.STANDBY -> "背景待命中"
+        CockpitOrbState.YIELDING -> "自動避讓中"
+        CockpitOrbState.SINGLE_SHOT -> "單次聆聽中"
+        CockpitOrbState.PROCESSING -> "語意解析中"
+        CockpitOrbState.SAFETY_COUNTDOWN -> "安全倒數中"
+        CockpitOrbState.EXECUTING -> "執行任務中"
     }
 }

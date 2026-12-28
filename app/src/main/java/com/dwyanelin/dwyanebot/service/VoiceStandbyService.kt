@@ -485,6 +485,7 @@ class VoiceStandbyService : Service() {
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_qs_mic)
+            .setColor(GOOGLE_BLUE_NOTIFICATION_COLOR)
             .setContentTitle("Dwyane Bot 語音待命中")
             .setContentText(contentText)
             .setContentIntent(openPending)
@@ -509,6 +510,7 @@ class VoiceStandbyService : Service() {
     companion object {
         private const val CHANNEL_ID = "dwyane_voice_standby_channel"
         private const val NOTIFICATION_ID = 1008
+        private const val GOOGLE_BLUE_NOTIFICATION_COLOR = 0xFF4285F4.toInt()
         private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L
         private const val ZERO_INTERRUPT_RECONCILE_MS = 1_500L
         private const val MEDIA_YIELD_MESSAGE =
