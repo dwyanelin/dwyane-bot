@@ -623,7 +623,7 @@ private fun GeminiKeyCard(
             Text("Gemini AI 金鑰與模型設定", fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷音訊直解引擎」（高負載自動備援）與複雜語意推理。",
+                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷音訊直解引擎」（高負載自動備援，耳機／車機播歌不中斷）。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
