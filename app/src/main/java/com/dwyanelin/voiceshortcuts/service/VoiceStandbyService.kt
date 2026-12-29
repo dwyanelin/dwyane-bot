@@ -35,6 +35,10 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.launch
 
 class VoiceStandbyService : Service() {
 
@@ -70,6 +74,44 @@ class VoiceStandbyService : Service() {
         super.onCreate()
         mediaAudioRouteMonitor = MediaAudioRouteMonitor(this)
         ensureNotificationChannel()
+        observeListeningModeChanges()
+    }
+
+    private fun observeListeningModeChanges() {
+        serviceScope.launch {
+            AssistantRuntimeBus.settings
+                .map { it.listeningMode to UiDisplayLabels.primaryWakePhrase(it.wakePhrases) }
+                .distinctUntilChanged()
+                .drop(1)
+                .collect {
+                    if (!shouldContinueListening || isSingleShot) return@collect
+                    refreshActiveModePresentation()
+                }
+        }
+    }
+
+    private fun refreshActiveModePresentation() {
+        val settings = AssistantRuntimeBus.settings.value
+        if (isZeroInterruptModeActive) {
+            reconcileZeroInterruptRouting(allowImmediateResume = false)
+            return
+        }
+        val primaryWake = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases)
+        promoteToForegroundIfChanged(
+            UiDisplayLabels.systemStandbyNotificationText(
+                mode = settings.listeningMode,
+                primaryWakePhrase = primaryWake,
+                yieldingToMedia = isYieldingToMedia
+            )
+        )
+        if (!isYieldingToMedia) {
+            val currentTranscript = AssistantRuntimeBus.liveTranscript.value
+            if (currentTranscript.isBlank() || currentTranscript.startsWith(SYSTEM_READY_PREFIX)) {
+                AssistantRuntimeBus.updateLiveTranscript(
+                    UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
+                )
+            }
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -129,11 +171,20 @@ class VoiceStandbyService : Service() {
         } else {
             stopZeroInterruptOrchestration()
             isYieldingToMedia = false
+            val primaryWake = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases)
             AssistantRuntimeBus.updateActiveEngineLabel(
                 systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
             )
-            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
-            promoteToForeground("隨時待命中 — 說出「嘿語音捷徑」即可下達指令")
+            AssistantRuntimeBus.updateLiveTranscript(
+                UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
+            )
+            promoteToForeground(
+                UiDisplayLabels.systemStandbyNotificationText(
+                    mode = settings.listeningMode,
+                    primaryWakePhrase = primaryWake,
+                    yieldingToMedia = false
+                )
+            )
             startSystemRecognizerCycle(delayMs = 100L)
         }
     }
@@ -169,11 +220,17 @@ class VoiceStandbyService : Service() {
             isOwnTtsSpeaking = AssistantRuntimeBus.isTtsSpeaking()
         )
 
+        val primaryWake = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases)
         when (decision.action) {
             ZeroInterruptCaptureAction.PAUSE_FOR_OWN_TTS -> {
                 mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
                 if (lastNotificationText == null) {
-                    promoteToForegroundIfChanged("零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓")
+                    promoteToForegroundIfChanged(
+                        UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                            mode = settings.listeningMode,
+                            primaryWakePhrase = primaryWake
+                        )
+                    )
                 }
             }
             ZeroInterruptCaptureAction.YIELD_FOR_SPEAKER_MEDIA -> {
@@ -185,7 +242,13 @@ class VoiceStandbyService : Service() {
                     "零打斷座艙引擎（${settings.geminiModel} · 喇叭外放自動避讓）"
                 )
                 AssistantRuntimeBus.updateLiveTranscript(SPEAKER_YIELD_MESSAGE)
-                promoteToForegroundIfChanged("手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）")
+                promoteToForegroundIfChanged(
+                    UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                        mode = settings.listeningMode,
+                        primaryWakePhrase = primaryWake,
+                        yieldingToSpeaker = true
+                    )
+                )
             }
             ZeroInterruptCaptureAction.LISTEN_CONTINUOUSLY -> {
                 val switchingToIsolatedHeadset =
@@ -205,11 +268,11 @@ class VoiceStandbyService : Service() {
                 } else {
                     "零打斷座艙引擎（${settings.geminiModel} · 自動偵測輸出）"
                 }
-                val notificationText = if (activeExternalPlayback) {
-                    "耳機／外接音訊播放中 — 零打斷持續待命"
-                } else {
-                    "零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓"
-                }
+                val notificationText = UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                    mode = settings.listeningMode,
+                    primaryWakePhrase = primaryWake,
+                    activeExternalPlayback = activeExternalPlayback
+                )
                 AssistantRuntimeBus.updateActiveEngineLabel(engineLabel)
                 promoteToForegroundIfChanged(notificationText)
 
@@ -270,11 +333,6 @@ class VoiceStandbyService : Service() {
 
     private fun isMediaCurrentlyPlaying(): Boolean = mediaAudioRouteMonitor.isMediaCurrentlyPlaying()
 
-    private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
-        ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 請直接說出指令…"
-        else -> "本機語音待命中（可正常使用）— 說「嘿語音捷徑」即可喚醒…"
-    }
-
     private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
         yieldingNow -> "系統語音引擎（影音播放中 · 已自動避讓）"
         autoYield -> "系統語音引擎（播音樂時自動避讓保護）"
@@ -283,12 +341,22 @@ class VoiceStandbyService : Service() {
 
     private fun restoreReadyStateIfYielded(settings: AppSettings) {
         val currentText = AssistantRuntimeBus.liveTranscript.value
+        val primaryWake = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases)
         if (isYieldingToMedia || currentText.isBlank() || currentText == MEDIA_YIELD_MESSAGE) {
             isYieldingToMedia = false
             AssistantRuntimeBus.updateActiveEngineLabel(
                 systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
             )
-            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
+            AssistantRuntimeBus.updateLiveTranscript(
+                UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
+            )
+            promoteToForegroundIfChanged(
+                UiDisplayLabels.systemStandbyNotificationText(
+                    mode = settings.listeningMode,
+                    primaryWakePhrase = primaryWake,
+                    yieldingToMedia = false
+                )
+            )
         }
     }
 
@@ -311,6 +379,13 @@ class VoiceStandbyService : Service() {
                     systemEngineLabel(autoYield = true, yieldingNow = true)
                 )
                 AssistantRuntimeBus.updateLiveTranscript(MEDIA_YIELD_MESSAGE)
+                promoteToForegroundIfChanged(
+                    UiDisplayLabels.systemStandbyNotificationText(
+                        mode = settings.listeningMode,
+                        primaryWakePhrase = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases),
+                        yieldingToMedia = true
+                    )
+                )
                 scheduleRestartIfActive(2_500L)
                 return@postDelayed
             }
@@ -532,6 +607,7 @@ class VoiceStandbyService : Service() {
         private const val GOOGLE_BLUE_NOTIFICATION_COLOR = 0xFF4285F4.toInt()
         private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L
         private const val ZERO_INTERRUPT_RECONCILE_MS = 1_500L
+        private const val SYSTEM_READY_PREFIX = "本機語音待命中（可正常使用）"
         private const val MEDIA_YIELD_MESSAGE =
             "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）"
         private const val SPEAKER_YIELD_MESSAGE =
