@@ -4,7 +4,7 @@
 [![CD Release](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4285F4.svg)](./LICENSE)
 
-**Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; package `com.dwyanelin.voiceshortcuts`)* is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
+**Voice Shortcuts (語音捷徑)** *(package `com.dwyanelin.voiceshortcuts`)* is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
 
 ---
 

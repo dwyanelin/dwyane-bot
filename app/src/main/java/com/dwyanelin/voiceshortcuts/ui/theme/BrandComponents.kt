@@ -40,10 +40,10 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /**
- * Renders the Dwyane Bot Google 4-color Sonic Spark brand mark (Blue, Red, Yellow, Green capsules + AI spark).
+ * Renders the Voice Shortcuts Google 4-color Sonic Spark brand mark (Blue, Red, Yellow, Green capsules + AI spark).
  */
 @Composable
-fun DwyaneLogoMark(modifier: Modifier = Modifier, size: Dp = 28.dp) {
+fun VoiceShortcutsLogoMark(modifier: Modifier = Modifier, size: Dp = 28.dp) {
     Canvas(modifier = modifier.size(size)) {
         val w = this.size.width
         val h = this.size.height

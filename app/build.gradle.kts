@@ -6,12 +6,12 @@ plugins {
 }
 
 val resolvedVersionCode: Int =
-    (project.findProperty("versionCode")?.toString() ?: System.getenv("DWYANE_VERSION_CODE"))
+    (project.findProperty("versionCode")?.toString() ?: System.getenv("VOICE_SHORTCUTS_VERSION_CODE"))
         ?.toIntOrNull()
         ?: 251
 
 val resolvedVersionName: String =
-    (project.findProperty("versionName")?.toString() ?: System.getenv("DWYANE_VERSION_NAME"))
+    (project.findProperty("versionName")?.toString() ?: System.getenv("VOICE_SHORTCUTS_VERSION_NAME"))
         ?.takeIf { it.isNotBlank() }
         ?: "2.5.$resolvedVersionCode"
 

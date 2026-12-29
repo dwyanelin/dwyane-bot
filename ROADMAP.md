@@ -1,6 +1,6 @@
 # Roadmap
 
-High-level version plan for **Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; `com.dwyanelin.voiceshortcuts`)*. Every milestone uses a standardized status (`Completed`, `In Progress`, or `Planned`) aligned identically with its corresponding specification header under `docs/v*-spec.md`.
+High-level version plan for **Voice Shortcuts (語音捷徑)** *(`com.dwyanelin.voiceshortcuts`)*. Every milestone uses a standardized status (`Completed`, `In Progress`, or `Planned`) aligned identically with its corresponding specification header under `docs/v*-spec.md`.
 
 ## v1 (v1.0.0 – v1.5.3) — Voice Command Cockpit & Dual-Engine Foundation (Completed)
 - **Spec**: [docs/v1-spec.md](docs/v1-spec.md)
@@ -39,7 +39,7 @@ High-level version plan for **Voice Shortcuts (語音捷徑)** *(formerly Dwyane
 - **Spec**: [docs/v2.3-spec.md](docs/v2.3-spec.md)
 - **Focus**:
   - Upgraded closed-app routing to Deep-Link-First (`shopee.tw/search?sortBy=sales` paired with a 2-step structural DRE sort overlay workflow, `ubereats.com/search?q=`, `youtube.com/results?search_query=`, and `ig.me/m/{handle}` for mapped Instagram handles) so commands work reliably regardless of which screen the target app was previously on.
-  - Upgraded `DwyaneAccessibilityService` with state-aware ready-input shortcuts (overwrite open search bars directly) and bounded `GLOBAL_ACTION_BACK` auto-recovery (up to 3 safe back presses + single clean relaunch if exited) for LINE and unmapped IG flows.
+  - Upgraded `UiAutomationAccessibilityService` with state-aware ready-input shortcuts (overwrite open search bars directly) and bounded `GLOBAL_ACTION_BACK` auto-recovery (up to 3 safe back presses + single clean relaunch if exited) for LINE and unmapped IG flows.
   - Switched Instagram DM & LINE messaging to immediate `SafetyRiskLevel.SAFE` draft-only execution (never auto-clicks Send).
 
 ## v2.4 (v2.4.0 – v2.4.2) — Unified Media Deep-Links, Top-Prepended Notion & Silent NO_OP (Completed)
@@ -58,7 +58,7 @@ High-level version plan for **Voice Shortcuts (語音捷徑)** *(formerly Dwyane
   - Added context-aware automatic audio output routing (`ZeroInterruptRoutingPolicy` + `MediaAudioRouteMonitor`) so the Zero-Interrupt engine stays continuously active on Bluetooth/wired headsets and car audio while automatically yielding during phone built-in speaker playback (zero manual toggles, no API quota burn) and muting VAD during own TTS replies.
   - Added voice playback speed control (`PlaybackSpeedIntentParser` + `PlaybackSpeedNodeHelper`) for the YouTube / RVX Video and YouTube Music / RVX Music families with absolute & smart relative `±0.25x` commands, foreground-first + smart background wakeup routing, and dual-path Accessibility automation.
   - Removed Gemini cloud text-NLU fallback so command parsing is strictly 100% deterministic local NLU (3ms, zero hallucinated actions on ambient speech, Gemini API key dedicated solely to Zero-Interrupt audio transcription) and added systemic single-entry `zh-TW` transcript normalization (`AndroidTranscriptNormalizer` using Android 10+ native ICU `Hans-Hant` + `TranscriptNormalizer` Taiwan orthographic fixes).
-  - Rebranded user-facing app display name from `Dwyane Bot` to `語音捷徑` (`Voice Shortcuts (語音捷徑)` in English docs & GitHub Releases), renamed bottom navigation tab 2 to `自訂捷徑`, updated default wake phrases to `嘿語音捷徑` / `呼叫語音捷徑`, and migrated `applicationId`, Kotlin package namespace, and GitHub repository to `com.dwyanelin.voiceshortcuts` / `dwyanelin/voice-shortcuts`.
+  - Standardized user-facing app display name to `語音捷徑` (`Voice Shortcuts (語音捷徑)` in English docs & GitHub Releases), renamed bottom navigation tab 2 to `自訂捷徑`, updated default wake phrases to `嘿語音捷徑` / `呼叫語音捷徑`, removed legacy personal naming across classes/resources/prefs, and migrated `applicationId`, Kotlin package namespace, and GitHub repository to `com.dwyanelin.voiceshortcuts` / `dwyanelin/voice-shortcuts`.
 
 ## v2.6+ / v3 — Future Backlog (Planned)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).

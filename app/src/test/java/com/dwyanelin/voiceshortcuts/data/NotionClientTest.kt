@@ -19,7 +19,7 @@ class NotionClientTest {
 
     @Test
     fun `extracts canonical Notion UUID from share URLs and raw hex IDs`() {
-        val pageUrl = "https://www.notion.so/dwyane/My-Todo-1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d?pvs=4"
+        val pageUrl = "https://www.notion.so/workspace/My-Todo-1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d?pvs=4"
         assertEquals(
             "1a2b3c4d-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
             NotionClient.extractNotionId(pageUrl)

@@ -273,7 +273,7 @@ class DomainBehavioralCoverageTest {
         assertTrue("觀看次數" in rvxVideoWorkflow.steps[0].descHints)
 
         assertTrue(AppWorkflowRecipes.isValidInstagramHandle("stacy_chen99"))
-        assertTrue(AppWorkflowRecipes.isValidInstagramHandle("@dwyane.lin"))
+        assertTrue(AppWorkflowRecipes.isValidInstagramHandle("@demo.user_1"))
         assertFalse(AppWorkflowRecipes.isValidInstagramHandle("媽媽"))
         assertFalse(AppWorkflowRecipes.isValidInstagramHandle("   "))
 
@@ -289,14 +289,14 @@ class DomainBehavioralCoverageTest {
 
     @Test
     fun wakeWordDetectorAndVoiceActivityBuffer_coverEdgeCases() {
-        val push = WakeWordDetector.evaluate("導航回家", ListeningMode.PUSH_TO_TALK, listOf("hey dwyane"))
+        val push = WakeWordDetector.evaluate("導航回家", ListeningMode.PUSH_TO_TALK, listOf("hey shortcut"))
         assertTrue(push.triggered)
         assertEquals("導航回家", push.commandPayload)
 
-        val alwaysOn = WakeWordDetector.evaluate("導航回家", ListeningMode.ALWAYS_ON, listOf("hey dwyane"))
+        val alwaysOn = WakeWordDetector.evaluate("導航回家", ListeningMode.ALWAYS_ON, listOf("hey shortcut"))
         assertTrue(alwaysOn.triggered)
 
-        val wakeOnly = WakeWordDetector.evaluate("hey dwyane", ListeningMode.WAKE_WORD, listOf("hey dwyane"))
+        val wakeOnly = WakeWordDetector.evaluate("hey shortcut", ListeningMode.WAKE_WORD, listOf("hey shortcut"))
         assertTrue(wakeOnly.triggered)
         assertEquals("", wakeOnly.commandPayload)
 

@@ -22,7 +22,7 @@ enum class ZeroInterruptCaptureAction {
     /** Keep continuous low-level AudioRecord standby active without pausing background media. */
     LISTEN_CONTINUOUSLY,
 
-    /** Keep engine alive but mute/discard frames while Dwyane Bot's own TTS reply is speaking. */
+    /** Keep engine alive but mute/discard frames while Voice Shortcuts' own TTS reply is speaking. */
     PAUSE_FOR_OWN_TTS,
 
     /** Stop AudioRecord and yield while external media plays through the phone's built-in speaker. */

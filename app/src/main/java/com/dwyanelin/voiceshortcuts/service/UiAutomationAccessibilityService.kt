@@ -17,7 +17,7 @@ import com.dwyanelin.voiceshortcuts.domain.automation.UiStepAction
 import com.dwyanelin.voiceshortcuts.domain.automation.UiStepRule
 import com.dwyanelin.voiceshortcuts.domain.nlu.PlaybackSpeedIntentParser
 
-class DwyaneAccessibilityService : AccessibilityService() {
+class UiAutomationAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var activeWorkflow: MultiStepUiWorkflow? = null
@@ -606,11 +606,11 @@ class DwyaneAccessibilityService : AccessibilityService() {
     }
 
     companion object {
-        private const val TAG = "DwyaneA11y"
+        private const val TAG = "UiAutomationA11y"
         private const val MAX_MENU_SCROLL_ATTEMPTS = 3
 
         @Volatile
-        private var instance: DwyaneAccessibilityService? = null
+        private var instance: UiAutomationAccessibilityService? = null
 
         @Volatile
         private var lastObservedForegroundPackage: String? = null

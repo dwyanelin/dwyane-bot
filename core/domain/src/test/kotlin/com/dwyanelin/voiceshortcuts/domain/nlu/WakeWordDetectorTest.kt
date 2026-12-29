@@ -26,9 +26,9 @@ class WakeWordDetectorTest {
     }
 
     @Test
-    fun `wake word mode triggers on hey dwyane and strips prefix`() {
+    fun `wake word mode triggers on assistant alias and strips prefix`() {
         val res = WakeWordDetector.evaluate(
-            transcript = "嘿 Dwyane，幫我導航去台北101",
+            transcript = "嘿小助手，幫我導航去台北101",
             mode = ListeningMode.WAKE_WORD
         )
         assertTrue(res.triggered)
@@ -36,9 +36,9 @@ class WakeWordDetectorTest {
     }
 
     @Test
-    fun `wake word mode supports phonetic homophone dwayne without space`() {
+    fun `wake word mode supports phonetic alias without space`() {
         val res = WakeWordDetector.evaluate(
-            transcript = "heydwayne打開LINE",
+            transcript = "黑語音捷徑打開LINE",
             mode = ListeningMode.WAKE_WORD
         )
         assertTrue(res.triggered)
@@ -48,7 +48,7 @@ class WakeWordDetectorTest {
     @Test
     fun `wake word alone triggers with empty payload to open follow-up window`() {
         val res = WakeWordDetector.evaluate(
-            transcript = "嘿 Dwyane",
+            transcript = "嘿語音捷徑",
             mode = ListeningMode.WAKE_WORD
         )
         assertTrue(res.triggered)

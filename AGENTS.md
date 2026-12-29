@@ -37,7 +37,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
   ```text
   :app          -> Entry point, Compose UI, Android Services & External Adapters
     ├── data/   -> PreferencesRepository, GeminiIntentClient, NotionClient, WebhookClient, PlatformAppUpdater, AppUpdateStateTransitions, InstalledAppsProvider
-    ├── service/-> VoiceStandbyService, QuickVoiceTileService, AudioRecordStandbyEngine, MediaAudioRouteMonitor, AndroidTranscriptNormalizer, DwyaneAccessibilityService, AccessibilityNodeMatcher, PlaybackSpeedNodeHelper, IntentDispatcher, DeviceControlExecutor, AssistantRuntimeBus, CommandExecutionCoordinator
+    ├── service/-> VoiceStandbyService, QuickVoiceTileService, AudioRecordStandbyEngine, MediaAudioRouteMonitor, AndroidTranscriptNormalizer, UiAutomationAccessibilityService, AccessibilityNodeMatcher, PlaybackSpeedNodeHelper, IntentDispatcher, DeviceControlExecutor, AssistantRuntimeBus, CommandExecutionCoordinator
     └── ui/     -> CommandCenterTab, CommandCenterUiState, GoldenFluidVoiceOrb, MacrosAndAppsTab, HistoryAndSettingsTabs, SettingsUiState, IntegrationsSettingsCards, UpdatePromptDialog, UiDisplayLabels, theme/
   :core:domain  -> Pure JVM Kotlin library (ZERO android.* dependencies; >= 90% Line / >= 75% Branch Kover gate)
     └── domain/ -> model/, nlu/ (TranscriptNormalizer, LocalIntentParser, ExtendedIntentMatchers, PlaybackSpeedIntentParser, CompoundCommandPlanner, WakeWordDetector, ChineseNumberParser, AppAliasCatalog, SafetyGatePolicy), audio/ (VoiceActivityBuffer, VoiceLevelNormalizer, ZeroInterruptRoutingPolicy), update/ (AppUpdateInfo), automation/ (UiWorkflowModels, AppWorkflowRecipes)

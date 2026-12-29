@@ -2,7 +2,7 @@
 
 > **Status**: Completed  
 > **Releases**: `v1.0.0` → `v1.5.3`  
-> **App Name**: `Dwyane Bot`  
+> **App Name**: `Voice Shortcuts (語音捷徑)`  
 > **Application ID**: `com.dwyanelin.voiceshortcuts`  
 > **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`; originally `compileSdk = 35` in v1, upgraded to `compileSdk = 36` / `targetSdk = 36` in v2.5; primary test device: Samsung Galaxy S24 / One UI 9)  
 > **Repository**: Public GitHub (`dwyanelin/voice-shortcuts`) → Distributed via Google Play Internal Testing (superseded v1 GitHub APK distribution in [docs/v2.5-spec.md](v2.5-spec.md))
@@ -11,7 +11,7 @@
 
 ## 1. Vision, Principles & Honest OS Boundaries
 
-**Dwyane Bot** eliminates the daily context-switching friction of *"pick up phone → fingerprint unlock → hunt for app icon → open → type"* by keeping a voice command cockpit ready to dispatch actions in < 1 second.
+**Voice Shortcuts (語音捷徑)** eliminates the daily context-switching friction of *"pick up phone → fingerprint unlock → hunt for app icon → open → type"* by keeping a voice command cockpit ready to dispatch actions in < 1 second.
 
 ### Core Principles
 - **Zero Login, Zero Ads, Local-First**: Works immediately out of the box with no accounts, no analytics, and no backend servers.
@@ -26,7 +26,7 @@
 
 ### F1. Voice Standby Service, Modes & Entry Points
 - **Listening Modes (`ListeningMode`)**:
-  - `WAKE_WORD`: Filters ambient speech; activates on wake phrases (default: `嘿 dwyane`, `hey dwyane`, `嘿小助手`, `呼叫小助手`; customizable) with an 8-second follow-up window when the user says only the wake phrase.
+  - `WAKE_WORD`: Filters ambient speech; activates on wake phrases (default: `嘿語音捷徑`, `呼叫語音捷徑`, `嘿小助手`, `呼叫小助手`; customizable) with an 8-second follow-up window when the user says only the wake phrase.
   - `ALWAYS_ON`: Wake-word-free direct execution for driving or hands-busy cockpit use.
   - `PUSH_TO_TALK`: Single-shot capture via in-app button, Android Quick Settings Tile (`QuickVoiceTileService`), or Digital Assistant launch intent (`ACTION_ASSIST` / `ACTION_VOICE_COMMAND`).
 - **Background Survival**: Runs inside a `microphone`-type Android `ForegroundService` (`VoiceStandbyService`) with persistent ongoing notification and stop action.
@@ -36,7 +36,7 @@
 - **Mode A — Free Local Native Engine (Default, No API Key Required)**:
   - Uses Android's built-in `Google SpeechRecognizer` locked to `zh-TW` (highest accuracy for Taiwanese Mandarin short commands, zero cost).
   - **Media Auto-Yield Protection**: Because `Google SpeechRecognizer` forcibly grabs Android `AudioFocus` (pausing background YouTube/Spotify), the service checks `AudioManager.isMusicActive` before each cycle when `autoYieldDuringMediaPlayback = true`:
-    - While Dwyane's own TTS is speaking (`AssistantRuntimeBus.isTtsSpeaking()`), pauses briefly (700ms) without falsely reporting background media playback.
+    - While Voice Shortcuts' own TTS is speaking (`AssistantRuntimeBus.isTtsSpeaking()`), pauses briefly (700ms) without falsely reporting background media playback.
     - While external media plays, pauses recognizer cycling, updates engine label to `系統語音引擎（影音播放中 · 已自動避讓）`, and shows `偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）` *(wording refined to `zh-TW` in v2.5)*.
     - Within ~2.5s after media stops (and on `onReadyForSpeech`), immediately restores `本機語音待命中（可正常使用）— …` and normal engine label.
 - **Mode B — Zero-Interrupt Cockpit Engine (Optional, Gemini API Key Configured)**:

@@ -523,7 +523,7 @@ class VoiceStandbyService : Service() {
     }
 
     companion object {
-        private const val CHANNEL_ID = "dwyane_voice_standby_channel"
+        private const val CHANNEL_ID = "voice_shortcuts_standby_channel"
         private const val NOTIFICATION_ID = 1008
         private const val GOOGLE_BLUE_NOTIFICATION_COLOR = 0xFF4285F4.toInt()
         private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L

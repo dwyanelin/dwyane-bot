@@ -601,8 +601,8 @@ object AssistantRuntimeBus {
         command = command,
         installedApps = _installedApps.value,
         settings = _settings.value,
-        foregroundPackage = DwyaneAccessibilityService.currentForegroundPackage(),
-        lastActiveMediaPackage = DwyaneAccessibilityService.lastObservedMediaPackage()
+        foregroundPackage = UiAutomationAccessibilityService.currentForegroundPackage(),
+        lastActiveMediaPackage = UiAutomationAccessibilityService.lastObservedMediaPackage()
             ?: lastLaunchedMediaPackage
     )
 
@@ -641,6 +641,6 @@ object AssistantRuntimeBus {
 
     fun speakIfEnabled(message: String) {
         if (!_settings.value.ttsEnabled || !ttsReady || message.isBlank()) return
-        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "dwyane_utterance")
+        tts?.speak(message, TextToSpeech.QUEUE_FLUSH, null, "voice_shortcuts_utterance")
     }
 }
