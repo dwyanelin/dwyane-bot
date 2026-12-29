@@ -43,7 +43,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +75,7 @@ fun CommandCenterTab(
     val pendingConfirmation = uiState.pendingConfirmation
     val settings = uiState.settings
     val focusManager = LocalFocusManager.current
-    var manualInput by remember { mutableStateOf("") }
+    var manualInput by rememberSaveable { mutableStateOf("") }
 
     val orbState = UiDisplayLabels.resolveOrbState(
         status = uiState.status,

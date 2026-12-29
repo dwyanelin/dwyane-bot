@@ -35,10 +35,10 @@ class InstalledAppsProvider(context: Context) {
                 InstalledAppInfo(appName = label, packageName = pkg)
             }.distinctBy { it.packageName }
 
-            AppAliasCatalog.mergeCatalogWithInstalled(discovered)
+            AppAliasCatalog.enrichInstalledAppsWithAliases(discovered)
                 .sortedBy { it.appName.lowercase() }
         }.getOrElse {
-            AppAliasCatalog.builtInApps
+            emptyList()
         }
     }
 }

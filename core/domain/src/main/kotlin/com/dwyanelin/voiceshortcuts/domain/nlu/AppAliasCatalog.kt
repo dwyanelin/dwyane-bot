@@ -115,6 +115,32 @@ object AppAliasCatalog {
             ?.first
     }
 
+    /**
+     * Enriches genuinely installed device apps with known voice aliases from [builtInApps]
+     * without injecting uninstalled catalog entries into the installed-apps list.
+     */
+    fun enrichInstalledAppsWithAliases(discoveredApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
+        if (discoveredApps.isEmpty()) return emptyList()
+        val builtInByPkg = builtInApps.associateBy { it.packageName }
+        return discoveredApps
+            .distinctBy { it.packageName }
+            .map { installed ->
+                val known = builtInByPkg[installed.packageName]
+                if (known == null) {
+                    installed
+                } else {
+                    val combinedAliases = (known.aliases + installed.appName + known.appName + installed.aliases)
+                        .map { it.trim() }
+                        .filter { it.isNotEmpty() }
+                        .distinct()
+                    installed.copy(
+                        appName = known.appName,
+                        aliases = combinedAliases
+                    )
+                }
+            }
+    }
+
     fun mergeCatalogWithInstalled(installedApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
         if (installedApps.isEmpty()) return builtInApps
         val byPkg = linkedMapOf<String, InstalledAppInfo>()
@@ -150,26 +176,20 @@ object AppAliasCatalog {
     )
 
     fun detectInstalledVideoApps(installedApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
-        val detected = installedApps.filter { app ->
+        return installedApps.filter { app ->
             val pkg = app.packageName.lowercase()
             val name = app.appName.lowercase()
             val isNotMusic = !pkg.contains("music") && !name.contains("music")
             app.packageName in knownVideoPackages ||
                 (isNotMusic && (pkg.contains("youtube") || name.contains("rvx")))
         }
-        return detected.ifEmpty {
-            builtInApps.filter { it.packageName in knownVideoPackages }
-        }
     }
 
     fun detectInstalledMusicApps(installedApps: List<InstalledAppInfo>): List<InstalledAppInfo> {
-        val detected = installedApps.filter { app ->
+        return installedApps.filter { app ->
             app.packageName in knownMusicPackages ||
                 app.packageName.contains("youtube.music", ignoreCase = true) ||
                 app.appName.contains("rvx music", ignoreCase = true)
-        }
-        return detected.ifEmpty {
-            builtInApps.filter { it.packageName in knownMusicPackages }
         }
     }
 }

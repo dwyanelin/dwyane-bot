@@ -66,6 +66,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -152,6 +153,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         AssistantRuntimeBus.onUpdateHostResume()
+        AssistantRuntimeBus.refreshInstalledApps()
         AssistantRuntimeBus.checkForAppUpdate(silent = true, force = false)
     }
 
@@ -378,66 +380,69 @@ private fun VoiceShortcutsTabContent(
     onSelectTab: (Int) -> Unit,
     onRequestMicAndRun: (Boolean) -> Unit
 ) {
-    when (selectedTab) {
-        0 -> CommandCenterTab(
-            uiState = commandCenterState,
-            onToggleStandby = {
-                if (commandCenterState.isStandbyActive) {
-                    VoiceStandbyService.stopStandby(activity)
-                } else {
-                    onRequestMicAndRun(false)
+    val tabStateHolder = rememberSaveableStateHolder()
+    tabStateHolder.SaveableStateProvider(key = selectedTab) {
+        when (selectedTab) {
+            0 -> CommandCenterTab(
+                uiState = commandCenterState,
+                onToggleStandby = {
+                    if (commandCenterState.isStandbyActive) {
+                        VoiceStandbyService.stopStandby(activity)
+                    } else {
+                        onRequestMicAndRun(false)
+                    }
+                },
+                onSingleShotListen = { onRequestMicAndRun(true) },
+                onChangeMode = { mode ->
+                    AssistantRuntimeBus.updateSettings(commandCenterState.settings.copy(listeningMode = mode))
+                },
+                onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
+                onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
+                onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
+            )
+            1 -> MacrosAndAppsTab(
+                macros = macros,
+                installedApps = settingsUiState.installedApps,
+                onSaveMacros = { updated, feedback ->
+                    AssistantRuntimeBus.saveMacros(updated)
+                    if (!feedback.isNullOrBlank()) {
+                        AssistantRuntimeBus.showSnackbar(feedback)
+                    }
+                },
+                onRunCommand = {
+                    onSelectTab(0)
+                    AssistantRuntimeBus.handleCommandTranscript(it)
                 }
-            },
-            onSingleShotListen = { onRequestMicAndRun(true) },
-            onChangeMode = { mode ->
-                AssistantRuntimeBus.updateSettings(commandCenterState.settings.copy(listeningMode = mode))
-            },
-            onSubmitTextCommand = { AssistantRuntimeBus.handleCommandTranscript(it) },
-            onConfirmSafety = { AssistantRuntimeBus.confirmPendingImmediately() },
-            onCancelSafety = { AssistantRuntimeBus.cancelPendingConfirmation() }
-        )
-        1 -> MacrosAndAppsTab(
-            macros = macros,
-            installedApps = settingsUiState.installedApps,
-            onSaveMacros = { updated, feedback ->
-                AssistantRuntimeBus.saveMacros(updated)
-                if (!feedback.isNullOrBlank()) {
-                    AssistantRuntimeBus.showSnackbar(feedback)
+            )
+            2 -> HistoryTab(
+                history = history,
+                onReplay = {
+                    onSelectTab(0)
+                    AssistantRuntimeBus.handleCommandTranscript(it)
+                },
+                onDeleteEntry = { entry ->
+                    val deleted = AssistantRuntimeBus.deleteHistoryEntry(entry.id)
+                    if (deleted != null) {
+                        AssistantRuntimeBus.showSnackbar(
+                            message = "已刪除這筆執行紀錄",
+                            actionLabel = "復原",
+                            onAction = {
+                                AssistantRuntimeBus.restoreHistoryEntry(deleted)
+                            }
+                        )
+                    }
+                },
+                onClearHistory = {
+                    AssistantRuntimeBus.clearHistory()
+                    AssistantRuntimeBus.showSnackbar("已清除所有指令執行紀錄")
                 }
-            },
-            onRunCommand = {
-                onSelectTab(0)
-                AssistantRuntimeBus.handleCommandTranscript(it)
-            }
-        )
-        2 -> HistoryTab(
-            history = history,
-            onReplay = {
-                onSelectTab(0)
-                AssistantRuntimeBus.handleCommandTranscript(it)
-            },
-            onDeleteEntry = { entry ->
-                val deleted = AssistantRuntimeBus.deleteHistoryEntry(entry.id)
-                if (deleted != null) {
-                    AssistantRuntimeBus.showSnackbar(
-                        message = "已刪除這筆執行紀錄",
-                        actionLabel = "復原",
-                        onAction = {
-                            AssistantRuntimeBus.restoreHistoryEntry(deleted)
-                        }
-                    )
-                }
-            },
-            onClearHistory = {
-                AssistantRuntimeBus.clearHistory()
-                AssistantRuntimeBus.showSnackbar("已清除所有指令執行紀錄")
-            }
-        )
-        else -> SettingsTabHost(
-            activity = activity,
-            isStandbyActive = commandCenterState.isStandbyActive,
-            uiState = settingsUiState
-        )
+            )
+            else -> SettingsTabHost(
+                activity = activity,
+                isStandbyActive = commandCenterState.isStandbyActive,
+                uiState = settingsUiState
+            )
+        }
     }
 }
 

@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
@@ -105,6 +106,7 @@ fun HistoryTab(
     onClearHistory: () -> Unit
 ) {
     val formatter = remember { SimpleDateFormat("MM/dd HH:mm:ss", Locale.TAIWAN) }
+    val listState = rememberLazyListState()
     var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
@@ -165,7 +167,10 @@ fun HistoryTab(
                 }
             }
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(
+                state = listState,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 items(history, key = { it.id }) { item ->
                     HistoryEntryCard(
                         item = item,
