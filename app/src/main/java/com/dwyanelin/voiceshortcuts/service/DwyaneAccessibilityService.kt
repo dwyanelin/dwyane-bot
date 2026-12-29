@@ -26,6 +26,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private var backRecoveryCount = 0
     private var lastBackPressedAtMs = 0L
     private var relaunchedOnceAfterBack = false
+    private var stepScrollAttempts = 0
+    private var lastScrollAtMs = 0L
     private var workflowRememberedSpeed: Double? = null
     private var lastAppliedSpeedLabel: String? = null
 
@@ -188,6 +190,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
         backRecoveryCount = 0
         lastBackPressedAtMs = 0L
         relaunchedOnceAfterBack = false
+        stepScrollAttempts = 0
+        lastScrollAtMs = 0L
         workflowRememberedSpeed = null
         lastAppliedSpeedLabel = null
         stepStartedAtMs = System.currentTimeMillis()
@@ -249,11 +253,15 @@ class DwyaneAccessibilityService : AccessibilityService() {
             return
         }
 
+        if (tryScrollMenuForStep(roots, step, now)) return
+
         if (tryBackRecovery(workflow, now)) return
 
         if (now - stepStartedAtMs > step.maxWaitMs) {
             if (step.optional) {
                 currentStepIndex++
+                stepScrollAttempts = 0
+                lastScrollAtMs = 0L
                 stepStartedAtMs = now
                 nextAllowedStepAtMs = now + 200L
             } else {
@@ -268,6 +276,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
     private fun advanceToNextStep(workflow: MultiStepUiWorkflow, completedStep: UiStepRule, now: Long) {
         currentStepIndex++
         backRecoveryCount = 0
+        stepScrollAttempts = 0
+        lastScrollAtMs = 0L
         stepStartedAtMs = now
         nextAllowedStepAtMs = now + completedStep.settleDelayMs
         if (currentStepIndex >= workflow.steps.size) {
@@ -298,6 +308,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
         ) {
             currentStepIndex = speedStepIndex
             backRecoveryCount = 0
+            stepScrollAttempts = 0
+            lastScrollAtMs = 0L
             stepStartedAtMs = now
             nextAllowedStepAtMs = now + 120L
             AssistantRuntimeBus.updateStatusBanner("已進入倍速選單，正在套用速度…")
@@ -309,6 +321,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
             val targetStep = workflow.steps[readyAheadIndex]
             currentStepIndex = readyAheadIndex
             backRecoveryCount = 0
+            stepScrollAttempts = 0
+            lastScrollAtMs = 0L
             stepStartedAtMs = now
             nextAllowedStepAtMs = now + 150L
             AssistantRuntimeBus.updateStatusBanner("已就位，直接執行：${targetStep.description}")
@@ -329,6 +343,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
         currentStepIndex++
         backRecoveryCount = 0
+        stepScrollAttempts = 0
+        lastScrollAtMs = 0L
         stepStartedAtMs = now
         nextAllowedStepAtMs = now + 150L
         AssistantRuntimeBus.updateStatusBanner("已就位，直接執行：${nextStep.description}")
@@ -355,6 +371,29 @@ class DwyaneAccessibilityService : AccessibilityService() {
             }
         }
         return null
+    }
+
+    private fun tryScrollMenuForStep(roots: List<AccessibilityNodeInfo>, step: UiStepRule, now: Long): Boolean {
+        val allowMenuScroll = step.stepId == "speed_tap_menu_row"
+        val allowSpeedListScroll = step.action == UiStepAction.SELECT_PLAYBACK_SPEED &&
+            roots.any { PlaybackSpeedNodeHelper.isSpeedSelectorDialogVisible(it) }
+        if (!allowMenuScroll && !allowSpeedListScroll) return false
+        if (stepScrollAttempts >= MAX_MENU_SCROLL_ATTEMPTS) return false
+        if (now - stepStartedAtMs < 350L || now - lastScrollAtMs < 550L) return false
+
+        val scrolled = roots.any { root -> AccessibilityNodeMatcher.scrollMenuForward(this, root) }
+        if (!scrolled) return false
+
+        stepScrollAttempts++
+        lastScrollAtMs = now
+        nextAllowedStepAtMs = now + 450L
+        val msg = if (allowMenuScroll) {
+            "正在捲動選單尋找「播放速度」…"
+        } else {
+            "正在捲動倍速清單尋找目標速度…"
+        }
+        AssistantRuntimeBus.updateStatusBanner(msg)
+        return true
     }
 
     private fun tryBackRecovery(workflow: MultiStepUiWorkflow, now: Long): Boolean {
@@ -454,6 +493,8 @@ class DwyaneAccessibilityService : AccessibilityService() {
         backRecoveryCount = 0
         lastBackPressedAtMs = 0L
         relaunchedOnceAfterBack = false
+        stepScrollAttempts = 0
+        lastScrollAtMs = 0L
         workflowRememberedSpeed = null
         lastAppliedSpeedLabel = null
         mainHandler.removeCallbacks(workflowTick)
@@ -505,6 +546,7 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "DwyaneA11y"
+        private const val MAX_MENU_SCROLL_ATTEMPTS = 3
 
         @Volatile
         private var instance: DwyaneAccessibilityService? = null

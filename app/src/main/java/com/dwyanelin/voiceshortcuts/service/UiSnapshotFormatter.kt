@@ -9,6 +9,7 @@ data class UiSnapshotNode(
     val editable: Boolean = false,
     val checkable: Boolean = false,
     val selected: Boolean = false,
+    val scrollable: Boolean = false,
     val visibleToUser: Boolean = true
 )
 
@@ -132,6 +133,7 @@ object UiSnapshotFormatter {
             node.editable ||
             node.checkable ||
             node.selected ||
+            node.scrollable ||
             shortClass in interactiveWidgetClasses
     }
 
@@ -142,6 +144,7 @@ object UiSnapshotFormatter {
             if (node.editable) append("E")
             if (node.checkable) append("K")
             if (node.selected) append("S")
+            if (node.scrollable) append("L")
             if (!node.visibleToUser) append("H")
         }
         val safeId = sanitizeControlChars(node.viewId)

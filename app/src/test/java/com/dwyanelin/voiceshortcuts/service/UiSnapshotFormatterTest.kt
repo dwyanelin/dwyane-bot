@@ -16,6 +16,7 @@ class UiSnapshotFormatterTest {
             active = true,
             nodes = listOf(
                 UiSnapshotNode(viewId = "design_bottom_sheet", className = "android.widget.FrameLayout"),
+                UiSnapshotNode(viewId = "menu_list", className = "androidx.recyclerview.widget.RecyclerView", scrollable = true),
                 UiSnapshotNode(viewId = "menu_item", text = "播放速度", clickable = true),
                 UiSnapshotNode(viewId = "speed_slider", className = "android.widget.SeekBar")
             )
@@ -33,9 +34,10 @@ class UiSnapshotFormatterTest {
 
         val report = UiSnapshotFormatter.format(pkg, listOf(bottomSheet, activityWindow))
         assertEquals(2, report.windowCount)
-        assertEquals(3, report.nodeCount)
-        assertTrue(report.text.startsWith("=== 語音捷徑 UI Snapshot ($pkg | 3 nodes / 2 win) ==="))
+        assertEquals(4, report.nodeCount)
+        assertTrue(report.text.startsWith("=== 語音捷徑 UI Snapshot ($pkg | 4 nodes / 2 win) ==="))
         assertTrue(report.text.contains("--- Window #1 (active=true, layer=3"))
+        assertTrue(report.text.contains("[L] id=menu_list"))
         assertTrue(report.text.contains("[C] id=menu_item | txt=播放速度"))
         assertTrue(report.text.contains("id=speed_slider | txt= | desc= | cls=SeekBar"))
         assertFalse(report.text.contains("id=action_bar_root"))

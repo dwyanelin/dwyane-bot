@@ -561,7 +561,7 @@ object AppWorkflowRecipes {
                 descHints = listOf("播放速度", "playback speed", "倍速"),
                 excludeViewIdHints = listOf("mini_player", "pivot_bar"),
                 settleDelayMs = 600L,
-                maxWaitMs = 2_400L,
+                maxWaitMs = 4_500L,
                 optional = true
             )
         )
