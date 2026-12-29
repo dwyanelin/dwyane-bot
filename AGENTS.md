@@ -32,7 +32,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
 
 ## 3. Tech Stack & Architecture (Native Android)
 
-- **Platform & Tooling**: Native Android (`minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`; Kotlin `2.0.21`, AGP `8.7.2`, Jetpack Compose, Material 3 Adaptive Light & Dark Theme + optional Material You Dynamic Color, Coroutines + `StateFlow`, `EncryptedSharedPreferences` / Android Keystore, Google Play In-App Updates `2.1.0`, Kover, `ktlint`, Detekt, Android Lint, JUnit4).
+- **Platform & Tooling**: Native Android (`minSdk = 28`, `compileSdk = 37`, `targetSdk = 37`; Kotlin `2.0.21`, AGP `8.13.2`, Jetpack Compose, Material 3 Adaptive Light & Dark Theme + optional Material You Dynamic Color, Coroutines + `StateFlow`, `EncryptedSharedPreferences` / Android Keystore, Google Play In-App Updates `2.1.0`, Kover, `ktlint`, Detekt, Android Lint, JUnit4).
 - **Two-Module Architecture (Repository Root)**:
   ```text
   :app          -> Entry point, Compose UI, Android Services & External Adapters
