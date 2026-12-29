@@ -52,6 +52,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -622,6 +624,7 @@ private fun AccessibilitySetupCard(
 
 @Composable
 private fun UiSnapshotPreviewPanel(snapshot: UiSnapshotReport, onCopy: () -> Unit, onShare: () -> Unit, onClear: () -> Unit) {
+    val clipboardManager = LocalClipboardManager.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -670,20 +673,29 @@ private fun UiSnapshotPreviewPanel(snapshot: UiSnapshotReport, onCopy: () -> Uni
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Button(
-                    onClick = onCopy,
+                    onClick = {
+                        clipboardManager.setText(AnnotatedString(snapshot.text))
+                        onCopy()
+                    },
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("複製完整快照")
+                    Text("複製快照", maxLines = 1, softWrap = false)
                 }
                 OutlinedButton(
                     onClick = onShare,
                     modifier = Modifier.weight(1f),
                     shape = RoundedCornerShape(12.dp)
                 ) {
-                    Text("分享快照")
+                    Text("分享快照", maxLines = 1, softWrap = false)
                 }
             }
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "若 Gboard 快捷貼上列只貼出第一行，請長按輸入框選「貼上」或改點「分享快照」。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }

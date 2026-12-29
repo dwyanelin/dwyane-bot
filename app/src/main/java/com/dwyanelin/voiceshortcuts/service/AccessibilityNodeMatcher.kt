@@ -44,6 +44,116 @@ object AccessibilityNodeMatcher {
         return fallbackCandidate
     }
 
+    /**
+     * Same as [findMatchingNode], but restricted to visible nodes positioned within the top
+     * header band (`rect.top < maxTopPx`) so list-item overflow buttons in the body are never matched.
+     */
+    fun findHeaderMatchingNode(root: AccessibilityNodeInfo?, rule: UiStepRule, maxTopPx: Int): AccessibilityNodeInfo? {
+        if (root == null || maxTopPx <= 0) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        val rect = Rect()
+        var bestNode: AccessibilityNodeInfo? = null
+        var bestScore = 0
+        var bestTop = Int.MAX_VALUE
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (rule.excludeViewIdHints.any { it.isNotBlank() && viewId.contains(it.lowercase()) }) {
+                continue
+            }
+            val matchScore = scoreNode(node, rule)
+            if (matchScore > 0) {
+                node.getBoundsInScreen(rect)
+                val inHeaderBand = rect.width() > 0 && rect.height() > 0 && rect.top in 0 until maxTopPx
+                val isBetter = matchScore > bestScore || (matchScore == bestScore && rect.top < bestTop)
+                if (inHeaderBand && isBetter) {
+                    bestNode = node
+                    bestScore = matchScore
+                    bestTop = rect.top
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return bestNode
+    }
+
+    /**
+     * Detects whether a minimized player bar or bottom navigation bar (`pivot_bar`) is currently
+     * visible on screen (indicating the user is on Home / Explore / Search rather than full player).
+     */
+    fun hasVisibleMiniPlayerOrBottomNav(root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
+        val markers = listOf(
+            "mini_player_metadata",
+            "mini_player_title",
+            "floaty_bar_subtitle_text",
+            "floaty_bar_title_text",
+            "pivot_bar"
+        )
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        val rect = Rect()
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (isVisibleMarkerNode(node, markers, rect)) return true
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun isVisibleMarkerNode(node: AccessibilityNodeInfo, markers: List<String>, rect: Rect): Boolean {
+        if (!node.isVisibleToUser) return false
+        val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+        if (markers.none { viewId.contains(it) }) return false
+        node.getBoundsInScreen(rect)
+        return rect.width() > 0 && rect.height() > 0
+    }
+
+    /**
+     * Locates the top-right overflow (`⋮`) icon button on an expanded media player page
+     * when viewId/contentDescription labels vary across RVX / YouTube Music builds.
+     */
+    fun findPlayerTopRightButton(root: AccessibilityNodeInfo?, screenWidth: Int, screenHeight: Int): AccessibilityNodeInfo? {
+        if (root == null || screenWidth <= 0 || screenHeight <= 0) return null
+        val minLeft = (screenWidth * 0.78f).toInt()
+        val minTop = (screenHeight * 0.03f).toInt()
+        val maxTop = (screenHeight * 0.16f).toInt()
+        val maxBtnWidth = (screenWidth * 0.22f).toInt()
+        val maxBtnHeight = (screenHeight * 0.10f).toInt()
+        val excluded = listOf("avatar", "account", "search", "mini_player", "pivot_bar", "toolbar")
+
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        val rect = Rect()
+        var best: AccessibilityNodeInfo? = null
+        var bestRight = -1
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (excluded.any { viewId.contains(it) }) continue
+            if (node.isVisibleToUser && node.isClickable) {
+                node.getBoundsInScreen(rect)
+                val inHeader = rect.left >= minLeft && rect.top in minTop..maxTop
+                val iconSized = rect.width() in 36..maxBtnWidth && rect.height() in 36..maxBtnHeight
+                if (inHeader && iconSized && rect.right > bestRight) {
+                    best = node
+                    bestRight = rect.right
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return best
+    }
+
     fun findEditableNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
         if (root == null) return null
         val queue = ArrayDeque<AccessibilityNodeInfo>()

@@ -11,6 +11,7 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import com.dwyanelin.voiceshortcuts.BuildConfig
+import com.dwyanelin.voiceshortcuts.domain.automation.AppWorkflowRecipes
 import com.dwyanelin.voiceshortcuts.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.voiceshortcuts.domain.automation.UiStepAction
 import com.dwyanelin.voiceshortcuts.domain.automation.UiStepRule
@@ -84,7 +85,7 @@ class DwyaneAccessibilityService : AccessibilityService() {
             AssistantRuntimeBus.updateLastUiSnapshot(report)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
             runCatching {
-                clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", report.text))
+                clipboard?.setPrimaryClip(ClipData.newPlainText("plain text", report.text))
             }
             val feedback = if (report.nodeCount > 0) {
                 "已擷取 $pkg 畫面元件（${report.nodeCount} 個元件／${report.windowCount} 個視窗），回設定頁可檢視／複製／分享"
@@ -244,7 +245,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
         if (trySkipToReadyNextStep(roots, workflow, step, now)) return
 
-        val stepSucceeded = roots.any { candidateRoot -> executeStep(candidateRoot, step) }
+        val stepSucceeded = roots.any { candidateRoot ->
+            executeStep(candidateRoot, roots, workflow.targetPackage, step)
+        }
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "tick step=${step.stepId} action=${step.action} succeeded=$stepSucceeded")
         }
@@ -361,16 +364,38 @@ class DwyaneAccessibilityService : AccessibilityService() {
             currentStep.stepId == "speed_reveal_video_controls"
         if (!isPreControlStep) return null
 
+        // Never skip expanding the mini-player while the bottom mini-player or nav bar is visible;
+        // home/search cards contain their own 3-dot buttons that would otherwise cause false skips.
+        val miniPlayerVisible = roots.any { AccessibilityNodeMatcher.hasVisibleMiniPlayerOrBottomNav(it) }
+        if (currentStep.stepId == "speed_expand_mini_player" && miniPlayerVisible) {
+            return null
+        }
+
+        val isMusic = AppWorkflowRecipes.isYouTubeMusicFamily(workflow.targetPackage)
+        val headerMaxTopPx = (resources.displayMetrics.heightPixels * 0.22f).toInt()
+
         for (idx in (currentStepIndex + 1) until workflow.steps.size) {
             val candidate = workflow.steps[idx]
             val isDirectOrMenuStep = candidate.stepId == "speed_tap_rvx_direct_button" ||
                 candidate.stepId == "speed_tap_player_settings" ||
                 candidate.stepId == "speed_tap_menu_row"
-            if (isDirectOrMenuStep && roots.any { AccessibilityNodeMatcher.findMatchingNode(it, candidate) != null }) {
-                return idx
+            if (!isDirectOrMenuStep) continue
+            val matched = if (isMusic && candidate.stepId == "speed_tap_player_settings") {
+                roots.any {
+                    AccessibilityNodeMatcher.findHeaderMatchingNode(it, candidate, headerMaxTopPx) != null ||
+                        (!miniPlayerVisible && findMusicPlayerHeaderFallback(it) != null)
+                }
+            } else {
+                roots.any { AccessibilityNodeMatcher.findMatchingNode(it, candidate) != null }
             }
+            if (matched) return idx
         }
         return null
+    }
+
+    private fun findMusicPlayerHeaderFallback(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val dm = resources.displayMetrics
+        return AccessibilityNodeMatcher.findPlayerTopRightButton(root, dm.widthPixels, dm.heightPixels)
     }
 
     private fun tryScrollMenuForStep(roots: List<AccessibilityNodeInfo>, step: UiStepRule, now: Long): Boolean {
@@ -420,18 +445,16 @@ class DwyaneAccessibilityService : AccessibilityService() {
         runCatching { startActivity(launchIntent) }
     }
 
-    private fun executeStep(root: AccessibilityNodeInfo, step: UiStepRule): Boolean {
+    private fun executeStep(
+        root: AccessibilityNodeInfo,
+        allRoots: List<AccessibilityNodeInfo>,
+        targetPackage: String,
+        step: UiStepRule
+    ): Boolean {
         return when (step.action) {
             UiStepAction.CLICK_NODE,
             UiStepAction.CLICK_OPTIONAL -> {
-                val target = AccessibilityNodeMatcher.findMatchingNode(root, step)
-                    ?: step.textPayload
-                        ?.takeIf {
-                            step.action == UiStepAction.CLICK_NODE &&
-                                System.currentTimeMillis() - stepStartedAtMs >= 2_200L
-                        }
-                        ?.let { AccessibilityNodeMatcher.findResultNodeByText(root, it) }
-                    ?: return false
+                val target = resolveClickableTarget(root, allRoots, targetPackage, step) ?: return false
                 if (step.stepId == "speed_tap_rvx_direct_button" || step.stepId == "speed_tap_menu_row") {
                     PlaybackSpeedNodeHelper.readSpeedFromNode(target)?.let { detected ->
                         workflowRememberedSpeed = detected
@@ -485,6 +508,36 @@ class DwyaneAccessibilityService : AccessibilityService() {
                 true
             }
         }
+    }
+
+    private fun resolveClickableTarget(
+        root: AccessibilityNodeInfo,
+        allRoots: List<AccessibilityNodeInfo>,
+        targetPackage: String,
+        step: UiStepRule
+    ): AccessibilityNodeInfo? {
+        val isMusicPlayerMenu = step.stepId == "speed_tap_player_settings" &&
+            AppWorkflowRecipes.isYouTubeMusicFamily(targetPackage)
+        if (isMusicPlayerMenu) {
+            if (allRoots.any { AccessibilityNodeMatcher.hasVisibleMiniPlayerOrBottomNav(it) }) {
+                return null
+            }
+            val maxTopPx = (resources.displayMetrics.heightPixels * 0.22f).toInt()
+            val headerMatch = AccessibilityNodeMatcher.findHeaderMatchingNode(root, step, maxTopPx)
+            if (headerMatch != null) return headerMatch
+            if (System.currentTimeMillis() - stepStartedAtMs >= 450L) {
+                return findMusicPlayerHeaderFallback(root)
+            }
+            return null
+        }
+
+        return AccessibilityNodeMatcher.findMatchingNode(root, step)
+            ?: step.textPayload
+                ?.takeIf {
+                    step.action == UiStepAction.CLICK_NODE &&
+                        System.currentTimeMillis() - stepStartedAtMs >= 2_200L
+                }
+                ?.let { AccessibilityNodeMatcher.findResultNodeByText(root, it) }
     }
 
     private fun finishWorkflow(succeeded: Boolean, reason: String) {
