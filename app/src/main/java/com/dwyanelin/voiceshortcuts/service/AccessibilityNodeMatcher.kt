@@ -318,6 +318,74 @@ object AccessibilityNodeMatcher {
         return dispatched
     }
 
+    /**
+     * Scrolls a visible popup menu / bottom sheet / dialog list forward to reveal off-screen items
+     * such as "播放速度" below the fold in RVX Music's 3-dot overflow menu.
+     */
+    fun scrollMenuForward(service: AccessibilityService, root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
+        val scrollable = findBestVerticalScrollable(root)
+        if (scrollable != null && scrollable.performAction(AccessibilityNodeInfo.ACTION_SCROLL_FORWARD)) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "scrollMenuForward via ACTION_SCROLL_FORWARD id=${scrollable.viewIdResourceName}")
+            }
+            return true
+        }
+        return swipeUpInsideRoot(service, root)
+    }
+
+    private fun findBestVerticalScrollable(root: AccessibilityNodeInfo): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        val rect = Rect()
+        var best: AccessibilityNodeInfo? = null
+        var bestHeight = 0
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            val isIgnored = viewId.contains("mini_player") ||
+                viewId.contains("pivot_bar") ||
+                viewId.contains("view_pager") ||
+                viewId.contains("chip_cloud")
+            if (!isIgnored && node.isVisibleToUser && node.isScrollable) {
+                val canScrollForward = node.actionList.any {
+                    it.id == AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                }
+                node.getBoundsInScreen(rect)
+                val looksVertical = rect.height() > 160 && rect.height() >= (rect.width() * 0.4f).toInt()
+                if (canScrollForward && looksVertical && rect.height() > bestHeight) {
+                    best = node
+                    bestHeight = rect.height()
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return best
+    }
+
+    private fun swipeUpInsideRoot(service: AccessibilityService, root: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        root.getBoundsInScreen(rect)
+        if (rect.width() < 120 || rect.height() < 240) return false
+        val centerX = rect.exactCenterX()
+        val startY = rect.top + rect.height() * 0.78f
+        val endY = rect.top + rect.height() * 0.30f
+        val path = Path().apply {
+            moveTo(centerX, startY)
+            lineTo(centerX, endY)
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 240L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        val dispatched = service.dispatchGesture(gesture, null, null)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "swipeUpInsideRoot ($centerX, $startY->$endY) dispatched=$dispatched")
+        }
+        return dispatched
+    }
+
     private fun scoreNode(node: AccessibilityNodeInfo, rule: UiStepRule): Int {
         if (!node.isVisibleToUser) return 0
         val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
@@ -357,6 +425,7 @@ object AccessibilityNodeMatcher {
                     editable = node.isEditable,
                     checkable = node.isCheckable,
                     selected = node.isSelected,
+                    scrollable = node.isScrollable,
                     visibleToUser = node.isVisibleToUser
                 )
             )
