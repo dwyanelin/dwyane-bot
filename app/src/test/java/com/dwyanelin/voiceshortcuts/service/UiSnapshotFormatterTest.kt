@@ -34,6 +34,7 @@ class UiSnapshotFormatterTest {
         val report = UiSnapshotFormatter.format(pkg, listOf(bottomSheet, activityWindow))
         assertEquals(2, report.windowCount)
         assertEquals(3, report.nodeCount)
+        assertTrue(report.text.startsWith("=== 語音捷徑 UI Snapshot ($pkg | 3 nodes / 2 win) ==="))
         assertTrue(report.text.contains("--- Window #1 (active=true, layer=3"))
         assertTrue(report.text.contains("[C] id=menu_item | txt=播放速度"))
         assertTrue(report.text.contains("id=speed_slider | txt= | desc= | cls=SeekBar"))
@@ -65,8 +66,8 @@ class UiSnapshotFormatterTest {
     }
 
     @Test
-    fun `redacts long text and descriptions beyond 24 characters`() {
-        val longText = "Sabrina Carpenter, Alan Walker & Farruko"
+    fun `redacts long text and strips control characters beyond 24 characters`() {
+        val longText = "Sabrina\u0000\r\nCarpenter, Alan Walker & Farruko"
         val window = UiSnapshotWindow(
             packageName = "com.example.app",
             nodes = listOf(
@@ -79,7 +80,9 @@ class UiSnapshotFormatterTest {
         )
 
         val report = UiSnapshotFormatter.format("com.example.app", listOf(window))
-        assertTrue(report.text.contains("Sabrina Carp…(len=${longText.length})"))
+        assertTrue(report.text.contains("Sabrina Carp…(len="))
+        assertFalse(report.text.contains("\u0000"))
+        assertFalse(report.text.contains("\r"))
         assertFalse(report.text.contains("Farruko"))
         assertFalse(report.text.contains("遮罩保護"))
     }
