@@ -35,5 +35,6 @@ data class SettingsCallbacks(
     val onClearUiSnapshot: () -> Unit,
     val onOpenAccessibilitySettings: () -> Unit,
     val onOpenSecuritySettings: () -> Unit,
+    val onOpenExternalUrl: (String) -> Unit,
     val onCheckOrInstallUpdate: () -> Unit
 )

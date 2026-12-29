@@ -6,7 +6,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -25,6 +27,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -48,16 +52,21 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -83,9 +92,13 @@ import java.util.Date
 import java.util.Locale
 
 @Composable
-fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, onClearHistory: () -> Unit) {
+fun HistoryTab(
+    history: List<CommandHistoryEntry>,
+    onReplay: (String) -> Unit,
+    onDeleteEntry: (CommandHistoryEntry) -> Unit,
+    onClearHistory: () -> Unit
+) {
     val formatter = remember { SimpleDateFormat("MM/dd HH:mm:ss", Locale.TAIWAN) }
-    val brandColors = LocalVoiceShortcutsBrandColors.current
     var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
@@ -148,49 +161,12 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
         } else {
             LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 items(history, key = { it.id }) { item ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(16.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceContainer
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(14.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(text = item.rawTranscript, fontWeight = FontWeight.SemiBold)
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = item.resolvedSummary,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = if (item.succeeded) {
-                                        MaterialTheme.colorScheme.tertiary
-                                    } else {
-                                        brandColors.statusYellow
-                                    }
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${formatter.format(Date(item.timestampEpochMs))} · " +
-                                        "${UiDisplayLabels.actionLabel(item.actionType)} · " +
-                                        "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
-                                    style = MaterialTheme.typography.labelSmall.tabular(),
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                            IconButton(onClick = { onReplay(item.rawTranscript) }) {
-                                Icon(
-                                    imageVector = Icons.Default.Replay,
-                                    contentDescription = "重新執行",
-                                    tint = MaterialTheme.colorScheme.primary
-                                )
-                            }
-                        }
-                    }
+                    HistoryEntryCard(
+                        item = item,
+                        formattedTime = formatter.format(Date(item.timestampEpochMs)),
+                        onReplay = { onReplay(item.rawTranscript) },
+                        onDelete = { onDeleteEntry(item) }
+                    )
                 }
             }
         }
@@ -207,6 +183,96 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
             },
             onDismiss = { showClearConfirm = false }
         )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, onReplay: () -> Unit, onDelete: () -> Unit) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
+    val currentOnDelete by rememberUpdatedState(onDelete)
+    val dismissState = rememberSwipeToDismissBoxState(
+        confirmValueChange = { targetValue ->
+            if (targetValue == SwipeToDismissBoxValue.EndToStart) {
+                currentOnDelete()
+                true
+            } else {
+                false
+            }
+        }
+    )
+
+    SwipeToDismissBox(
+        state = dismissState,
+        enableDismissFromStartToEnd = false,
+        enableDismissFromEndToStart = true,
+        backgroundContent = {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(MaterialTheme.colorScheme.errorContainer)
+                    .padding(horizontal = 20.dp),
+                contentAlignment = Alignment.CenterEnd
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Delete,
+                    contentDescription = "左滑刪除紀錄",
+                    tint = MaterialTheme.colorScheme.onErrorContainer
+                )
+            }
+        }
+    ) {
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            colors = CardDefaults.cardColors(
+                containerColor = MaterialTheme.colorScheme.surfaceContainer
+            )
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, top = 14.dp, end = 6.dp, bottom = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(text = item.rawTranscript, fontWeight = FontWeight.SemiBold)
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = item.resolvedSummary,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (item.succeeded) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            brandColors.statusYellow
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "$formattedTime · " +
+                            "${UiDisplayLabels.actionLabel(item.actionType)} · " +
+                            "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
+                        style = MaterialTheme.typography.labelSmall.tabular(),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                IconButton(onClick = onReplay) {
+                    Icon(
+                        imageVector = Icons.Default.Replay,
+                        contentDescription = "重新執行",
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Default.Delete,
+                        contentDescription = "刪除這筆紀錄",
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -235,7 +301,8 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
                 callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
             },
             onApplyKey = callbacks.onApplyApiKey,
-            onRemoveKey = callbacks.onRemoveApiKey
+            onRemoveKey = callbacks.onRemoveApiKey,
+            onOpenExternalUrl = callbacks.onOpenExternalUrl
         )
 
         AudioEngineSettingsCard(
@@ -262,6 +329,7 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             settings = settings,
             onApplyToken = callbacks.onApplyNotionToken,
             onRemoveToken = callbacks.onRemoveNotionToken,
+            onOpenExternalUrl = callbacks.onOpenExternalUrl,
             onSaveTargets = { todoUrl, ideaUrl ->
                 callbacks.onUpdateSettings(
                     settings.copy(notionTodoTarget = todoUrl, notionIdeaTarget = ideaUrl),
@@ -801,7 +869,8 @@ private fun GeminiKeyCard(
     selectedModel: String,
     onSelectModel: (String) -> Unit,
     onApplyKey: (String) -> Unit,
-    onRemoveKey: () -> Unit
+    onRemoveKey: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit
 ) {
     var apiKeyDraft by remember { mutableStateOf("") }
     var passwordVisible by remember { mutableStateOf(false) }
@@ -845,7 +914,10 @@ private fun GeminiKeyCard(
                         errorMessage = apiKeyState.errorMessage,
                         onDraftChange = { apiKeyDraft = it },
                         onToggleVisibility = { passwordVisible = !passwordVisible },
-                        onApply = { onApplyKey(apiKeyDraft) }
+                        onApply = { onApplyKey(apiKeyDraft) },
+                        onOpenGetKeyPage = {
+                            onOpenExternalUrl(ExternalBrowserLauncher.GEMINI_API_KEY_URL)
+                        }
                     )
                 }
             }
@@ -881,9 +953,24 @@ private fun ApiKeyInputForm(
     errorMessage: String?,
     onDraftChange: (String) -> Unit,
     onToggleVisibility: () -> Unit,
-    onApply: () -> Unit
+    onApply: () -> Unit,
+    onOpenGetKeyPage: () -> Unit
 ) {
     Column {
+        OutlinedButton(
+            onClick = onOpenGetKeyPage,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("前往 Google AI Studio 取得金鑰")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
         OutlinedTextField(
             value = draft,
             onValueChange = onDraftChange,
