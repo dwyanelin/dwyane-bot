@@ -101,7 +101,8 @@ data class CommandHistoryEntry(
     val sourceEngine: String,
     val latencyMs: Long,
     val succeeded: Boolean,
-    val speechModel: String? = null
+    val speechModel: String? = null,
+    val stepActionTypes: List<CommandActionType> = emptyList()
 )
 
 data class InstalledAppInfo(

@@ -50,6 +50,11 @@ object UiDisplayLabels {
         return "$modelLabel$suffix"
     }
 
+    fun historyActionLabel(actionType: CommandActionType, stepActionTypes: List<CommandActionType> = emptyList()): String {
+        if (stepActionTypes.isEmpty()) return actionLabel(actionType)
+        return stepActionTypes.joinToString(" → ") { actionLabel(it) }
+    }
+
     fun actionLabel(actionType: CommandActionType): String = when (actionType) {
         CommandActionType.NAVIGATE -> "地圖導航"
         CommandActionType.MEDIA_SEARCH -> "影音播放"
