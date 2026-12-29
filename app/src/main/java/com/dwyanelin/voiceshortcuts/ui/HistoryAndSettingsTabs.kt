@@ -33,7 +33,10 @@ import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.BrightnessAuto
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -485,10 +488,28 @@ private fun AppearanceSettingsCard(
             )
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                 themeOptions.forEachIndexed { index, mode ->
+                    val selected = themeMode == mode
+                    val modeIcon = when (mode) {
+                        ThemeMode.SYSTEM -> Icons.Outlined.BrightnessAuto
+                        ThemeMode.LIGHT -> Icons.Outlined.LightMode
+                        ThemeMode.DARK -> Icons.Outlined.DarkMode
+                    }
                     SegmentedButton(
-                        selected = themeMode == mode,
+                        selected = selected,
                         onClick = { onSelectThemeMode(mode) },
                         shape = SegmentedButtonDefaults.itemShape(index = index, count = themeOptions.size),
+                        icon = {
+                            SegmentedButtonDefaults.Icon(
+                                active = selected,
+                                inactiveContent = {
+                                    Icon(
+                                        imageVector = modeIcon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(SegmentedButtonDefaults.IconSize)
+                                    )
+                                }
+                            )
+                        },
                         label = {
                             Text(
                                 text = UiDisplayLabels.themeModeLabel(mode),
