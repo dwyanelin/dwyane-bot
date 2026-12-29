@@ -239,8 +239,12 @@ class UiDisplayLabelsTest {
             UiDisplayLabels.systemStandbyNotificationText(ListeningMode.WAKE_WORD, "嘿小幫手")
         )
         assertEquals(
-            "影音播放中 — 已自動避讓不打斷（停播即恢復）",
+            "影音播放中 — 已自動避讓（停播即恢復）",
             UiDisplayLabels.systemStandbyNotificationText(ListeningMode.ALWAYS_ON, "嘿小幫手", yieldingToMedia = true)
+        )
+        assertEquals(
+            "影音播放中 — 已自動避讓（停播即恢復）",
+            UiDisplayLabels.commandCenterYieldingHeadline("系統語音引擎（影音播放中 · 已自動避讓）")
         )
 
         assertEquals(
@@ -268,12 +272,16 @@ class UiDisplayLabelsTest {
             )
         )
         assertEquals(
-            "手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）",
+            "影音播放中 — 已自動避讓（戴耳機或停播即恢復）",
             UiDisplayLabels.zeroInterruptStandbyNotificationText(
                 ListeningMode.ALWAYS_ON,
                 "嘿小幫手",
                 yieldingToSpeaker = true
             )
+        )
+        assertEquals(
+            "影音播放中 — 已自動避讓（戴耳機或停播即恢復）",
+            UiDisplayLabels.commandCenterYieldingHeadline("零打斷座艙引擎（gemini-transcribe-1 · 喇叭外放自動避讓）")
         )
 
         assertEquals(
