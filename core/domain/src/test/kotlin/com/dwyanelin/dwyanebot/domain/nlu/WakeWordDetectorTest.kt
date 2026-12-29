@@ -9,6 +9,23 @@ import org.junit.Test
 class WakeWordDetectorTest {
 
     @Test
+    fun `wake word mode triggers on new default voice shortcuts phrases and strips prefix`() {
+        val heyRes = WakeWordDetector.evaluate(
+            transcript = "嘿語音捷徑，導航去台北 101",
+            mode = ListeningMode.WAKE_WORD
+        )
+        assertTrue(heyRes.triggered)
+        assertEquals("導航去台北 101", heyRes.commandPayload)
+
+        val callRes = WakeWordDetector.evaluate(
+            transcript = "呼叫語音捷徑 打開蝦皮",
+            mode = ListeningMode.WAKE_WORD
+        )
+        assertTrue(callRes.triggered)
+        assertEquals("打開蝦皮", callRes.commandPayload)
+    }
+
+    @Test
     fun `wake word mode triggers on hey dwyane and strips prefix`() {
         val res = WakeWordDetector.evaluate(
             transcript = "嘿 Dwyane，幫我導航去台北101",

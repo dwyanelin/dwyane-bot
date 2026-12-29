@@ -1,10 +1,10 @@
-# Dwyane Bot (`v2.5`)
+# Voice Shortcuts (語音捷徑) (`v2.5`)
 
 [![CI Quality Gate](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml)
 [![CD Release](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4285F4.svg)](./LICENSE)
 
-**Dwyane Bot** is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
+**Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; package `com.dwyanelin.dwyanebot`)* is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
 
 ---
 
@@ -20,7 +20,7 @@
 
 ## Architecture Summary & Documentation Index
 
-Dwyane Bot uses a strict two-module Native Android layout at the repository root:
+Voice Shortcuts (語音捷徑) uses a strict two-module Native Android layout at the repository root:
 - **`:app`**: Jetpack Compose Material 3 UI, foreground voice & Accessibility services, and external adapters (Gemini, Notion, Webhooks, Google Play In-App Updates).
 - **`:core:domain`**: Pure JVM Kotlin library with **zero** `android.*` dependencies (models, Traditional Chinese NLU, compound command planner, VAD & audio routing policy, Accessibility workflow recipes), enforced by a Kover gate (`>= 90%` Line / `>= 75%` Branch coverage).
 

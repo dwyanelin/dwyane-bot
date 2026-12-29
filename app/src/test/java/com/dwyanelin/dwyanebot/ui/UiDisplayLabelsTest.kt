@@ -23,8 +23,8 @@ class UiDisplayLabelsTest {
         assertEquals("本機解析", UiDisplayLabels.engineLabel("LOCAL_NLU"))
         assertEquals("本機解析（多步驟）", UiDisplayLabels.engineLabel("LOCAL_NLU_MULTI"))
         assertEquals("Gemini AI", UiDisplayLabels.engineLabel("GEMINI_AI"))
-        assertEquals("語音捷徑", UiDisplayLabels.engineLabel("MACRO"))
-        assertEquals("語音捷徑（多步驟）", UiDisplayLabels.engineLabel("MACRO_MULTI"))
+        assertEquals("自訂捷徑", UiDisplayLabels.engineLabel("MACRO"))
+        assertEquals("自訂捷徑（多步驟）", UiDisplayLabels.engineLabel("MACRO_MULTI"))
         assertEquals("Webhook 捷徑", UiDisplayLabels.engineLabel("WEBHOOK"))
         assertEquals("CUSTOM_ENGINE", UiDisplayLabels.engineLabel("CUSTOM_ENGINE"))
     }

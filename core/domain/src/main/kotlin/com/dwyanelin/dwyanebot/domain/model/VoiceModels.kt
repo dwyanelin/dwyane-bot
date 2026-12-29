@@ -123,8 +123,8 @@ data class WebhookShortcut(
 @Serializable
 data class AppSettings(
     val wakePhrases: List<String> = listOf(
-        "嘿 dwyane",
-        "hey dwyane",
+        "嘿語音捷徑",
+        "呼叫語音捷徑",
         "嘿小助手",
         "呼叫小助手"
     ),

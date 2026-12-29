@@ -26,7 +26,7 @@ class DomainBehavioralCoverageTest {
         assertEquals(CommandActionType.SET_TIMER, secTimer.actionType)
         assertEquals(45, secTimer.durationSeconds)
         assertTrue(secTimer.spokenReply.contains("45 秒"))
-        assertEquals("Dwyane 語音計時", secTimer.query)
+        assertEquals("語音捷徑計時", secTimer.query)
 
         val labeledTimer = LocalIntentParser.parse("設一個3分鐘泡麵計時")
         assertEquals(CommandActionType.SET_TIMER, labeledTimer.actionType)

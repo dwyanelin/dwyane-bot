@@ -139,7 +139,7 @@ object LocalIntentParser {
             .replace(Regex("""(設定|設一個|設|幫我|倒數|計時器|計時)"""), "")
             .replace(Regex("""[0-9零〇一二兩三四五六七八九十]+\s*(個)?(小時|鐘頭|分鐘|分|秒鐘|秒|半)"""), "")
             .trim()
-        return cleaned.ifEmpty { "Dwyane 語音計時" }
+        return cleaned.ifEmpty { "語音捷徑計時" }
     }
 
     private fun parseAlarmIntent(raw: String, text: String, engine: String): ParsedCommand? {

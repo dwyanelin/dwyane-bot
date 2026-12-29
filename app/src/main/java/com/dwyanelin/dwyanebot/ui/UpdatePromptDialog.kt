@@ -58,7 +58,7 @@ fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCom
                 },
                 text = {
                     Text(
-                        text = "Google Play 已提供新的 Dwyane Bot 版本，透過應用程式內柔性更新下載將完整保留所有設定與語音捷徑。",
+                        text = "Google Play 已提供新的「語音捷徑」版本，透過應用程式內柔性更新下載將完整保留所有設定與自訂捷徑。",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

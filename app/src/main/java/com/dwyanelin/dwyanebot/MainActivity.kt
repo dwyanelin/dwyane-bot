@@ -362,7 +362,7 @@ private fun DwyaneTopAppBar(orbState: CockpitOrbState, scrollBehavior: TopAppBar
                 DwyaneLogoMark(size = 26.dp)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
-                    text = "Dwyane Bot",
+                    text = "語音捷徑",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold
                 )
@@ -541,7 +541,7 @@ private fun DwyaneBottomNavBar(selectedTab: Int, onSelectTab: (Int) -> Unit) {
                     contentDescription = null
                 )
             },
-            label = { Text("語音捷徑") }
+            label = { Text("自訂捷徑") }
         )
         NavigationBarItem(
             selected = selectedTab == 2,

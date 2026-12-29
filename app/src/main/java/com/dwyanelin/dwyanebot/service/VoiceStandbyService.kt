@@ -131,7 +131,7 @@ class VoiceStandbyService : Service() {
                 systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
             )
             AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
-            promoteToForeground("隨時待命中 — 說出「嘿 Dwyane」即可下達指令")
+            promoteToForeground("隨時待命中 — 說出「嘿語音捷徑」即可下達指令")
             startSystemRecognizerCycle(delayMs = 100L)
         }
     }
@@ -267,7 +267,7 @@ class VoiceStandbyService : Service() {
 
     private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
         ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 請直接說出指令…"
-        else -> "本機語音待命中（可正常使用）— 說「嘿 Dwyane」即可喚醒…"
+        else -> "本機語音待命中（可正常使用）— 說「嘿語音捷徑」即可喚醒…"
     }
 
     private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
@@ -488,7 +488,7 @@ class VoiceStandbyService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_qs_mic)
             .setColor(GOOGLE_BLUE_NOTIFICATION_COLOR)
-            .setContentTitle("Dwyane Bot 語音待命中")
+            .setContentTitle("語音捷徑 待命中")
             .setContentText(contentText)
             .setContentIntent(openPending)
             .setOngoing(true)
