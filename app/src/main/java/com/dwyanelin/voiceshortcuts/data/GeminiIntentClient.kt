@@ -38,7 +38,6 @@ object GeminiIntentClient {
     val supportedModels: List<Pair<String, String>> = listOf(
         PRIMARY_AUDIO_MODEL to "Gemini Transcribe 1（官方推薦主力語音：實測 1.0 秒最穩）",
         FALLBACK_AUDIO_MODEL to "Gemini 3.5 Transcribe（官方上一代語音備援：實測 1.0 秒）",
-        "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（輕量通用模型）",
         HELIUM_MODEL to "Gemini Helium（最新高效日常智慧與代理推理）"
     )
 
@@ -50,11 +49,7 @@ object GeminiIntentClient {
     }
 
     fun resolveAudioModelPair(preferredModel: String): List<String> {
-        val primary = when (val trimmed = preferredModel.trim()) {
-            "" -> PRIMARY_AUDIO_MODEL
-            LEGACY_HYDROGEN_MODEL -> HELIUM_MODEL
-            else -> trimmed
-        }
+        val primary = normalizeSelectedModel(preferredModel)
         val fallback = if (primary == FALLBACK_AUDIO_MODEL) {
             PRIMARY_AUDIO_MODEL
         } else {

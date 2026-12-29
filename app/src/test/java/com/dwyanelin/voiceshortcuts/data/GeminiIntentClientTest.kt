@@ -58,12 +58,24 @@ class GeminiIntentClientTest {
             listOf("gemini-helium", "gemini-3.5-transcribe"),
             GeminiIntentClient.resolveAudioModelPair("gemini-4-hydrogen")
         )
+        assertEquals(
+            listOf("gemini-transcribe-1", "gemini-3.5-transcribe"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-3.5-flash-lite")
+        )
     }
 
     @Test
-    fun `migrates legacy hydrogen selection to gemini-helium and validates unknown models`() {
+    fun `exposes focused three-model audio lineup and normalizes legacy selections`() {
+        assertEquals(
+            listOf("gemini-transcribe-1", "gemini-3.5-transcribe", "gemini-helium"),
+            GeminiIntentClient.supportedModels.map { it.first }
+        )
         assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-4-hydrogen"))
         assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-helium"))
+        assertEquals(
+            GeminiIntentClient.PRIMARY_AUDIO_MODEL,
+            GeminiIntentClient.normalizeSelectedModel("gemini-3.5-flash-lite")
+        )
         assertEquals(
             GeminiIntentClient.PRIMARY_AUDIO_MODEL,
             GeminiIntentClient.normalizeSelectedModel("unknown-model")
