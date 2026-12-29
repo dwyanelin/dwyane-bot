@@ -104,7 +104,7 @@ class V21WorkflowTest {
         )
         assertEquals(CommandActionType.SEND_MESSAGE, directMsgCmd.actionType)
         assertEquals("Stacy Lin", directMsgCmd.recipient)
-        assertEquals("等一下见", directMsgCmd.messageBody)
+        assertEquals("等一下見", directMsgCmd.messageBody)
     }
 
     @Test

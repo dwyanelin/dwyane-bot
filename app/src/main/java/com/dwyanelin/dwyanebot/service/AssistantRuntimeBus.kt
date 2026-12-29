@@ -377,8 +377,9 @@ object AssistantRuntimeBus {
     }
 
     fun handleCommandTranscript(commandText: String) {
-        if (commandText.isBlank()) return
-        val lower = commandText.trim().lowercase()
+        val normalizedCommand = AndroidTranscriptNormalizer.normalize(commandText)
+        if (normalizedCommand.isBlank()) return
+        val lower = normalizedCommand.lowercase()
         val cancelWords = setOf("取消", "不要", "停", "cancel")
         if (_pendingConfirmation.value != null && lower in cancelWords) {
             cancelPendingConfirmation("已為你取消執行")
@@ -387,11 +388,11 @@ object AssistantRuntimeBus {
 
         scope.launch {
             val startMs = System.currentTimeMillis()
-            _liveTranscript.value = commandText
+            _liveTranscript.value = normalizedCommand
             _status.value = AssistantStatus.PROCESSING_INTENT
 
             val plannedSteps = CompoundCommandPlanner.plan(
-                rawTranscript = commandText,
+                rawTranscript = normalizedCommand,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
                 nowEpochMs = startMs,
@@ -401,12 +402,12 @@ object AssistantRuntimeBus {
             )
 
             if (plannedSteps.size > 1) {
-                executeCompoundSteps(commandText, plannedSteps, startMs)
+                executeCompoundSteps(normalizedCommand, plannedSteps, startMs)
                 return@launch
             }
 
             val finalCommand = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
-                rawTranscript = commandText,
+                rawTranscript = normalizedCommand,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
                 nowEpochMs = startMs,

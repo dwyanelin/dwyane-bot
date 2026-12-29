@@ -26,10 +26,9 @@ object ExtendedIntentMatchers {
 
     fun parseSocialMessageIntent(raw: String, text: String, contactAliases: List<ContactAlias>, engine: String): ParsedCommand? {
         val igRegex = Regex(
-            """^(?:(?:打開|打开|開啟|开启|用|進|进)\s*(?:IG|Instagram|哀居)\s*)?""" +
-                """(?:跟|對|对|給|给|傳(?:IG|Instagram)?(?:私訊|私讯|訊息|讯息)?[給给]|""" +
-                """传(?:IG|Instagram)?(?:私訊|私讯|訊息|讯息)?[給给]|私訊|私讯|密)\s*""" +
-                """([^說说傳传發发講讲:：,，]+?)(?:\s*(?:說|说|傳|传|發|发|講|讲|內容是|内容是|:|：)\s*(.+))?$""",
+            """^(?:(?:打開|開啟|用|進)\s*(?:IG|Instagram|哀居)\s*)?""" +
+                """(?:跟|對|給|傳(?:IG|Instagram)?(?:私訊|訊息)?給|私訊|密)\s*""" +
+                """([^說傳發:：,，]+?)(?:\s*(?:說|傳|發|講|內容是|:|：)\s*(.+))?$""",
             RegexOption.IGNORE_CASE
         )
         val igMatch = igRegex.find(text)
@@ -59,10 +58,7 @@ object ExtendedIntentMatchers {
         }
 
         val lineMatch = Regex(
-            """^(?:(?:打開|打开|開啟|开启|用|進|进)\s*(?:LINE|賴|赖|頼)\s*)""" +
-                """(?:跟|對|对|給|给|傳(?:LINE|賴|赖|訊息|讯息)?[給给]|""" +
-                """传(?:LINE|賴|赖|訊息|讯息)?[給给]|發訊息給|发讯息给|密)\s*""" +
-                """([^說说傳传發发講讲:：,，]+?)(?:\s*(?:說|说|傳|传|發|发|講|讲|內容是|内容是|:|：)\s*(.+))?$""",
+            """^(?:(?:打開|開啟|用|進)\s*(?:LINE|賴|頼)\s*)(?:跟|對|給|傳(?:LINE|賴|訊息)?給|發訊息給|密)\s*([^說傳發:：,，]+?)(?:\s*(?:說|傳|發|講|內容是|:|：)\s*(.+))?$""",
             RegexOption.IGNORE_CASE
         ).find(text)
         if (lineMatch != null) {
