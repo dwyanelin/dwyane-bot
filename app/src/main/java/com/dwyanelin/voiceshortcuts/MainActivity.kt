@@ -1,9 +1,6 @@
 package com.dwyanelin.voiceshortcuts
 
 import android.Manifest
-import android.content.ClipData
-import android.content.ClipboardManager
-import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
@@ -554,9 +551,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
             },
             onCopyUiSnapshot = { snapshotText ->
                 focusManager.clearFocus()
-                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", snapshotText))
-                AssistantRuntimeBus.showSnackbar("已複製完整畫面元件快照（${snapshotText.length} 字）")
+                AssistantRuntimeBus.showSnackbar("已複製完整快照（${snapshotText.length} 字），請長按輸入框貼上")
             },
             onShareUiSnapshot = { snapshotText ->
                 focusManager.clearFocus()

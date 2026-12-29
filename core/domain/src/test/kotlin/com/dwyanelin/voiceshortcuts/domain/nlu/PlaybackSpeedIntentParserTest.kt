@@ -199,6 +199,9 @@ class PlaybackSpeedIntentParserTest {
         )
         assertEquals(5, musicWorkflow.steps.size)
         assertEquals(UiStepAction.SELECT_PLAYBACK_SPEED, musicWorkflow.steps.last().action)
+        val musicExpandStep = musicWorkflow.steps.first { it.stepId == "speed_expand_mini_player" }
+        assertTrue("mini_player_metadata" in musicExpandStep.viewIdHints)
+        assertFalse("mini_player" in musicExpandStep.viewIdHints)
         val musicMenuStep = musicWorkflow.steps.first { it.stepId == "speed_tap_player_settings" }
         assertFalse("menu_button" in musicMenuStep.viewIdHints)
         assertTrue("avatar" in musicMenuStep.excludeViewIdHints)

@@ -457,7 +457,8 @@ object AppWorkflowRecipes {
                 action = UiStepAction.CLICK_OPTIONAL,
                 viewIdHints = listOf(
                     "mini_player_metadata",
-                    "mini_player",
+                    "mini_player_title",
+                    "mini_player_subtitle",
                     "floaty_bar_subtitle_text",
                     "floaty_bar_title_text"
                 ),
@@ -468,8 +469,8 @@ object AppWorkflowRecipes {
                     "next",
                     "previous"
                 ),
-                settleDelayMs = 650L,
-                maxWaitMs = 950L,
+                settleDelayMs = 750L,
+                maxWaitMs = 1_800L,
                 optional = true
             )
         )
@@ -514,7 +515,7 @@ object AppWorkflowRecipes {
                 descHints = listOf("播放速度", "playback speed", "倍速"),
                 excludeViewIdHints = listOf("mini_player", "pivot_bar"),
                 settleDelayMs = 600L,
-                maxWaitMs = 1_100L,
+                maxWaitMs = 450L,
                 optional = true
             )
         )

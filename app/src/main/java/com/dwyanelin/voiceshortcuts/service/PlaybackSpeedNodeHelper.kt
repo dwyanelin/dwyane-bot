@@ -111,8 +111,30 @@ object PlaybackSpeedNodeHelper {
         if (rawLabel.isEmpty() || rawLabel.length > 24) return null
         val parsed = PlaybackSpeedIntentParser.extractSpeedFromNodeText(rawLabel) ?: return null
         if (!PlaybackSpeedIntentParser.matchesTargetSpeedLabel(rawLabel, parsed)) return null
-        val selected = isNodeSelectedOrChecked(node) || isNodeSelectedOrChecked(node.parent)
+        val selected = isNodeSelectedOrChecked(node) ||
+            isNodeSelectedOrChecked(node.parent) ||
+            hasSelectedIndicatorSibling(node.parent)
         return SpeedOptionCandidate(node, parsed, rawLabel, selected)
+    }
+
+    private fun hasSelectedIndicatorSibling(container: AccessibilityNodeInfo?): Boolean {
+        if (container == null) return false
+        return (0 until container.childCount)
+            .mapNotNull { container.getChild(it) }
+            .filter { it.isVisibleToUser }
+            .any { isSelectedIndicatorNode(it) }
+    }
+
+    private fun isSelectedIndicatorNode(node: AccessibilityNodeInfo): Boolean {
+        if (isNodeSelectedOrChecked(node)) return true
+        val id = node.viewIdResourceName?.lowercase().orEmpty()
+        val desc = node.contentDescription?.toString()?.lowercase().orEmpty()
+        return id.contains("check") ||
+            id.contains("selected") ||
+            desc.contains("已選取") ||
+            desc.contains("目前") ||
+            desc.contains("selected") ||
+            desc.contains("checked")
     }
 
     private fun isNodeSelectedOrChecked(node: AccessibilityNodeInfo?): Boolean {
