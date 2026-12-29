@@ -1,17 +1,7 @@
 package com.dwyanelin.voiceshortcuts.ui
 
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -24,19 +14,14 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.filled.MicOff
-import androidx.compose.material.icons.filled.PauseCircle
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
@@ -62,14 +47,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
@@ -143,6 +121,7 @@ fun CommandCenterTab(
         VoiceOrbSection(
             orbState = orbState,
             isStandbyActive = isStandbyActive,
+            liveAudioLevel = uiState.liveAudioLevel,
             activeEngineLabel = uiState.activeEngineLabel,
             listeningMode = settings.listeningMode,
             onToggleStandby = onToggleStandby,
@@ -214,106 +193,20 @@ fun CommandCenterTab(
 private fun VoiceOrbSection(
     orbState: CockpitOrbState,
     isStandbyActive: Boolean,
+    liveAudioLevel: Float,
     activeEngineLabel: String,
     listeningMode: ListeningMode,
     onToggleStandby: () -> Unit,
     onSingleShotListen: () -> Unit
 ) {
-    val transition = rememberInfiniteTransition(label = "orb_pulse")
-    val targetPulse = when (orbState) {
-        CockpitOrbState.IDLE -> 1.02f
-        CockpitOrbState.YIELDING -> 1.04f
-        CockpitOrbState.STANDBY -> 1.11f
-        CockpitOrbState.SINGLE_SHOT,
-        CockpitOrbState.PROCESSING,
-        CockpitOrbState.SAFETY_COUNTDOWN,
-        CockpitOrbState.EXECUTING -> 1.15f
-    }
-    val pulseDuration = when (orbState) {
-        CockpitOrbState.PROCESSING,
-        CockpitOrbState.SAFETY_COUNTDOWN,
-        CockpitOrbState.EXECUTING -> 750
-        else -> 1400
-    }
-    val pulseScale by transition.animateFloat(
-        initialValue = 1.0f,
-        targetValue = targetPulse,
-        animationSpec = infiniteRepeatable(
-            animation = tween(pulseDuration, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pulse_scale"
+    GoldenFluidVoiceOrb(
+        orbState = orbState,
+        isStandbyActive = isStandbyActive,
+        liveAudioLevel = liveAudioLevel,
+        onToggleStandby = onToggleStandby
     )
 
-    val orbGradient = resolveOrbGradient(orbState)
-    val haloColors = resolveHaloGradient(orbState)
-    val orbIcon = when (orbState) {
-        CockpitOrbState.IDLE -> Icons.Default.MicOff
-        CockpitOrbState.STANDBY -> Icons.Default.GraphicEq
-        CockpitOrbState.YIELDING -> Icons.Default.PauseCircle
-        CockpitOrbState.SINGLE_SHOT -> Icons.Default.Mic
-        CockpitOrbState.PROCESSING -> Icons.Default.AutoAwesome
-        CockpitOrbState.SAFETY_COUNTDOWN -> Icons.Default.Shield
-        CockpitOrbState.EXECUTING -> Icons.Default.Bolt
-    }
-    val stateDesc = UiDisplayLabels.statusPillLabel(orbState)
-
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .padding(top = 6.dp)
-            .size(172.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(160.dp)
-                .scale(pulseScale)
-                .clip(CircleShape)
-                .background(Brush.radialGradient(haloColors))
-        )
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(126.dp)
-                .clip(CircleShape)
-                .background(Brush.linearGradient(orbGradient))
-                .border(
-                    width = 2.dp,
-                    brush = Brush.sweepGradient(
-                        if (orbState == CockpitOrbState.IDLE) {
-                            listOf(
-                                MaterialTheme.colorScheme.outlineVariant,
-                                MaterialTheme.colorScheme.outlineVariant
-                            )
-                        } else {
-                            listOf(
-                                GoogleBrandColors.Blue.copy(alpha = 0.7f),
-                                GoogleBrandColors.Red.copy(alpha = 0.7f),
-                                GoogleBrandColors.Yellow.copy(alpha = 0.7f),
-                                GoogleBrandColors.Green.copy(alpha = 0.7f),
-                                GoogleBrandColors.Blue.copy(alpha = 0.7f)
-                            )
-                        }
-                    ),
-                    shape = CircleShape
-                )
-                .semantics { stateDescription = stateDesc }
-                .clickable(role = Role.Button) { onToggleStandby() }
-        ) {
-            Icon(
-                imageVector = orbIcon,
-                contentDescription = if (isStandbyActive) "停止語音待命" else "啟動語音待命",
-                tint = if (orbState == CockpitOrbState.IDLE) {
-                    MaterialTheme.colorScheme.onSurfaceVariant
-                } else {
-                    Color.White
-                },
-                modifier = Modifier.size(48.dp)
-            )
-        }
-    }
-
-    Spacer(modifier = Modifier.height(12.dp))
+    Spacer(modifier = Modifier.height(6.dp))
     val headline = when (orbState) {
         CockpitOrbState.SAFETY_COUNTDOWN -> "防誤觸安全確認倒數中…"
         CockpitOrbState.EXECUTING -> "正在為你執行任務…"
@@ -337,18 +230,37 @@ private fun VoiceOrbSection(
         Text(
             text = activeEngineLabel,
             style = MaterialTheme.typography.labelMedium,
-            color = if (orbState == CockpitOrbState.YIELDING) {
-                GoogleBrandColors.YellowDark
-            } else {
-                MaterialTheme.colorScheme.primary
+            color = when (orbState) {
+                CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedDark
+                CockpitOrbState.YIELDING -> GoogleBrandColors.YellowDark
+                else -> GoogleBrandColors.GoldAccent
             },
             textAlign = TextAlign.Center
         )
     }
     Spacer(modifier = Modifier.height(12.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        Button(onClick = onToggleStandby) {
-            Text(if (isStandbyActive) "停止背景待命" else "開啟隨時待命")
+        if (isStandbyActive) {
+            OutlinedButton(
+                onClick = onToggleStandby,
+                border = BorderStroke(1.dp, GoogleBrandColors.GoldBorder.copy(alpha = 0.72f)),
+                colors = ButtonDefaults.outlinedButtonColors(
+                    containerColor = GoogleBrandColors.GoldContainer,
+                    contentColor = GoogleBrandColors.OnGoldContainer
+                )
+            ) {
+                Text("停止背景待命")
+            }
+        } else {
+            Button(
+                onClick = onToggleStandby,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = GoogleBrandColors.GoldPrimary,
+                    contentColor = GoogleBrandColors.OnGoldPrimary
+                )
+            ) {
+                Text("開啟隨時待命")
+            }
         }
         FilledTonalButton(onClick = onSingleShotListen) {
             Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(18.dp))
@@ -356,72 +268,6 @@ private fun VoiceOrbSection(
             Text("單次收音")
         }
     }
-}
-
-@Composable
-private fun resolveOrbGradient(orbState: CockpitOrbState): List<Color> = when (orbState) {
-    CockpitOrbState.IDLE -> listOf(
-        MaterialTheme.colorScheme.surfaceContainerHigh,
-        MaterialTheme.colorScheme.surfaceContainer
-    )
-    CockpitOrbState.STANDBY -> listOf(
-        GoogleBrandColors.Blue,
-        Color(0xFF1A73E8),
-        Color(0xFF174EA6)
-    )
-    CockpitOrbState.SINGLE_SHOT -> listOf(
-        GoogleBrandColors.Blue,
-        GoogleBrandColors.Green
-    )
-    CockpitOrbState.PROCESSING -> listOf(
-        GoogleBrandColors.Blue,
-        GoogleBrandColors.Red,
-        GoogleBrandColors.Yellow,
-        GoogleBrandColors.Green
-    )
-    CockpitOrbState.YIELDING -> listOf(
-        Color(0xFF7A5900),
-        Color(0xFF4F3A00)
-    )
-    CockpitOrbState.SAFETY_COUNTDOWN -> listOf(
-        GoogleBrandColors.Red,
-        Color(0xFFB3261E)
-    )
-    CockpitOrbState.EXECUTING -> listOf(
-        GoogleBrandColors.Green,
-        Color(0xFF188038)
-    )
-}
-
-@Composable
-private fun resolveHaloGradient(orbState: CockpitOrbState): List<Color> = when (orbState) {
-    CockpitOrbState.IDLE -> listOf(
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.25f),
-        Color.Transparent
-    )
-    CockpitOrbState.STANDBY -> listOf(
-        GoogleBrandColors.Blue.copy(alpha = 0.32f),
-        GoogleBrandColors.Green.copy(alpha = 0.12f),
-        Color.Transparent
-    )
-    CockpitOrbState.SINGLE_SHOT,
-    CockpitOrbState.PROCESSING -> listOf(
-        GoogleBrandColors.Blue.copy(alpha = 0.34f),
-        GoogleBrandColors.Red.copy(alpha = 0.18f),
-        Color.Transparent
-    )
-    CockpitOrbState.YIELDING -> listOf(
-        GoogleBrandColors.Yellow.copy(alpha = 0.28f),
-        Color.Transparent
-    )
-    CockpitOrbState.SAFETY_COUNTDOWN -> listOf(
-        GoogleBrandColors.Red.copy(alpha = 0.36f),
-        Color.Transparent
-    )
-    CockpitOrbState.EXECUTING -> listOf(
-        GoogleBrandColors.Green.copy(alpha = 0.36f),
-        Color.Transparent
-    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

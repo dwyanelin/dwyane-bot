@@ -13,6 +13,7 @@ import androidx.core.content.ContextCompat
 import com.dwyanelin.voiceshortcuts.data.AudioTranscriptionResult
 import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.domain.audio.VoiceActivityBuffer
+import com.dwyanelin.voiceshortcuts.domain.audio.VoiceLevelNormalizer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -28,7 +29,8 @@ class AudioRecordStandbyEngine(
     private val scope: CoroutineScope,
     private val onTranscriptReady: (String) -> Unit,
     private val onStatusUpdate: (String) -> Unit,
-    private val isOwnTtsSpeaking: () -> Boolean = { false }
+    private val isOwnTtsSpeaking: () -> Boolean = { false },
+    private val onAudioLevelChanged: (Float) -> Unit = {}
 ) {
     private var captureJob: Job? = null
     private var activeApiKey: String? = null
@@ -65,6 +67,7 @@ class AudioRecordStandbyEngine(
         activeApiKey = null
         activeModel = null
         activeVadThresholdRms = null
+        onAudioLevelChanged(0f)
     }
 
     @SuppressLint("MissingPermission")
@@ -114,11 +117,13 @@ class AudioRecordStandbyEngine(
                     vad,
                     wasSpeaking,
                     sampleRate,
+                    vadThresholdRms,
                     apiKey,
                     model
                 )
             }
         } finally {
+            onAudioLevelChanged(0f)
             runCatching { recorder.stop() }
             runCatching { aec?.release() }
             runCatching { ns?.release() }
@@ -132,6 +137,7 @@ class AudioRecordStandbyEngine(
         vad: VoiceActivityBuffer,
         wasSpeaking: Boolean,
         sampleRate: Int,
+        vadThresholdRms: Int,
         apiKey: String,
         model: String
     ): Boolean {
@@ -142,15 +148,18 @@ class AudioRecordStandbyEngine(
             if (wasSpeaking || vad.isCurrentlySpeaking) {
                 vad.reset()
             }
+            onAudioLevelChanged(0f)
             return false
         }
 
         val utterancePcm = vad.feedFrame(frameBuffer, readCount)
+        onAudioLevelChanged(VoiceLevelNormalizer.fromPcmRms(vad.lastFrameRms, vadThresholdRms))
         val speakingNow = vad.isCurrentlySpeaking
         if (speakingNow && !wasSpeaking) {
             onStatusUpdate("偵測到說話中，正在收音…")
         }
         if (utterancePcm != null) {
+            onAudioLevelChanged(0f)
             handleCapturedUtterance(utterancePcm, sampleRate, apiKey, model)
             return false
         }

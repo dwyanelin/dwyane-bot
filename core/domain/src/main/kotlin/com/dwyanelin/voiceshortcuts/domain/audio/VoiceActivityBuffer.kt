@@ -27,12 +27,16 @@ class VoiceActivityBuffer(
     private var speechSamplesCount = 0
     private var trailingSilenceSamples = 0
 
+    var lastFrameRms: Double = 0.0
+        private set
+
     val isCurrentlySpeaking: Boolean
         get() = isSpeaking
 
     fun feedFrame(frame: ShortArray, length: Int = frame.size): ShortArray? {
         if (length <= 0) return null
         val rms = computeRms(frame, length)
+        lastFrameRms = rms
         val isVoiceFrame = rms >= speechThresholdRms
 
         if (!isSpeaking) {
@@ -78,6 +82,7 @@ class VoiceActivityBuffer(
         isSpeaking = false
         speechSamplesCount = 0
         trailingSilenceSamples = 0
+        lastFrameRms = 0.0
         activeSamples.clear()
         preRoll.clear()
     }

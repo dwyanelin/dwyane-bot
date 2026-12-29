@@ -24,6 +24,7 @@ import androidx.core.app.ServiceCompat
 import com.dwyanelin.voiceshortcuts.MainActivity
 import com.dwyanelin.voiceshortcuts.R
 import com.dwyanelin.voiceshortcuts.domain.audio.MediaOutputRoute
+import com.dwyanelin.voiceshortcuts.domain.audio.VoiceLevelNormalizer
 import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptCaptureAction
 import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptRoutingPolicy
 import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
@@ -145,6 +146,7 @@ class VoiceStandbyService : Service() {
             mediaAudioRouteMonitor.stopObserving()
         }
         audioRecordEngine?.stop()
+        AssistantRuntimeBus.resetLiveAudioLevel()
     }
 
     private fun schedulePeriodicZeroInterruptReconcile() {
@@ -176,6 +178,7 @@ class VoiceStandbyService : Service() {
             ZeroInterruptCaptureAction.YIELD_FOR_SPEAKER_MEDIA -> {
                 mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
                 audioRecordEngine?.stop()
+                AssistantRuntimeBus.resetLiveAudioLevel()
                 isZeroInterruptYieldingToSpeaker = true
                 AssistantRuntimeBus.updateActiveEngineLabel(
                     "零打斷座艙引擎（${settings.geminiModel} · 喇叭外放自動避讓）"
@@ -243,7 +246,8 @@ class VoiceStandbyService : Service() {
                     }
                 }
             },
-            isOwnTtsSpeaking = { AssistantRuntimeBus.isTtsSpeaking() }
+            isOwnTtsSpeaking = { AssistantRuntimeBus.isTtsSpeaking() },
+            onAudioLevelChanged = { level -> AssistantRuntimeBus.updateLiveAudioLevel(level) }
         ).also { audioRecordEngine = it }
     }
 
@@ -300,6 +304,7 @@ class VoiceStandbyService : Service() {
             val settings = AssistantRuntimeBus.settings.value
             if (!isSingleShot && settings.autoYieldDuringMediaPlayback && isMediaCurrentlyPlaying()) {
                 destroyRecognizer()
+                AssistantRuntimeBus.resetLiveAudioLevel()
                 isYieldingToMedia = true
                 AssistantRuntimeBus.updateActiveEngineLabel(
                     systemEngineLabel(autoYield = true, yieldingNow = true)
@@ -342,9 +347,15 @@ class VoiceStandbyService : Service() {
             }
         }
         override fun onBeginningOfSpeech() = Unit
-        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onRmsChanged(rmsdB: Float) {
+            AssistantRuntimeBus.updateLiveAudioLevel(
+                VoiceLevelNormalizer.fromSpeechRecognizerDb(rmsdB)
+            )
+        }
         override fun onBufferReceived(buffer: ByteArray?) = Unit
-        override fun onEndOfSpeech() = Unit
+        override fun onEndOfSpeech() {
+            AssistantRuntimeBus.resetLiveAudioLevel()
+        }
         override fun onEvent(eventType: Int, params: Bundle?) = Unit
 
         override fun onPartialResults(partialResults: Bundle?) {
@@ -378,6 +389,7 @@ class VoiceStandbyService : Service() {
         }
 
         override fun onError(error: Int) {
+            AssistantRuntimeBus.resetLiveAudioLevel()
             if (isSingleShot) {
                 isSingleShot = false
                 stopStandbyAndSelf()
@@ -433,6 +445,7 @@ class VoiceStandbyService : Service() {
             speechRecognizer?.destroy()
         }
         speechRecognizer = null
+        AssistantRuntimeBus.resetLiveAudioLevel()
     }
 
     private fun triggerHapticTick() {

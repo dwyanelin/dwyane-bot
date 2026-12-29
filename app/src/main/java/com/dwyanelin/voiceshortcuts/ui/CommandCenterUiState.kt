@@ -12,5 +12,6 @@ data class CommandCenterUiState(
     val liveTranscript: String,
     val lastParsedCommand: ParsedCommand?,
     val pendingConfirmation: PendingConfirmation?,
-    val settings: AppSettings
+    val settings: AppSettings,
+    val liveAudioLevel: Float = 0f
 )

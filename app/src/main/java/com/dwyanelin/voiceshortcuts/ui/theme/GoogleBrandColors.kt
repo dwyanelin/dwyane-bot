@@ -25,4 +25,12 @@ object GoogleBrandColors {
     val RedDark = Color(0xFFF28B82)
     val RedContainer = Color(0xFF3C1917)
     val OnRedContainer = Color(0xFFF9DEDC)
+
+    // Warm gold cockpit accent tokens for the golden fluid voice orb and Command Center primary controls
+    val GoldPrimary = Color(0xFFF3C355)
+    val OnGoldPrimary = Color(0xFF281900)
+    val GoldAccent = Color(0xFFF6CE72)
+    val GoldContainer = Color(0xFF332710)
+    val OnGoldContainer = Color(0xFFFFE7B0)
+    val GoldBorder = Color(0xFFD9A33A)
 }
