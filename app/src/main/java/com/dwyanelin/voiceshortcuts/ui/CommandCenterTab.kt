@@ -124,6 +124,7 @@ fun CommandCenterTab(
             liveAudioLevel = uiState.liveAudioLevel,
             activeEngineLabel = uiState.activeEngineLabel,
             listeningMode = settings.listeningMode,
+            primaryWakePhrase = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases),
             onToggleStandby = onToggleStandby,
             onSingleShotListen = onSingleShotListen
         )
@@ -198,6 +199,7 @@ private fun VoiceOrbSection(
     liveAudioLevel: Float,
     activeEngineLabel: String,
     listeningMode: ListeningMode,
+    primaryWakePhrase: String,
     onToggleStandby: () -> Unit,
     onSingleShotListen: () -> Unit
 ) {
@@ -216,11 +218,10 @@ private fun VoiceOrbSection(
         CockpitOrbState.PROCESSING -> "正在解析語音指令…"
         CockpitOrbState.SINGLE_SHOT -> "正在聆聽單次語音指令…"
         CockpitOrbState.YIELDING -> "影音外放自動避讓中 · 戴耳機或停播即自動恢復"
-        CockpitOrbState.STANDBY -> if (listeningMode == ListeningMode.WAKE_WORD) {
-            "隨時待命中 · 說「嘿語音捷徑」喚醒"
-        } else {
-            "免喚醒詞連續聆聽中 · 直接開口即執行"
-        }
+        CockpitOrbState.STANDBY -> UiDisplayLabels.commandCenterStandbyHeadline(
+            mode = listeningMode,
+            primaryWakePhrase = primaryWakePhrase
+        )
         CockpitOrbState.IDLE -> "點擊光球啟動背景語音隨時待命"
     }
     Text(
@@ -277,18 +278,18 @@ private fun VoiceOrbSection(
 @Composable
 private fun ModeSelectorRow(currentMode: ListeningMode, onChangeMode: (ListeningMode) -> Unit) {
     val options = listOf(
-        ListeningMode.WAKE_WORD to "喚醒詞模式（防誤觸）",
-        ListeningMode.ALWAYS_ON to "免喚醒詞直達（極速）"
+        ListeningMode.WAKE_WORD,
+        ListeningMode.ALWAYS_ON
     )
     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-        options.forEachIndexed { index, (mode, label) ->
+        options.forEachIndexed { index, mode ->
             SegmentedButton(
                 selected = currentMode == mode,
                 onClick = { onChangeMode(mode) },
                 shape = SegmentedButtonDefaults.itemShape(index = index, count = options.size),
                 label = {
                     Text(
-                        text = label,
+                        text = UiDisplayLabels.listeningModeLabel(mode),
                         style = MaterialTheme.typography.labelMedium
                     )
                 }

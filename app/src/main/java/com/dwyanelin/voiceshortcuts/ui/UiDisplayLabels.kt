@@ -98,9 +98,53 @@ object UiDisplayLabels {
         return badge.takeIf { it != actionLabel(actionType) }
     }
 
+    fun resolveWakePhrase(primaryWakePhrase: String?): String = primaryWakePhrase?.trim().orEmpty().ifEmpty { "嘿語音捷徑" }
+
+    fun primaryWakePhrase(wakePhrases: List<String>): String = resolveWakePhrase(wakePhrases.firstOrNull { it.isNotBlank() })
+
+    fun listeningModeLabel(mode: ListeningMode): String = when (mode) {
+        ListeningMode.WAKE_WORD -> "喚醒詞模式（防誤觸）"
+        ListeningMode.ALWAYS_ON -> "免喚醒詞模式（極速）"
+        ListeningMode.PUSH_TO_TALK -> "單次收音模式"
+    }
+
+    fun commandCenterStandbyHeadline(mode: ListeningMode, primaryWakePhrase: String? = null): String = when (mode) {
+        ListeningMode.ALWAYS_ON -> "直接開口即可下達指令"
+        else -> "說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
+    }
+
+    fun systemStandbyNotificationText(mode: ListeningMode, primaryWakePhrase: String? = null, yieldingToMedia: Boolean = false): String =
+        when {
+            yieldingToMedia -> "影音播放中 — 已自動避讓不打斷（停播即恢復）"
+            mode == ListeningMode.ALWAYS_ON -> "免喚醒詞模式 — 直接開口即可下達指令"
+            else -> "喚醒詞模式 — 說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
+        }
+
+    fun zeroInterruptStandbyNotificationText(
+        mode: ListeningMode,
+        primaryWakePhrase: String? = null,
+        activeExternalPlayback: Boolean = false,
+        yieldingToSpeaker: Boolean = false
+    ): String = when {
+        yieldingToSpeaker -> "手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）"
+        activeExternalPlayback && mode == ListeningMode.ALWAYS_ON ->
+            "免喚醒詞模式 · 耳機／外接音訊播放中，直接開口即可下達指令"
+        activeExternalPlayback ->
+            "喚醒詞模式 · 耳機／外接音訊播放中，說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
+        mode == ListeningMode.ALWAYS_ON ->
+            "免喚醒詞模式（零打斷）— 直接開口即可下達指令"
+        else ->
+            "喚醒詞模式（零打斷）— 說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
+    }
+
+    fun systemReadyTranscript(mode: ListeningMode, primaryWakePhrase: String? = null): String = when (mode) {
+        ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 直接開口即可下達指令…"
+        else -> "本機語音待命中（可正常使用）— 說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令…"
+    }
+
     fun transcriptPlaceholder(listeningMode: ListeningMode, primaryWakePhrase: String? = null): String {
         if (listeningMode == ListeningMode.WAKE_WORD) {
-            val wake = primaryWakePhrase?.trim().orEmpty().ifEmpty { "嘿語音捷徑" }
+            val wake = resolveWakePhrase(primaryWakePhrase)
             return "等待語音輸入…（例如：「$wake，導航去台北 101」）"
         }
         return "等待語音輸入…（例如：「導航去台北 101」）"

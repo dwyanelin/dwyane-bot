@@ -181,4 +181,76 @@ class UiDisplayLabelsTest {
             assertTrue(message.isNotBlank() && message != mode.name)
         }
     }
+
+    @Test
+    fun modeAwareCommandCenterAndNotificationCopyAdaptsToModeWakePhraseAndYieldState() {
+        assertEquals("喚醒詞模式（防誤觸）", UiDisplayLabels.listeningModeLabel(ListeningMode.WAKE_WORD))
+        assertEquals("免喚醒詞模式（極速）", UiDisplayLabels.listeningModeLabel(ListeningMode.ALWAYS_ON))
+        assertEquals("嘿小幫手", UiDisplayLabels.primaryWakePhrase(listOf(" ", " 嘿小幫手 ", "呼叫語音捷徑")))
+        assertEquals("嘿語音捷徑", UiDisplayLabels.primaryWakePhrase(emptyList()))
+
+        assertEquals(
+            "直接開口即可下達指令",
+            UiDisplayLabels.commandCenterStandbyHeadline(ListeningMode.ALWAYS_ON, "嘿小幫手")
+        )
+        assertEquals(
+            "說出「嘿小幫手」即可下達指令",
+            UiDisplayLabels.commandCenterStandbyHeadline(ListeningMode.WAKE_WORD, "嘿小幫手")
+        )
+
+        assertEquals(
+            "免喚醒詞模式 — 直接開口即可下達指令",
+            UiDisplayLabels.systemStandbyNotificationText(ListeningMode.ALWAYS_ON, "嘿小幫手")
+        )
+        assertEquals(
+            "喚醒詞模式 — 說出「嘿小幫手」即可下達指令",
+            UiDisplayLabels.systemStandbyNotificationText(ListeningMode.WAKE_WORD, "嘿小幫手")
+        )
+        assertEquals(
+            "影音播放中 — 已自動避讓不打斷（停播即恢復）",
+            UiDisplayLabels.systemStandbyNotificationText(ListeningMode.ALWAYS_ON, "嘿小幫手", yieldingToMedia = true)
+        )
+
+        assertEquals(
+            "免喚醒詞模式（零打斷）— 直接開口即可下達指令",
+            UiDisplayLabels.zeroInterruptStandbyNotificationText(ListeningMode.ALWAYS_ON, "嘿小幫手")
+        )
+        assertEquals(
+            "喚醒詞模式（零打斷）— 說出「嘿小幫手」即可下達指令",
+            UiDisplayLabels.zeroInterruptStandbyNotificationText(ListeningMode.WAKE_WORD, "嘿小幫手")
+        )
+        assertEquals(
+            "免喚醒詞模式 · 耳機／外接音訊播放中，直接開口即可下達指令",
+            UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                ListeningMode.ALWAYS_ON,
+                "嘿小幫手",
+                activeExternalPlayback = true
+            )
+        )
+        assertEquals(
+            "喚醒詞模式 · 耳機／外接音訊播放中，說出「嘿小幫手」即可下達指令",
+            UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                ListeningMode.WAKE_WORD,
+                "嘿小幫手",
+                activeExternalPlayback = true
+            )
+        )
+        assertEquals(
+            "手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）",
+            UiDisplayLabels.zeroInterruptStandbyNotificationText(
+                ListeningMode.ALWAYS_ON,
+                "嘿小幫手",
+                yieldingToSpeaker = true
+            )
+        )
+
+        assertEquals(
+            "本機語音待命中（可正常使用）— 直接開口即可下達指令…",
+            UiDisplayLabels.systemReadyTranscript(ListeningMode.ALWAYS_ON, "嘿小幫手")
+        )
+        assertEquals(
+            "本機語音待命中（可正常使用）— 說出「嘿小幫手」即可下達指令…",
+            UiDisplayLabels.systemReadyTranscript(ListeningMode.WAKE_WORD, "嘿小幫手")
+        )
+    }
 }
