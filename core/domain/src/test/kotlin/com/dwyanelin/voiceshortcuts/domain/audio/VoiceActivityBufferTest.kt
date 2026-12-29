@@ -45,6 +45,7 @@ class VoiceActivityBufferTest {
         repeat(8) {
             assertNull(vad.feedFrame(speechFrame))
         }
+        assertEquals(3_500.0, vad.lastFrameRms, 1.0)
 
         // Feed 200ms trailing silence -> triggers utterance capture
         var captured: ShortArray? = null

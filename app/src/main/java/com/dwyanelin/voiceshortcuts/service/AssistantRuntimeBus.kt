@@ -12,6 +12,7 @@ import com.dwyanelin.voiceshortcuts.data.NotionClient
 import com.dwyanelin.voiceshortcuts.data.PlatformAppUpdater
 import com.dwyanelin.voiceshortcuts.data.PreferencesRepository
 import com.dwyanelin.voiceshortcuts.data.WebhookClient
+import com.dwyanelin.voiceshortcuts.domain.audio.VoiceLevelNormalizer
 import com.dwyanelin.voiceshortcuts.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
@@ -37,6 +38,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 object AssistantRuntimeBus {
@@ -61,6 +63,9 @@ object AssistantRuntimeBus {
 
     private val _liveTranscript = MutableStateFlow("")
     val liveTranscript: StateFlow<String> = _liveTranscript.asStateFlow()
+
+    private val _liveAudioLevel = MutableStateFlow(0f)
+    val liveAudioLevel: StateFlow<Float> = _liveAudioLevel.asStateFlow()
 
     private val _lastParsedCommand = MutableStateFlow<ParsedCommand?>(null)
     val lastParsedCommand: StateFlow<ParsedCommand?> = _lastParsedCommand.asStateFlow()
@@ -334,7 +339,18 @@ object AssistantRuntimeBus {
         _status.value = if (active) AssistantStatus.STANDBY_LISTENING else AssistantStatus.IDLE
         if (!active) {
             _activeEngineLabel.value = "尚未啟動待命"
+            _liveAudioLevel.value = 0f
         }
+    }
+
+    fun updateLiveAudioLevel(normalizedLevel: Float) {
+        _liveAudioLevel.update { current ->
+            VoiceLevelNormalizer.smooth(previous = current, target = normalizedLevel)
+        }
+    }
+
+    fun resetLiveAudioLevel() {
+        _liveAudioLevel.value = 0f
     }
 
     fun updateActiveEngineLabel(label: String) {

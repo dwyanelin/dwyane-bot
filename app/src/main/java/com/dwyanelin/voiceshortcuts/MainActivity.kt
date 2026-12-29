@@ -182,6 +182,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     val isStandbyActive by AssistantRuntimeBus.isStandbyActive.collectAsState()
     val activeEngineLabel by AssistantRuntimeBus.activeEngineLabel.collectAsState()
     val liveTranscript by AssistantRuntimeBus.liveTranscript.collectAsState()
+    val liveAudioLevel by AssistantRuntimeBus.liveAudioLevel.collectAsState()
     val lastParsed by AssistantRuntimeBus.lastParsedCommand.collectAsState()
     val pendingConfirmation by AssistantRuntimeBus.pendingConfirmation.collectAsState()
     val settings by AssistantRuntimeBus.settings.collectAsState()
@@ -241,7 +242,8 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
         liveTranscript = liveTranscript,
         lastParsedCommand = lastParsed,
         pendingConfirmation = pendingConfirmation,
-        settings = settings
+        settings = settings,
+        liveAudioLevel = liveAudioLevel
     )
     val settingsUiState = SettingsUiState(
         settings = settings,
