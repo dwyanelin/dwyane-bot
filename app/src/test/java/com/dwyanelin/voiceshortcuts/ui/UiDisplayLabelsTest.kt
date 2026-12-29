@@ -45,6 +45,39 @@ class UiDisplayLabelsTest {
     }
 
     @Test
+    fun historyActionLabelJoinsAllStepsAndFallsBackForSingleOrLegacyEntries() {
+        assertEquals(
+            "地圖導航",
+            UiDisplayLabels.historyActionLabel(CommandActionType.NAVIGATE)
+        )
+        assertEquals(
+            "計時器",
+            UiDisplayLabels.historyActionLabel(
+                CommandActionType.SET_TIMER,
+                listOf(CommandActionType.SET_TIMER)
+            )
+        )
+        assertEquals(
+            "影音播放 → 地圖導航",
+            UiDisplayLabels.historyActionLabel(
+                CommandActionType.NAVIGATE,
+                listOf(CommandActionType.MEDIA_SEARCH, CommandActionType.NAVIGATE)
+            )
+        )
+        assertEquals(
+            "影音播放 → 計時器 → 地圖導航",
+            UiDisplayLabels.historyActionLabel(
+                CommandActionType.NAVIGATE,
+                listOf(
+                    CommandActionType.MEDIA_SEARCH,
+                    CommandActionType.SET_TIMER,
+                    CommandActionType.NAVIGATE
+                )
+            )
+        )
+    }
+
+    @Test
     fun historySourceLabelCombinesSpeechModelWithMacroOrMultiAndFallsBackForLegacy() {
         assertEquals("Gemini Helium", UiDisplayLabels.historySourceLabel("LOCAL_NLU", "gemini-helium"))
         assertEquals("Gemini Transcribe 1（多步驟）", UiDisplayLabels.historySourceLabel("LOCAL_NLU_MULTI", "gemini-transcribe-1"))

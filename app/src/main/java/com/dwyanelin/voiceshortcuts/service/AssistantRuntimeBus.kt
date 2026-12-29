@@ -498,8 +498,10 @@ object AssistantRuntimeBus {
         speakIfEnabled("收到，將依序為你執行 ${steps.size} 個任務")
 
         var allOk = true
+        val executedActionTypes = mutableListOf<CommandActionType>()
         for (step in steps) {
             val cmd = resolveRuntimeTarget(step.command).copy(speechModel = speechModel)
+            executedActionTypes += cmd.actionType
             _lastParsedCommand.value = cmd
             rememberMediaPackageIfApplicable(cmd)
             prepareAccessibilityAutomation(cmd)
@@ -525,11 +527,12 @@ object AssistantRuntimeBus {
             timestampEpochMs = System.currentTimeMillis(),
             rawTranscript = rawTranscript,
             resolvedSummary = summary,
-            actionType = steps.last().command.actionType,
+            actionType = executedActionTypes.last(),
             sourceEngine = "${steps.first().command.sourceEngine}_MULTI",
             latencyMs = elapsedMs,
             succeeded = allOk,
-            speechModel = speechModel
+            speechModel = speechModel,
+            stepActionTypes = executedActionTypes
         )
         preferencesRepository.appendHistory(entry)
         _history.value = preferencesRepository.loadHistory()
