@@ -339,37 +339,47 @@ object AccessibilityNodeMatcher {
         }
     }
 
-    fun captureRedactedUiSnapshot(root: AccessibilityNodeInfo?, pkgName: String): String {
-        if (root == null) return "無法讀取目前畫面元件（pkg=$pkgName）"
-        val lines = mutableListOf("=== Dwyane UI Snapshot ($pkgName) ===")
+    fun extractSnapshotNodes(root: AccessibilityNodeInfo?, maxNodes: Int = 800): List<UiSnapshotNode> {
+        if (root == null) return emptyList()
+        runCatching { root.refresh() }
+        val nodes = mutableListOf<UiSnapshotNode>()
         val queue = ArrayDeque<AccessibilityNodeInfo>()
         queue.addLast(root)
-        while (queue.isNotEmpty() && lines.size < 70) {
+        while (queue.isNotEmpty() && nodes.size < maxNodes) {
             val node = queue.removeFirst()
-            formatSnapshotNode(node)?.let { lines.add(it) }
+            nodes.add(
+                UiSnapshotNode(
+                    viewId = node.viewIdResourceName?.substringAfter("/") ?: "",
+                    text = node.text?.toString()?.trim().orEmpty(),
+                    contentDescription = node.contentDescription?.toString()?.trim().orEmpty(),
+                    className = node.className?.toString().orEmpty(),
+                    clickable = node.isClickable,
+                    editable = node.isEditable,
+                    checkable = node.isCheckable,
+                    selected = node.isSelected,
+                    visibleToUser = node.isVisibleToUser
+                )
+            )
             for (i in 0 until node.childCount) {
                 node.getChild(i)?.let { queue.addLast(it) }
             }
         }
-        return lines.joinToString("\n")
+        return nodes
     }
 
-    private fun formatSnapshotNode(node: AccessibilityNodeInfo): String? {
-        if (!node.isVisibleToUser) return null
-        val id = node.viewIdResourceName?.substringAfter("/") ?: ""
-        val safeText = redactIfPrivate(node.text?.toString()?.trim().orEmpty())
-        val safeDesc = redactIfPrivate(node.contentDescription?.toString()?.trim().orEmpty())
-        val hasInfo = id.isNotEmpty() || safeText.isNotEmpty() || safeDesc.isNotEmpty() || node.isEditable
-        if (!hasInfo) return null
-        val flags = buildString {
-            if (node.isClickable) append("C")
-            if (node.isEditable) append("E")
+    fun captureRedactedUiSnapshot(root: AccessibilityNodeInfo?, pkgName: String): String {
+        val windows = if (root == null) {
+            emptyList()
+        } else {
+            listOf(
+                UiSnapshotWindow(
+                    packageName = pkgName,
+                    layer = 0,
+                    active = true,
+                    nodes = extractSnapshotNodes(root)
+                )
+            )
         }
-        return "[$flags] id=$id | txt=$safeText | desc=$safeDesc"
-    }
-
-    private fun redactIfPrivate(raw: String): String {
-        if (raw.length <= 24) return raw.replace("\n", " ")
-        return "${raw.take(12)}…(len=${raw.length})"
+        return UiSnapshotFormatter.format(pkgName, windows).text
     }
 }

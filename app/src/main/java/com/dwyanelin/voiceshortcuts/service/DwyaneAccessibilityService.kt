@@ -9,6 +9,7 @@ import android.os.Looper
 import android.util.Log
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
+import android.view.accessibility.AccessibilityWindowInfo
 import com.dwyanelin.voiceshortcuts.BuildConfig
 import com.dwyanelin.voiceshortcuts.domain.automation.MultiStepUiWorkflow
 import com.dwyanelin.voiceshortcuts.domain.automation.UiStepAction
@@ -75,14 +76,70 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
     fun scheduleUiSnapshotCapture(delayMs: Long = 5_000L) {
         mainHandler.postDelayed({
-            val root = rootInActiveWindow
-            val pkg = root?.packageName?.toString() ?: "unknown"
-            val report = AccessibilityNodeMatcher.captureRedactedUiSnapshot(root, pkg)
+            val (pkg, snapshotWindows) = collectSnapshotWindows()
+            val report = UiSnapshotFormatter.format(pkg, snapshotWindows)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("Dwyane UI Snapshot", report))
-            AssistantRuntimeBus.showSnackbar("已擷取 $pkg 畫面元件結構並複製到剪貼簿！")
+            clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", report.text))
+            val feedback = if (report.nodeCount > 0) {
+                "已擷取 $pkg 畫面元件（${report.nodeCount} 個元件／${report.windowCount} 個視窗）並複製到剪貼簿！"
+            } else {
+                "已嘗試擷取 $pkg，但未讀到可存取元件（已複製診斷資訊至剪貼簿）"
+            }
+            AssistantRuntimeBus.showSnackbar(feedback)
             AssistantRuntimeBus.speakIfEnabled("已複製目前畫面元件結構")
         }, delayMs)
+    }
+
+    private fun collectSnapshotWindows(): Pair<String, List<UiSnapshotWindow>> {
+        val selfPkg = applicationContext.packageName
+        val appWindows = windows.orEmpty()
+            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            .sortedWith(
+                compareByDescending<AccessibilityWindowInfo> { it.isActive }
+                    .thenByDescending { it.layer }
+            )
+
+        val extracted = appWindows.mapNotNull { window ->
+            val root = window.root
+            val pkg = root?.packageName?.toString().orEmpty()
+            if (root != null && pkg.isNotBlank()) {
+                window.id to UiSnapshotWindow(
+                    packageName = pkg,
+                    layer = window.layer,
+                    active = window.isActive,
+                    nodes = AccessibilityNodeMatcher.extractSnapshotNodes(root)
+                )
+            } else {
+                null
+            }
+        }.toMutableList()
+
+        val activeRoot = rootInActiveWindow
+        val activePkg = activeRoot?.packageName?.toString().orEmpty()
+        if (activeRoot != null && activePkg.isNotBlank() &&
+            extracted.none { it.first == activeRoot.windowId }
+        ) {
+            extracted.add(
+                0,
+                activeRoot.windowId to UiSnapshotWindow(
+                    packageName = activePkg,
+                    layer = Int.MAX_VALUE,
+                    active = true,
+                    nodes = AccessibilityNodeMatcher.extractSnapshotNodes(activeRoot)
+                )
+            )
+        }
+
+        val targetPkg = extracted.firstOrNull { it.second.packageName != selfPkg }?.second?.packageName
+            ?: extracted.firstOrNull()?.second?.packageName
+            ?: lastObservedForegroundPackage
+            ?: "unknown"
+
+        val matchingWindows = extracted
+            .map { it.second }
+            .filter { it.packageName == targetPkg }
+            .ifEmpty { extracted.map { it.second }.filter { it.packageName != selfPkg } }
+        return targetPkg to matchingWindows
     }
 
     private fun startWorkflow(workflow: MultiStepUiWorkflow) {
