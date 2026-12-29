@@ -551,7 +551,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
             },
             onCopyUiSnapshot = { snapshotText ->
                 focusManager.clearFocus()
-                AssistantRuntimeBus.showSnackbar("已複製完整快照（${snapshotText.length} 字），請長按輸入框貼上")
+                AssistantRuntimeBus.showSnackbar("已複製完整快照（${snapshotText.length} 字）")
             },
             onShareUiSnapshot = { snapshotText ->
                 focusManager.clearFocus()

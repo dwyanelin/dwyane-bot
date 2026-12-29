@@ -690,12 +690,6 @@ private fun UiSnapshotPreviewPanel(snapshot: UiSnapshotReport, onCopy: () -> Uni
                     Text("分享快照", maxLines = 1, softWrap = false)
                 }
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                text = "若 Gboard 快捷貼上列只貼出第一行，請長按輸入框選「貼上」或改點「分享快照」。",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
         }
     }
 }
