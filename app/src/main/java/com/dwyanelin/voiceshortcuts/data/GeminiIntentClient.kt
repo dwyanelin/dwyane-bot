@@ -32,16 +32,29 @@ object GeminiIntentClient {
 
     const val PRIMARY_AUDIO_MODEL = "gemini-transcribe-1"
     const val FALLBACK_AUDIO_MODEL = "gemini-3.5-transcribe"
+    const val HELIUM_MODEL = "gemini-helium"
+    private const val LEGACY_HYDROGEN_MODEL = "gemini-4-hydrogen"
 
     val supportedModels: List<Pair<String, String>> = listOf(
         PRIMARY_AUDIO_MODEL to "Gemini Transcribe 1（官方推薦主力語音：實測 1.0 秒最穩）",
         FALLBACK_AUDIO_MODEL to "Gemini 3.5 Transcribe（官方上一代語音備援：實測 1.0 秒）",
         "gemini-3.5-flash-lite" to "Gemini 3.5 Flash-Lite（輕量通用模型）",
-        "gemini-4-hydrogen" to "Gemini 4 Hydrogen（最新日常智慧與代理推理）"
+        HELIUM_MODEL to "Gemini Helium（最新高效日常智慧與代理推理）"
     )
 
+    fun normalizeSelectedModel(modelId: String): String {
+        val trimmed = modelId.trim()
+        if (trimmed == LEGACY_HYDROGEN_MODEL) return HELIUM_MODEL
+        val validModelIds = supportedModels.map { it.first }.toSet()
+        return if (trimmed in validModelIds) trimmed else PRIMARY_AUDIO_MODEL
+    }
+
     fun resolveAudioModelPair(preferredModel: String): List<String> {
-        val primary = preferredModel.trim().ifEmpty { PRIMARY_AUDIO_MODEL }
+        val primary = when (val trimmed = preferredModel.trim()) {
+            "" -> PRIMARY_AUDIO_MODEL
+            LEGACY_HYDROGEN_MODEL -> HELIUM_MODEL
+            else -> trimmed
+        }
         val fallback = if (primary == FALLBACK_AUDIO_MODEL) {
             PRIMARY_AUDIO_MODEL
         } else {
@@ -181,7 +194,7 @@ object GeminiIntentClient {
         }.getOrNull()
     }
 
-    private fun buildAudioTranscribeJson(base64Wav: String, model: String): String {
+    internal fun buildAudioTranscribeJson(base64Wav: String, model: String): String {
         val instruction =
             "Transcribe the user's spoken Traditional Chinese (Taiwan) or English voice command verbatim. " +
                 "Output ONLY the transcribed text without spaces between Chinese characters. " +
@@ -219,8 +232,10 @@ object GeminiIntentClient {
                 buildJsonObject {
                     put("temperature", 0.0)
                     put("maxOutputTokens", 256)
-                    if (model.startsWith("gemini-4")) {
-                        put("thinkingConfig", buildJsonObject { put("thinkingLevel", "LOW") })
+                    if (model == HELIUM_MODEL) {
+                        put("thinkingConfig", buildJsonObject { put("thinkingLevel", "minimal") })
+                    } else if (model.startsWith("gemini-4")) {
+                        put("thinkingConfig", buildJsonObject { put("thinkingLevel", "low") })
                     }
                 }
             )

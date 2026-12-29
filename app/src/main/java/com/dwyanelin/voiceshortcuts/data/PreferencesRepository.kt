@@ -45,11 +45,11 @@ class PreferencesRepository(context: Context) {
         val raw = standardPrefs.getString(KEY_SETTINGS, null) ?: return AppSettings()
         val loaded = runCatching { json.decodeFromString<AppSettings>(raw) }
             .getOrDefault(AppSettings())
-        val validModelIds = GeminiIntentClient.supportedModels.map { it.first }.toSet()
-        return if (loaded.geminiModel in validModelIds) {
+        val normalizedModel = GeminiIntentClient.normalizeSelectedModel(loaded.geminiModel)
+        return if (loaded.geminiModel == normalizedModel) {
             loaded
         } else {
-            loaded.copy(geminiModel = GeminiIntentClient.PRIMARY_AUDIO_MODEL)
+            loaded.copy(geminiModel = normalizedModel)
         }
     }
 

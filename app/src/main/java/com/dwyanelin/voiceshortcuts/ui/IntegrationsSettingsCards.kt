@@ -95,7 +95,7 @@ fun NotionIntegrationCard(
             ) { applied ->
                 if (applied) {
                     VerifiedCredentialBanner(
-                        title = "Notion Token 已驗證套用",
+                        title = "Notion Token 已套用",
                         maskedValue = notionTokenState.maskedKey,
                         subtitle = "已由 Android Keystore 硬體加密鎖定",
                         removeContentDescription = "移除 Notion Token",
