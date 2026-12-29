@@ -32,7 +32,6 @@ object UiDisplayLabels {
             SPEECH_MODEL_SYSTEM -> "系統語音"
             "gemini-transcribe-1" -> "Gemini Transcribe 1"
             "gemini-3.5-transcribe" -> "Gemini 3.5 Transcribe"
-            "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
             "gemini-helium" -> "Gemini Helium"
             else -> trimmed
         }

@@ -39,7 +39,6 @@ class UiDisplayLabelsTest {
         assertEquals("系統語音", UiDisplayLabels.speechModelLabel(UiDisplayLabels.SPEECH_MODEL_SYSTEM))
         assertEquals("Gemini Transcribe 1", UiDisplayLabels.speechModelLabel("gemini-transcribe-1"))
         assertEquals("Gemini 3.5 Transcribe", UiDisplayLabels.speechModelLabel("gemini-3.5-transcribe"))
-        assertEquals("Gemini 3.5 Flash-Lite", UiDisplayLabels.speechModelLabel("gemini-3.5-flash-lite"))
         assertEquals("Gemini Helium", UiDisplayLabels.speechModelLabel("gemini-helium"))
         assertEquals("gemini-future-2", UiDisplayLabels.speechModelLabel("gemini-future-2"))
     }
