@@ -18,9 +18,13 @@ import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -52,8 +56,10 @@ import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -61,6 +67,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -182,6 +191,9 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
+    val focusManager = LocalFocusManager.current
+
+    ClearFocusOnImeDismiss()
 
     val orbState = UiDisplayLabels.resolveOrbState(
         status = status,
@@ -237,18 +249,29 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     )
 
     Scaffold(
-        modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
+        modifier = Modifier
+            .nestedScroll(scrollBehavior.nestedScrollConnection)
+            .pointerInput(Unit) {
+                detectTapGestures(onTap = { focusManager.clearFocus() })
+            },
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { DwyaneTopAppBar(orbState = orbState, scrollBehavior = scrollBehavior) },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             DwyaneBottomNavBar(
                 selectedTab = selectedTab,
-                onSelectTab = { selectedTab = it }
+                onSelectTab = {
+                    focusManager.clearFocus()
+                    selectedTab = it
+                }
             )
         }
     ) { innerPadding ->
-        Box(modifier = Modifier.padding(innerPadding)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+        ) {
             DwyaneTabContent(
                 selectedTab = selectedTab,
                 activity = activity,
@@ -256,13 +279,33 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                 settingsUiState = settingsUiState,
                 macros = macros,
                 history = history,
-                onSelectTab = { selectedTab = it },
+                onSelectTab = {
+                    focusManager.clearFocus()
+                    selectedTab = it
+                },
                 onRequestMicAndRun = requestMicAndRun
             )
         }
     }
 
     UpdatePromptHost(activity = activity, updateState = updateState)
+}
+
+@Composable
+private fun ClearFocusOnImeDismiss() {
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val isImeVisible by remember(imeInsets, density) {
+        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
+    var wasImeVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(isImeVisible) {
+        if (wasImeVisible && !isImeVisible) {
+            focusManager.clearFocus()
+        }
+        wasImeVisible = isImeVisible
+    }
 }
 
 private fun requestMicPermissionOrStart(
@@ -440,6 +483,7 @@ private fun UpdatePromptHost(activity: MainActivity, updateState: AppUpdateUiSta
 
 @Composable
 private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, uiState: SettingsUiState) {
+    val focusManager = LocalFocusManager.current
     val restartStandbyIfActive = {
         if (isStandbyActive && activity.hasAudioPermission()) {
             VoiceStandbyService.startStandby(activity)
@@ -449,6 +493,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
         uiState = uiState,
         callbacks = SettingsCallbacks(
             onUpdateSettings = { updated, feedback ->
+                focusManager.clearFocus()
                 AssistantRuntimeBus.updateSettings(updated)
                 if (!feedback.isNullOrBlank()) {
                     AssistantRuntimeBus.showSnackbar(feedback)
@@ -456,18 +501,23 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 restartStandbyIfActive()
             },
             onApplyApiKey = { key ->
+                focusManager.clearFocus()
                 AssistantRuntimeBus.validateAndApplyApiKey(key, onApplied = restartStandbyIfActive)
             },
             onRemoveApiKey = {
+                focusManager.clearFocus()
                 AssistantRuntimeBus.removeAppliedApiKey(onRemoved = restartStandbyIfActive)
             },
             onApplyNotionToken = { token ->
+                focusManager.clearFocus()
                 AssistantRuntimeBus.validateAndApplyNotionToken(token)
             },
             onRemoveNotionToken = {
+                focusManager.clearFocus()
                 AssistantRuntimeBus.removeAppliedNotionToken()
             },
             onSaveWebhooks = { updated ->
+                focusManager.clearFocus()
                 val isRemoval = updated.size < uiState.webhooks.size
                 AssistantRuntimeBus.saveWebhooks(updated)
                 AssistantRuntimeBus.showSnackbar(
@@ -475,9 +525,11 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 )
             },
             onTestWebhook = { hook ->
+                focusManager.clearFocus()
                 AssistantRuntimeBus.testWebhook(hook)
             },
             onSaveContactAliases = { updated ->
+                focusManager.clearFocus()
                 val isRemoval = updated.size < uiState.contactAliases.size
                 AssistantRuntimeBus.saveContactAliases(updated)
                 AssistantRuntimeBus.showSnackbar(
@@ -485,6 +537,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 )
             },
             onCaptureUiSnapshot = {
+                focusManager.clearFocus()
                 val started = DwyaneAccessibilityService.requestDelayedUiSnapshot()
                 AssistantRuntimeBus.showSnackbar(
                     if (started) {
@@ -495,12 +548,15 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 )
             },
             onOpenAccessibilitySettings = {
+                focusManager.clearFocus()
                 activity.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
             },
             onOpenSecuritySettings = {
+                focusManager.clearFocus()
                 activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
             },
             onCheckOrInstallUpdate = {
+                focusManager.clearFocus()
                 if (uiState.updateState.availableUpdate != null || uiState.updateState.isReadyToInstall) {
                     AssistantRuntimeBus.downloadAndInstallUpdate(activity.playUpdateLauncher)
                 } else {
