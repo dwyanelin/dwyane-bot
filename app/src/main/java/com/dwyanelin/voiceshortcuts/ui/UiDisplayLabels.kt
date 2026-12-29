@@ -112,14 +112,23 @@ object UiDisplayLabels {
         ListeningMode.PUSH_TO_TALK -> "單次收音模式"
     }
 
+    private const val SYSTEM_MEDIA_YIELD_TEXT = "影音播放中 — 已自動避讓（停播即恢復）"
+    private const val ZERO_INTERRUPT_SPEAKER_YIELD_TEXT = "影音播放中 — 已自動避讓（戴耳機或停播即恢復）"
+
     fun commandCenterStandbyHeadline(mode: ListeningMode, primaryWakePhrase: String? = null): String = when (mode) {
         ListeningMode.ALWAYS_ON -> "直接開口即可下達指令"
         else -> "說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
     }
 
+    fun commandCenterYieldingHeadline(activeEngineLabel: String): String = if (activeEngineLabel.contains("外放自動避讓")) {
+        ZERO_INTERRUPT_SPEAKER_YIELD_TEXT
+    } else {
+        SYSTEM_MEDIA_YIELD_TEXT
+    }
+
     fun systemStandbyNotificationText(mode: ListeningMode, primaryWakePhrase: String? = null, yieldingToMedia: Boolean = false): String =
         when {
-            yieldingToMedia -> "影音播放中 — 已自動避讓不打斷（停播即恢復）"
+            yieldingToMedia -> SYSTEM_MEDIA_YIELD_TEXT
             mode == ListeningMode.ALWAYS_ON -> "免喚醒詞模式 — 直接開口即可下達指令"
             else -> "喚醒詞模式 — 說出「${resolveWakePhrase(primaryWakePhrase)}」即可下達指令"
         }
@@ -130,7 +139,7 @@ object UiDisplayLabels {
         activeExternalPlayback: Boolean = false,
         yieldingToSpeaker: Boolean = false
     ): String = when {
-        yieldingToSpeaker -> "手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）"
+        yieldingToSpeaker -> ZERO_INTERRUPT_SPEAKER_YIELD_TEXT
         activeExternalPlayback && mode == ListeningMode.ALWAYS_ON ->
             "免喚醒詞模式 · 耳機／外接音訊播放中，直接開口即可下達指令"
         activeExternalPlayback ->

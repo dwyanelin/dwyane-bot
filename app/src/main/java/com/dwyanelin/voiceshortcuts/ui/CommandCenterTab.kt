@@ -217,7 +217,7 @@ private fun VoiceOrbSection(
         CockpitOrbState.EXECUTING -> "正在為你執行任務…"
         CockpitOrbState.PROCESSING -> "正在解析語音指令…"
         CockpitOrbState.SINGLE_SHOT -> "正在聆聽單次語音指令…"
-        CockpitOrbState.YIELDING -> "影音外放自動避讓中 · 戴耳機或停播即自動恢復"
+        CockpitOrbState.YIELDING -> UiDisplayLabels.commandCenterYieldingHeadline(activeEngineLabel)
         CockpitOrbState.STANDBY -> UiDisplayLabels.commandCenterStandbyHeadline(
             mode = listeningMode,
             primaryWakePhrase = primaryWakePhrase
