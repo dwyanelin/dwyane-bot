@@ -55,7 +55,7 @@ import androidx.compose.ui.unit.dp
 import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
 import com.dwyanelin.voiceshortcuts.domain.model.ParsedCommand
 import com.dwyanelin.voiceshortcuts.service.PendingConfirmation
-import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
+import com.dwyanelin.voiceshortcuts.ui.theme.LocalVoiceShortcutsBrandColors
 import com.dwyanelin.voiceshortcuts.ui.theme.tabular
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -201,6 +201,7 @@ private fun VoiceOrbSection(
     onToggleStandby: () -> Unit,
     onSingleShotListen: () -> Unit
 ) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     GoldenFluidVoiceOrb(
         orbState = orbState,
         isStandbyActive = isStandbyActive,
@@ -233,9 +234,9 @@ private fun VoiceOrbSection(
             text = activeEngineLabel,
             style = MaterialTheme.typography.labelMedium,
             color = when (orbState) {
-                CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedDark
-                CockpitOrbState.YIELDING -> GoogleBrandColors.YellowDark
-                else -> GoogleBrandColors.GoldAccent
+                CockpitOrbState.SAFETY_COUNTDOWN -> brandColors.statusRed
+                CockpitOrbState.YIELDING -> brandColors.statusYellow
+                else -> brandColors.goldAccent
             },
             textAlign = TextAlign.Center
         )
@@ -245,10 +246,10 @@ private fun VoiceOrbSection(
         if (isStandbyActive) {
             OutlinedButton(
                 onClick = onToggleStandby,
-                border = BorderStroke(1.dp, GoogleBrandColors.GoldBorder.copy(alpha = 0.72f)),
+                border = BorderStroke(1.dp, brandColors.goldBorder.copy(alpha = 0.72f)),
                 colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = GoogleBrandColors.GoldContainer,
-                    contentColor = GoogleBrandColors.OnGoldContainer
+                    containerColor = brandColors.goldContainer,
+                    contentColor = brandColors.onGoldContainer
                 )
             ) {
                 Text("停止背景待命")
@@ -257,8 +258,8 @@ private fun VoiceOrbSection(
             Button(
                 onClick = onToggleStandby,
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = GoogleBrandColors.GoldPrimary,
-                    contentColor = GoogleBrandColors.OnGoldPrimary
+                    containerColor = brandColors.goldPrimary,
+                    contentColor = brandColors.onGoldPrimary
                 )
             ) {
                 Text("開啟隨時待命")
@@ -298,10 +299,11 @@ private fun ModeSelectorRow(currentMode: ListeningMode, onChangeMode: (Listening
 
 @Composable
 private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -> Unit, onCancel: () -> Unit) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = GoogleBrandColors.RedContainer),
-        border = BorderStroke(1.dp, GoogleBrandColors.RedDark.copy(alpha = 0.5f)),
+        colors = CardDefaults.cardColors(containerColor = brandColors.redContainer),
+        border = BorderStroke(1.dp, brandColors.statusRed.copy(alpha = 0.5f)),
         shape = RoundedCornerShape(20.dp)
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
@@ -309,14 +311,14 @@ private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -
                 Icon(
                     imageVector = Icons.Default.Shield,
                     contentDescription = null,
-                    tint = GoogleBrandColors.RedDark
+                    tint = brandColors.statusRed
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "防誤觸安全鎖 · ${pending.secondsRemaining} 秒後自動執行",
                     style = MaterialTheme.typography.titleSmall.tabular(),
                     fontWeight = FontWeight.Bold,
-                    color = GoogleBrandColors.OnRedContainer
+                    color = brandColors.onRedContainer
                 )
             }
             Spacer(modifier = Modifier.height(6.dp))
@@ -330,7 +332,7 @@ private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -
                 Button(
                     onClick = onConfirm,
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = GoogleBrandColors.GreenDark,
+                        containerColor = brandColors.statusGreen,
                         contentColor = MaterialTheme.colorScheme.onTertiary
                     )
                 ) {
@@ -352,6 +354,7 @@ private fun TranscriptFeedbackCard(
     liveTranscript: String,
     lastParsed: ParsedCommand?
 ) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -365,7 +368,7 @@ private fun TranscriptFeedbackCard(
                 text = "即時語音辨識",
                 style = MaterialTheme.typography.labelMedium,
                 color = if (orbState == CockpitOrbState.YIELDING) {
-                    GoogleBrandColors.YellowDark
+                    brandColors.statusYellow
                 } else {
                     MaterialTheme.colorScheme.primary
                 }

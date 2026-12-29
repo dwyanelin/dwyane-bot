@@ -3,6 +3,7 @@ package com.dwyanelin.voiceshortcuts.ui
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
 import com.dwyanelin.voiceshortcuts.domain.model.CommandActionType
 import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
+import com.dwyanelin.voiceshortcuts.domain.model.ThemeMode
 
 /**
  * Distinct live visual states for the Command Center voice orb and app bar readiness indicator.
@@ -105,5 +106,17 @@ object UiDisplayLabels {
         CockpitOrbState.PROCESSING -> "語意解析中"
         CockpitOrbState.SAFETY_COUNTDOWN -> "安全倒數中"
         CockpitOrbState.EXECUTING -> "執行任務中"
+    }
+
+    fun themeModeLabel(mode: ThemeMode): String = when (mode) {
+        ThemeMode.SYSTEM -> "跟隨系統"
+        ThemeMode.LIGHT -> "淺色"
+        ThemeMode.DARK -> "深色"
+    }
+
+    fun themeModeAppliedMessage(mode: ThemeMode): String = when (mode) {
+        ThemeMode.SYSTEM -> "已設為跟隨系統主題"
+        ThemeMode.LIGHT -> "已切換為淺色模式"
+        ThemeMode.DARK -> "已切換為深色模式"
     }
 }

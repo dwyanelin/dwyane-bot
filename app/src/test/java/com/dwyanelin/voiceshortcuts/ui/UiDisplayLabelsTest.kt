@@ -3,6 +3,7 @@ package com.dwyanelin.voiceshortcuts.ui
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
 import com.dwyanelin.voiceshortcuts.domain.model.CommandActionType
 import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
+import com.dwyanelin.voiceshortcuts.domain.model.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -138,6 +139,24 @@ class UiDisplayLabelsTest {
             val label = UiDisplayLabels.statusPillLabel(state)
             assertTrue("Expected non-blank status pill label for $state", label.isNotBlank())
             assertFalse("Label should not expose raw enum name $state", label == state.name)
+        }
+    }
+
+    @Test
+    fun allThemeModesMapToLocalizedTaiwanLabelsAndMessages() {
+        assertEquals("跟隨系統", UiDisplayLabels.themeModeLabel(ThemeMode.SYSTEM))
+        assertEquals("淺色", UiDisplayLabels.themeModeLabel(ThemeMode.LIGHT))
+        assertEquals("深色", UiDisplayLabels.themeModeLabel(ThemeMode.DARK))
+
+        assertEquals("已設為跟隨系統主題", UiDisplayLabels.themeModeAppliedMessage(ThemeMode.SYSTEM))
+        assertEquals("已切換為淺色模式", UiDisplayLabels.themeModeAppliedMessage(ThemeMode.LIGHT))
+        assertEquals("已切換為深色模式", UiDisplayLabels.themeModeAppliedMessage(ThemeMode.DARK))
+
+        ThemeMode.entries.forEach { mode ->
+            val label = UiDisplayLabels.themeModeLabel(mode)
+            val message = UiDisplayLabels.themeModeAppliedMessage(mode)
+            assertTrue(label.isNotBlank() && label != mode.name)
+            assertTrue(message.isNotBlank() && message != mode.name)
         }
     }
 }

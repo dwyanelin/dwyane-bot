@@ -19,6 +19,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
@@ -55,6 +56,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.TopAppBarScrollBehavior
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
@@ -75,6 +77,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.CommandHistoryEntry
 import com.dwyanelin.voiceshortcuts.domain.model.VoiceMacro
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
@@ -91,9 +94,10 @@ import com.dwyanelin.voiceshortcuts.ui.SettingsCallbacks
 import com.dwyanelin.voiceshortcuts.ui.SettingsUiState
 import com.dwyanelin.voiceshortcuts.ui.UiDisplayLabels
 import com.dwyanelin.voiceshortcuts.ui.UpdatePromptDialog
-import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
+import com.dwyanelin.voiceshortcuts.ui.theme.LocalVoiceShortcutsBrandColors
 import com.dwyanelin.voiceshortcuts.ui.theme.VoiceShortcutsLogoMark
 import com.dwyanelin.voiceshortcuts.ui.theme.VoiceShortcutsTheme
+import com.dwyanelin.voiceshortcuts.ui.theme.resolveDarkTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -105,16 +109,36 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         configureLockScreenBehavior()
-        enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT),
-            navigationBarStyle = SystemBarStyle.dark(AndroidColor.TRANSPARENT)
-        )
+        enableEdgeToEdge()
         AssistantRuntimeBus.refreshInstalledApps()
-        AssistantRuntimeBus.checkForAppUpdate(silent = true, force = true)
+        if (savedInstanceState == null) {
+            AssistantRuntimeBus.checkForAppUpdate(silent = true, force = true)
+        }
 
-        val shouldInstantListen = isVoiceAssistLaunch(intent)
+        val shouldInstantListen = savedInstanceState == null && isVoiceAssistLaunch(intent)
         setContent {
-            VoiceShortcutsTheme {
+            val settings by AssistantRuntimeBus.settings.collectAsState()
+            val isDarkTheme = resolveDarkTheme(
+                themeMode = settings.themeMode,
+                systemInDarkTheme = isSystemInDarkTheme()
+            )
+            DisposableEffect(isDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(
+                        AndroidColor.TRANSPARENT,
+                        AndroidColor.TRANSPARENT
+                    ) { isDarkTheme },
+                    navigationBarStyle = SystemBarStyle.auto(
+                        LIGHT_NAV_SCRIM,
+                        DARK_NAV_SCRIM
+                    ) { isDarkTheme }
+                )
+                onDispose {}
+            }
+            VoiceShortcutsTheme(
+                darkTheme = isDarkTheme,
+                dynamicColor = settings.dynamicColorEnabled
+            ) {
                 VoiceShortcutsAppRoot(
                     activity = this,
                     autoTriggerSingleShot = shouldInstantListen
@@ -168,6 +192,8 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_INSTANT_LISTEN = "extra_instant_listen"
+        private val LIGHT_NAV_SCRIM = AndroidColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
+        private val DARK_NAV_SCRIM = AndroidColor.argb(0x80, 0x1B, 0x1B, 0x1B)
     }
 }
 
@@ -424,20 +450,26 @@ private fun VoiceShortcutsTopAppBar(orbState: CockpitOrbState, scrollBehavior: T
 
 @Composable
 private fun StandbyStatusPill(orbState: CockpitOrbState, modifier: Modifier = Modifier) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     val dotColor = when (orbState) {
         CockpitOrbState.IDLE -> MaterialTheme.colorScheme.outline
-        CockpitOrbState.STANDBY -> GoogleBrandColors.GreenDark
-        CockpitOrbState.SINGLE_SHOT -> GoogleBrandColors.BlueAccent
-        CockpitOrbState.PROCESSING -> GoogleBrandColors.BlueBright
-        CockpitOrbState.YIELDING -> GoogleBrandColors.YellowDark
-        CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedDark
-        CockpitOrbState.EXECUTING -> GoogleBrandColors.GreenDark
+        CockpitOrbState.STANDBY -> brandColors.statusGreen
+        CockpitOrbState.SINGLE_SHOT -> brandColors.statusBlue
+        CockpitOrbState.PROCESSING -> brandColors.statusBlueBright
+        CockpitOrbState.YIELDING -> brandColors.statusYellow
+        CockpitOrbState.SAFETY_COUNTDOWN -> brandColors.statusRed
+        CockpitOrbState.EXECUTING -> brandColors.statusGreen
     }
     val containerColor = when (orbState) {
         CockpitOrbState.IDLE -> MaterialTheme.colorScheme.surfaceContainer
-        CockpitOrbState.YIELDING -> GoogleBrandColors.YellowContainer
-        CockpitOrbState.SAFETY_COUNTDOWN -> GoogleBrandColors.RedContainer
+        CockpitOrbState.YIELDING -> brandColors.yellowContainer
+        CockpitOrbState.SAFETY_COUNTDOWN -> brandColors.redContainer
         else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val textColor = when (orbState) {
+        CockpitOrbState.YIELDING -> brandColors.onYellowContainer
+        CockpitOrbState.SAFETY_COUNTDOWN -> brandColors.onRedContainer
+        else -> MaterialTheme.colorScheme.onSurface
     }
     Surface(
         modifier = modifier,
@@ -462,7 +494,7 @@ private fun StandbyStatusPill(orbState: CockpitOrbState, modifier: Modifier = Mo
             Text(
                 text = UiDisplayLabels.statusPillLabel(orbState),
                 style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurface
+                color = textColor
             )
         }
     }
@@ -495,12 +527,15 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
         uiState = uiState,
         callbacks = SettingsCallbacks(
             onUpdateSettings = { updated, feedback ->
+                val previous = uiState.settings
                 focusManager.clearFocus()
                 AssistantRuntimeBus.updateSettings(updated)
                 if (!feedback.isNullOrBlank()) {
                     AssistantRuntimeBus.showSnackbar(feedback)
                 }
-                restartStandbyIfActive()
+                if (requiresStandbyRestart(previous, updated)) {
+                    restartStandbyIfActive()
+                }
             },
             onApplyApiKey = { key ->
                 focusManager.clearFocus()
@@ -642,3 +677,10 @@ private fun VoiceShortcutsBottomNavBar(selectedTab: Int, onSelectTab: (Int) -> U
         )
     }
 }
+
+internal fun requiresStandbyRestart(previous: AppSettings, updated: AppSettings): Boolean = previous.wakePhrases != updated.wakePhrases ||
+    previous.listeningMode != updated.listeningMode ||
+    previous.zeroInterruptAudioMode != updated.zeroInterruptAudioMode ||
+    previous.autoYieldDuringMediaPlayback != updated.autoYieldDuringMediaPlayback ||
+    previous.vadSensitivityRms != updated.vadSensitivityRms ||
+    previous.geminiModel != updated.geminiModel

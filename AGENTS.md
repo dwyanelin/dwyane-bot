@@ -11,7 +11,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
   - Write all code, identifiers, comments, KDoc, commit messages, PR descriptions, and engineering documentation (`AGENTS.md`, `README.md`, `ROADMAP.md`, `docs/*.md`) in **English** (keeping user-facing Taiwan Traditional Chinese UI strings and voice command examples intact).
   - All user-facing UI strings and voice command examples MUST strictly follow **Taiwan Traditional Chinese (`zh-TW`)** conventions and terminology (e.g., `鎖定螢幕`, `背景`, `本機`, `網路`, `預設`, `應用程式`, `設定`, `捷徑`), avoiding Mainland China terms (e.g., `鎖屏`, `後台`, `本地`, `網絡`, `默認`, `應用`, `設置`, `快捷方式`).
 - **Documentation (Four-Layer Single Source of Truth)**:
-  - Before designing or implementing any change, consult `ROADMAP.md` and the version specs under `docs/v*-spec.md` (`v1-spec.md`, `v2-spec.md`, `v2.1-spec.md`, `v2.3-spec.md`, `v2.4-spec.md`, `v2.5-spec.md`); where versions overlap, **the latest effective spec** is the source of truth for behavior, domain rules, and acceptance criteria.
+  - Before designing or implementing any change, consult `ROADMAP.md` and the version specs under `docs/v*-spec.md` (`v1-spec.md`, `v2-spec.md`, `v2.1-spec.md`, `v2.3-spec.md`, `v2.4-spec.md`, `v2.5-spec.md`, `v2.6-spec.md`); where versions overlap, **the latest effective spec** is the source of truth for behavior, domain rules, and acceptance criteria.
   - Keep documentation synchronized conditionally based on change scope (pure bug fixes and internal refactors that preserve specified behavior require no doc edits; never duplicate truth across layers):
     - **Specs (`docs/v*-spec.md`)**: Update the latest effective spec whenever user-visible behavior, domain rules, or acceptance criteria change; create a new `docs/vX.Y-spec.md` for a new version milestone.
     - **Roadmap (`ROADMAP.md`)**: Update when adding or adjusting version milestones (`Completed` / `In Progress` / `Planned`), or when completing major capabilities.
@@ -32,7 +32,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
 
 ## 3. Tech Stack & Architecture (Native Android)
 
-- **Platform & Tooling**: Native Android (`minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`; Kotlin `2.0.21`, AGP `8.7.2`, Jetpack Compose, Material 3 Dark Theme, Coroutines + `StateFlow`, `EncryptedSharedPreferences` / Android Keystore, Google Play In-App Updates `2.1.0`, Kover, `ktlint`, Detekt, Android Lint, JUnit4).
+- **Platform & Tooling**: Native Android (`minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`; Kotlin `2.0.21`, AGP `8.7.2`, Jetpack Compose, Material 3 Adaptive Light & Dark Theme + optional Material You Dynamic Color, Coroutines + `StateFlow`, `EncryptedSharedPreferences` / Android Keystore, Google Play In-App Updates `2.1.0`, Kover, `ktlint`, Detekt, Android Lint, JUnit4).
 - **Two-Module Architecture (Repository Root)**:
   ```text
   :app          -> Entry point, Compose UI, Android Services & External Adapters
@@ -50,7 +50,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
 
 ## 4. UI/UX Standards (Google-Tier Material 3 Craft)
 
-- **Dark-Mode Cockpit Aesthetic**: High-contrast, OLED-friendly dark tonal surfaces with WCAG AA+ contrast for primary status indicators and controls, plus clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
+- **Adaptive Material 3 Cockpit Aesthetic**: High-contrast Google Material 3 Light & Dark tonal surfaces (defaulting to Follow System, with optional Android 12+ Material You Dynamic Color) with WCAG AA+ contrast for all semantic status indicators and controls, plus clear live state transitions (Idle, Standby, Yielding to Media, Listening, Processing, Safety Countdown, Executing).
 - **Tabular Numerals**: All live-changing numeric readouts (safety countdowns, RMS audio meters, VAD thresholds, durations) MUST use `fontFeatureSettings = "tnum"` so digits never jitter horizontally.
 - **Explicit Feedback on Every Action**: Credentials (Gemini API Key, Notion Token) MUST validate live, transition into read-only verified cards with masked values and one-tap `×` removal, and confirm every apply/remove/save action via Material 3 `Snackbar`.
 - **Zero-Friction Startup**: App works out of the box with zero login, zero ads, no upfront permission nag walls, and zero required API keys (free native `Google SpeechRecognizer` + local NLU).
@@ -73,7 +73,7 @@ This file is the authoritative engineering and collaboration rulebook for **Voic
   - Always blocks secret/keystore leaks and runs `ktlintCheck`, `detekt`, `:core:domain:test`, and `:core:domain:koverVerify` when Kotlin/Gradle files are staged. Never bypass with `--no-verify`.
 - **CD Release Pipeline (`.github/workflows/deploy.yml`)**:
   - Triggered on `main` pushes (excluding pure docs/hook edits via `paths-ignore: ['**/*.md', '.githooks/**']`) and `workflow_dispatch`.
-  - Derives a monotonic `versionCode` (`250 + GITHUB_RUN_NUMBER`) and `versionName` (`2.5.<versionCode>`), builds a signed Release `.aab` + R8 `mapping.txt`, verifies the manifest policy & signature (`jarsigner -verify`), publishes automatically to Google Play **Internal Testing** (`tracks: internal`, `status: completed`), and creates an archival GitHub Release (`.aab` + `checksums.txt` + auto-generated PR notes).
+  - Derives a monotonic `versionCode` (`250 + GITHUB_RUN_NUMBER`) and `versionName` (`2.6.<versionCode>`), builds a signed Release `.aab` + R8 `mapping.txt`, verifies the manifest policy & signature (`jarsigner -verify`), publishes automatically to Google Play **Internal Testing** (`tracks: internal`, `status: completed`), and creates an archival GitHub Release (`.aab` + `checksums.txt` + auto-generated PR notes).
 
 ## 6. Security & Privacy Hard Rules (Public Repository)
 

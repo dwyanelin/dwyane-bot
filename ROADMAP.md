@@ -60,7 +60,15 @@ High-level version plan for **Voice Shortcuts (語音捷徑)** *(`com.dwyanelin.
   - Removed Gemini cloud text-NLU fallback so command parsing is strictly 100% deterministic local NLU (3ms, zero hallucinated actions on ambient speech, Gemini API key dedicated solely to Zero-Interrupt audio transcription) and added systemic single-entry `zh-TW` transcript normalization (`AndroidTranscriptNormalizer` using Android 10+ native ICU `Hans-Hant` + `TranscriptNormalizer` Taiwan orthographic fixes).
   - Standardized user-facing app display name to `語音捷徑` (`Voice Shortcuts (語音捷徑)` in English docs & GitHub Releases), renamed bottom navigation tab 2 to `自訂捷徑`, updated default wake phrases to `嘿語音捷徑` / `呼叫語音捷徑`, removed legacy personal naming across classes/resources/prefs, and migrated `applicationId`, Kotlin package namespace, and GitHub repository to `com.dwyanelin.voiceshortcuts` / `dwyanelin/voice-shortcuts`.
 
-## v2.6+ / v3 — Future Backlog (Planned)
+## v2.6 (v2.6.0+) — Adaptive Light & Dark Material 3 Theme & Optional Dynamic Color (Completed)
+- **Spec**: [docs/v2.6-spec.md](docs/v2.6-spec.md)
+- **Focus**:
+  - Added complete 36-role Google Material 3 (`GM3`) Light Color Scheme (`#FFFFFF` base + 5-step neutral/blue-tinted surface containers + Google Blue `#0B57D0` primary) alongside dual-mode WCAG AA+ semantic status and warm-gold brand tokens (`VoiceShortcutsBrandColors`).
+  - Added a dedicated `外觀與主題` section in Settings (above `版本資訊與自動更新`) featuring a 3-way M3 `SingleChoiceSegmentedButtonRow` (`跟隨系統` default / `淺色` / `深色`) for instant non-disruptive switching and an optional Android 12+ Material You `動態色彩（跟隨桌布）` toggle (default off).
+  - Tuned `GoldenFluidVoiceOrb` (AGSL shader + API 28–32 Canvas fallback) for frameless Light Mode contrast with richer honey-amber corona wisps and soft golden rim depth.
+  - Added reactive edge-to-edge `SystemBarStyle.auto` icon adaptation in `MainActivity` and split launch themes (`values/themes.xml` + `values-night/themes.xml`) for zero cold-start flash.
+
+## v2.7+ / v3 — Future Backlog (Planned)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).
 - Shareable Voice Macro & Webhook bundles for sharing with friends.
 - Additional personal API connectors (e.g., Google Sheets expense logging, Google Calendar event creation, Home Assistant native entity discovery).

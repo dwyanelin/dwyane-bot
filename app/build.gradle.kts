@@ -13,7 +13,7 @@ val resolvedVersionCode: Int =
 val resolvedVersionName: String =
     (project.findProperty("versionName")?.toString() ?: System.getenv("VOICE_SHORTCUTS_VERSION_NAME"))
         ?.takeIf { it.isNotBlank() }
-        ?: "2.5.$resolvedVersionCode"
+        ?: "2.6.$resolvedVersionCode"
 
 android {
     namespace = "com.dwyanelin.voiceshortcuts"

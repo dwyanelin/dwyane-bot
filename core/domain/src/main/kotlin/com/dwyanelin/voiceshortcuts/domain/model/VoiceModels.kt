@@ -9,6 +9,13 @@ enum class ListeningMode {
     PUSH_TO_TALK
 }
 
+@Serializable
+enum class ThemeMode {
+    SYSTEM,
+    LIGHT,
+    DARK
+}
+
 enum class AssistantStatus {
     IDLE,
     STANDBY_LISTENING,
@@ -140,5 +147,7 @@ data class AppSettings(
     val defaultVideoPackage: String = "",
     val defaultMusicPackage: String = "",
     val notionTodoTarget: String = "",
-    val notionIdeaTarget: String = ""
+    val notionIdeaTarget: String = "",
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val dynamicColorEnabled: Boolean = false
 )
