@@ -146,11 +146,12 @@ fun VerifiedCredentialBanner(
     removeContentDescription: String,
     onRemove: () -> Unit
 ) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
-        color = GoogleBrandColors.GreenContainer,
-        border = BorderStroke(1.dp, GoogleBrandColors.GreenDark.copy(alpha = 0.45f))
+        color = brandColors.greenContainer,
+        border = BorderStroke(1.dp, brandColors.statusGreen.copy(alpha = 0.45f))
     ) {
         Column(
             modifier = Modifier
@@ -164,7 +165,7 @@ fun VerifiedCredentialBanner(
                 Icon(
                     imageVector = Icons.Default.VerifiedUser,
                     contentDescription = "已驗證",
-                    tint = GoogleBrandColors.GreenDark,
+                    tint = brandColors.statusGreen,
                     modifier = Modifier.size(22.dp)
                 )
                 Spacer(modifier = Modifier.width(10.dp))
@@ -176,7 +177,7 @@ fun VerifiedCredentialBanner(
                     Text(
                         text = title,
                         style = MaterialTheme.typography.titleSmall,
-                        color = GoogleBrandColors.OnGreenContainer,
+                        color = brandColors.onGreenContainer,
                         modifier = Modifier.align(Alignment.CenterVertically)
                     )
                     Surface(
@@ -201,7 +202,7 @@ fun VerifiedCredentialBanner(
                     Icon(
                         imageVector = Icons.Default.Close,
                         contentDescription = removeContentDescription,
-                        tint = GoogleBrandColors.OnGreenContainer,
+                        tint = brandColors.onGreenContainer,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -216,7 +217,7 @@ fun VerifiedCredentialBanner(
                     text = maskedValue,
                     style = MaterialTheme.typography.bodySmall,
                     fontFamily = FontFamily.Monospace,
-                    color = GoogleBrandColors.GreenDark,
+                    color = brandColors.statusGreen,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -225,7 +226,7 @@ fun VerifiedCredentialBanner(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.labelSmall,
-                        color = GoogleBrandColors.OnGreenContainer.copy(alpha = 0.82f)
+                        color = brandColors.onGreenContainer.copy(alpha = 0.82f)
                     )
                 }
             }

@@ -1,4 +1,4 @@
-# Voice Shortcuts (語音捷徑) (`v2.5`)
+# Voice Shortcuts (語音捷徑) (`v2.6`)
 
 [![CI Quality Gate](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/ci.yml)
 [![CD Release](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml)
@@ -8,13 +8,13 @@
 
 ---
 
-## `v2.5` Highlights
+## `v2.6` Highlights
 
 - **Dual-Engine Voice Standby**: Works out of the box with Android's free built-in `Google SpeechRecognizer` (with media auto-yield), or upgrades with a personal Gemini API key to a Zero-Interrupt `AudioRecord` + VAD cockpit engine (`gemini-transcribe-1` → `gemini-3.5-transcribe` failover) with context-aware automatic earbud continuity and built-in speaker auto-yield. Unrecognized ambient speech stays silent (`NO_OP`).
 - **Background Notion `2026-03-11` Writer**: Auto-detects Notion Pages vs. Databases from a pasted share URL, prepending unchecked To-Do checkboxes or Idea bullets to the top of Pages (`position.type = "start"`) or inserting Database rows in ~0.5s without leaving the foreground app.
 - **Unified Media Deep-Links, Device Controls & Webhooks**: Auto-detects installed RVX, RVX Music, ReVanced, YouTube, YouTube Music, and Spotify packages for one-step search-and-play routing, alongside labeled alarms, native flashlight/volume/DND controls, and generic HTTP Webhook shortcuts (Home Assistant, IFTTT, Make, n8n).
 - **Deep-Link-First & On-Device Accessibility Automation**: Pairs official deep links (`ig.me/m/`, `shopee.tw/search`, `ubereats.com/search`) with a 100% local Accessibility workflow engine featuring state-aware `GLOBAL_ACTION_BACK` recovery, immediate **draft-only** Instagram DM & LINE messaging (never auto-clicks Send), Shopee top-sales structural DRE sorting, Uber Eats store search (zero checkout automation), and a 5-second privacy-redacted UI snapshot tool.
-- **Pure Google Play Craft**: Dark-mode Material 3 UI with strict Taiwan Traditional Chinese (`zh-TW`) terminology, top-level centered Google Play Flexible In-App Update modals (`UpdatePromptDialog`), and zero `REQUEST_INSTALL_PACKAGES` or custom APK installers.
+- **Pure Google Play & Adaptive Material 3 Craft**: Adaptive Light & Dark Google Material 3 UI (`Follow System` default, optional Android 12+ Material You Dynamic Color, light-mode tuned frameless Golden Fluid Voice Orb) with strict Taiwan Traditional Chinese (`zh-TW`) terminology, top-level centered Google Play Flexible In-App Update modals (`UpdatePromptDialog`), and zero `REQUEST_INSTALL_PACKAGES` or custom APK installers.
 
 ---
 
@@ -26,7 +26,7 @@ Voice Shortcuts (語音捷徑) uses a strict two-module Native Android layout at
 
 ### Canonical Documentation (Four-Layer Single Source of Truth)
 - **[AGENTS.md](./AGENTS.md)** — Engineering rules, canonical module tree & execution boundaries, quality gates, and security SOP.
-- **[ROADMAP.md](./ROADMAP.md)** — Milestone progression (`v1` → `v2.5`) and planned backlog.
+- **[ROADMAP.md](./ROADMAP.md)** — Milestone progression (`v1` → `v2.6`) and planned backlog.
 - **Version Specifications**:
   - **[docs/v1-spec.md](./docs/v1-spec.md)** — Voice command cockpit, dual standby engines, local NLU, chaining, and safety gate.
   - **[docs/v2-spec.md](./docs/v2-spec.md)** — Custom alarm labels, adaptive Notion API writer, RVX routing, device controls, and Webhooks.
@@ -34,6 +34,7 @@ Voice Shortcuts (語音捷徑) uses a strict two-module Native Android layout at
   - **[docs/v2.3-spec.md](./docs/v2.3-spec.md)** — Deep-link-first routing, Shopee DRE structural sort, `GLOBAL_ACTION_BACK` recovery, and draft-only IG/LINE.
   - **[docs/v2.4-spec.md](./docs/v2.4-spec.md)** — Unified YouTube/RVX media deep-links, Notion `2026-03-11` top-prepend, and silent `NO_OP`.
   - **[docs/v2.5-spec.md](./docs/v2.5-spec.md)** — Pure Google Play distribution, centered Flexible update modal, `zh-TW` localization, and context-aware audio routing.
+  - **[docs/v2.6-spec.md](./docs/v2.6-spec.md)** — Adaptive Light & Dark Material 3 theme (`Follow System` / `Light` / `Dark`), optional Material You dynamic color, and light-mode tuned Golden Fluid Voice Orb.
 - **Privacy Policy**: **[docs/privacy-policy.html](./docs/privacy-policy.html)** ([Live GitHub Pages](https://dwyanelin.github.io/voice-shortcuts/privacy-policy.html)).
 
 ---

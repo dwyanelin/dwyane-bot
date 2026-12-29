@@ -1,5 +1,6 @@
 package com.dwyanelin.voiceshortcuts.ui
 
+import android.os.Build
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,13 +34,18 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -63,11 +69,12 @@ import androidx.compose.ui.unit.dp
 import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.CommandHistoryEntry
+import com.dwyanelin.voiceshortcuts.domain.model.ThemeMode
 import com.dwyanelin.voiceshortcuts.service.ApiKeyUiState
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
 import com.dwyanelin.voiceshortcuts.service.UiSnapshotReport
 import com.dwyanelin.voiceshortcuts.ui.theme.ConfirmDestructiveDialog
-import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
+import com.dwyanelin.voiceshortcuts.ui.theme.LocalVoiceShortcutsBrandColors
 import com.dwyanelin.voiceshortcuts.ui.theme.SectionHeader
 import com.dwyanelin.voiceshortcuts.ui.theme.VerifiedCredentialBanner
 import com.dwyanelin.voiceshortcuts.ui.theme.tabular
@@ -78,6 +85,7 @@ import java.util.Locale
 @Composable
 fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, onClearHistory: () -> Unit) {
     val formatter = remember { SimpleDateFormat("MM/dd HH:mm:ss", Locale.TAIWAN) }
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     var showClearConfirm by remember { mutableStateOf(false) }
 
     Column(
@@ -162,7 +170,7 @@ fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, o
                                     color = if (item.succeeded) {
                                         MaterialTheme.colorScheme.tertiary
                                     } else {
-                                        GoogleBrandColors.YellowDark
+                                        brandColors.statusYellow
                                     }
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -315,6 +323,28 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             onTestWebhook = callbacks.onTestWebhook
         )
 
+        SectionHeader(title = "外觀與主題")
+
+        AppearanceSettingsCard(
+            themeMode = settings.themeMode,
+            dynamicColorEnabled = settings.dynamicColorEnabled,
+            supportsDynamicColor = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S,
+            onSelectThemeMode = { mode ->
+                if (mode != settings.themeMode) {
+                    callbacks.onUpdateSettings(
+                        settings.copy(themeMode = mode),
+                        UiDisplayLabels.themeModeAppliedMessage(mode)
+                    )
+                }
+            },
+            onToggleDynamicColor = { enabled ->
+                callbacks.onUpdateSettings(
+                    settings.copy(dynamicColorEnabled = enabled),
+                    if (enabled) "已開啟 Material You 動態色彩" else "已切回 Google 原生色票"
+                )
+            }
+        )
+
         SectionHeader(title = "版本資訊與自動更新")
 
         AppVersionUpdateCard(
@@ -351,6 +381,75 @@ private fun WakeWordsCard(wakeWordsDraft: String, onDraftChange: (String) -> Uni
                 enabled = parsed.isNotEmpty()
             ) {
                 Text("儲存喚醒詞")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun AppearanceSettingsCard(
+    themeMode: ThemeMode,
+    dynamicColorEnabled: Boolean,
+    supportsDynamicColor: Boolean,
+    onSelectThemeMode: (ThemeMode) -> Unit,
+    onToggleDynamicColor: (Boolean) -> Unit
+) {
+    val themeOptions = listOf(ThemeMode.SYSTEM, ThemeMode.LIGHT, ThemeMode.DARK)
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text(text = "主題模式", fontWeight = FontWeight.Bold)
+            Text(
+                text = "預設跟隨系統設定，也可隨時一鍵切換為淺色或深色介面",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                themeOptions.forEachIndexed { index, mode ->
+                    SegmentedButton(
+                        selected = themeMode == mode,
+                        onClick = { onSelectThemeMode(mode) },
+                        shape = SegmentedButtonDefaults.itemShape(index = index, count = themeOptions.size),
+                        label = {
+                            Text(
+                                text = UiDisplayLabels.themeModeLabel(mode),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
+                    )
+                }
+            }
+            if (supportsDynamicColor) {
+                HorizontalDivider(
+                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = "動態色彩（跟隨桌布）", fontWeight = FontWeight.SemiBold)
+                        Text(
+                            text = "套用 Android 桌布 Material You 色系，關閉時使用 Google 原生色票",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Switch(
+                        checked = dynamicColorEnabled,
+                        onCheckedChange = onToggleDynamicColor
+                    )
+                }
             }
         }
     }
@@ -540,6 +639,7 @@ private fun AccessibilitySetupCard(
     callbacks: SettingsCallbacks
 ) {
     val enabledInPrefs = settings.autoAccessibilityEnabled
+    val brandColors = LocalVoiceShortcutsBrandColors.current
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -555,7 +655,7 @@ private fun AccessibilitySetupCard(
                         color = if (serviceActive) {
                             MaterialTheme.colorScheme.tertiary
                         } else {
-                            GoogleBrandColors.YellowDark
+                            brandColors.statusYellow
                         }
                     )
                 }
@@ -573,8 +673,8 @@ private fun AccessibilitySetupCard(
                 Spacer(modifier = Modifier.height(10.dp))
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = GoogleBrandColors.YellowContainer,
-                    border = BorderStroke(1.dp, GoogleBrandColors.YellowDark.copy(alpha = 0.45f))
+                    color = brandColors.yellowContainer,
+                    border = BorderStroke(1.dp, brandColors.statusYellow.copy(alpha = 0.45f))
                 ) {
                     Row(
                         modifier = Modifier
@@ -585,14 +685,14 @@ private fun AccessibilitySetupCard(
                         Icon(
                             imageVector = Icons.Default.WarningAmber,
                             contentDescription = null,
-                            tint = GoogleBrandColors.YellowDark,
+                            tint = brandColors.statusYellow,
                             modifier = Modifier.size(20.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "已開啟偏好設定，但尚未於 Android 系統無障礙設定授權啟用服務。",
                             style = MaterialTheme.typography.bodySmall,
-                            color = GoogleBrandColors.OnYellowContainer
+                            color = brandColors.onYellowContainer
                         )
                     }
                 }

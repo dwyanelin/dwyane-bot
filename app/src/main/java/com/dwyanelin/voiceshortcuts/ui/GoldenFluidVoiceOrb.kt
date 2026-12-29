@@ -56,6 +56,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
+import com.dwyanelin.voiceshortcuts.ui.theme.LocalIsDarkTheme
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.min
@@ -81,7 +82,8 @@ private data class OrbRenderState(
     val coronaReach: Float,
     val redAlert: Float,
     val amberMute: Float,
-    val pressFlash: Float
+    val pressFlash: Float,
+    val lightMode: Float
 )
 
 /**
@@ -98,6 +100,7 @@ fun GoldenFluidVoiceOrb(
     onToggleStandby: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val isDarkTheme = LocalIsDarkTheme.current
     val spec = remember(orbState) { resolveOrbVisualSpec(orbState) }
     val interactionSource = remember { MutableInteractionSource() }
     val isPressed by interactionSource.collectIsPressedAsState()
@@ -106,7 +109,8 @@ fun GoldenFluidVoiceOrb(
     val renderState = rememberAnimatedOrbRenderState(
         spec = spec,
         liveAudioLevel = liveAudioLevel,
-        pressFlashTarget = if (isPressed) 0.55f else tapFlashTrigger
+        pressFlashTarget = if (isPressed) 0.55f else tapFlashTrigger,
+        isLightMode = !isDarkTheme
     )
 
     LaunchedEffect(tapFlashTrigger) {
@@ -171,7 +175,7 @@ fun GoldenFluidVoiceOrb(
                     .background(
                         brush = Brush.radialGradient(
                             colors = listOf(
-                                Color(0xFF1F1202).copy(alpha = 0.28f),
+                                Color(0xFF1F1202).copy(alpha = if (isDarkTheme) 0.28f else 0.34f),
                                 Color.Transparent
                             )
                         ),
@@ -190,7 +194,12 @@ fun GoldenFluidVoiceOrb(
 }
 
 @Composable
-private fun rememberAnimatedOrbRenderState(spec: OrbVisualSpec, liveAudioLevel: Float, pressFlashTarget: Float): OrbRenderState {
+private fun rememberAnimatedOrbRenderState(
+    spec: OrbVisualSpec,
+    liveAudioLevel: Float,
+    pressFlashTarget: Float,
+    isLightMode: Boolean
+): OrbRenderState {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val reduceMotion = remember(context) {
@@ -238,6 +247,11 @@ private fun rememberAnimatedOrbRenderState(spec: OrbVisualSpec, liveAudioLevel: 
         animationSpec = tween(durationMillis = 220),
         label = "orb_flash"
     )
+    val animatedLightMode by animateFloatAsState(
+        targetValue = if (isLightMode) 1f else 0f,
+        animationSpec = tween(durationMillis = 320),
+        label = "orb_light_mode"
+    )
 
     val latestSpeed by rememberUpdatedState(spec.flowSpeed)
     val latestAudio by rememberUpdatedState(animatedAudio)
@@ -268,7 +282,8 @@ private fun rememberAnimatedOrbRenderState(spec: OrbVisualSpec, liveAudioLevel: 
         coronaReach = animatedCorona,
         redAlert = animatedRed,
         amberMute = animatedAmber,
-        pressFlash = animatedFlash
+        pressFlash = animatedFlash,
+        lightMode = animatedLightMode
     )
 }
 
@@ -294,6 +309,7 @@ private fun AgslGoldenFluidOrbLayer(renderState: OrbRenderState, modifier: Modif
         shader.setFloatUniform("iRedAlert", renderState.redAlert)
         shader.setFloatUniform("iAmberMute", renderState.amberMute)
         shader.setFloatUniform("iPressFlash", renderState.pressFlash)
+        shader.setFloatUniform("iLightMode", renderState.lightMode)
 
         drawIntoCanvas { canvas ->
             nativePaint.shader = shader
@@ -337,6 +353,28 @@ private fun CanvasGoldenFluidOrbLayer(renderState: OrbRenderState, modifier: Mod
             renderState = renderState
         )
 
+        val light = renderState.lightMode
+        val auraInnerColor = lerpColor(brightColor, midColor, light * 0.65f)
+        val auraOuterColor = lerpColor(midColor, deepColor, light * 0.42f)
+        val auraAlphaBoost = 1f + light * 0.35f
+
+        // 0. Soft warm ambient shadow on light surfaces for crisp 3D depth without hard borders
+        if (light > 0.01f) {
+            drawCircle(
+                brush = Brush.radialGradient(
+                    colors = listOf(
+                        deepColor.copy(alpha = 0.24f * light * brightness),
+                        midColor.copy(alpha = 0.14f * light * brightness),
+                        Color.Transparent
+                    ),
+                    center = Offset(center.x, center.y + orbRadius * 0.06f),
+                    radius = orbRadius * 1.24f
+                ),
+                radius = orbRadius * 1.24f,
+                center = Offset(center.x, center.y + orbRadius * 0.06f)
+            )
+        }
+
         // 1. Irregular rotating golden outer aura layers (clockwise & counter-clockwise)
         drawIrregularCoronaPath(
             center = center,
@@ -345,8 +383,8 @@ private fun CanvasGoldenFluidOrbLayer(renderState: OrbRenderState, modifier: Mod
             rotationSpeed = 0.55f,
             lobeAmplitude = orbRadius * (0.14f + renderState.audioLevel * 0.08f),
             phaseOffset = 0.0f,
-            innerColor = brightColor.copy(alpha = (0.34f * brightness).coerceIn(0f, 0.55f)),
-            midColor = midColor.copy(alpha = (0.16f * brightness).coerceIn(0f, 0.30f))
+            innerColor = auraInnerColor.copy(alpha = (0.34f * brightness * auraAlphaBoost).coerceIn(0f, 0.68f)),
+            midColor = auraOuterColor.copy(alpha = (0.16f * brightness * auraAlphaBoost).coerceIn(0f, 0.38f))
         )
         drawIrregularCoronaPath(
             center = center,
@@ -355,8 +393,9 @@ private fun CanvasGoldenFluidOrbLayer(renderState: OrbRenderState, modifier: Mod
             rotationSpeed = -0.40f,
             lobeAmplitude = orbRadius * (0.17f + renderState.audioLevel * 0.09f),
             phaseOffset = 2.1f,
-            innerColor = highlightColor.copy(alpha = (0.28f * brightness).coerceIn(0f, 0.45f)),
-            midColor = brightColor.copy(alpha = (0.12f * brightness).coerceIn(0f, 0.24f))
+            innerColor = lerpColor(highlightColor, brightColor, light * 0.72f)
+                .copy(alpha = (0.28f * brightness * auraAlphaBoost).coerceIn(0f, 0.58f)),
+            midColor = auraInnerColor.copy(alpha = (0.12f * brightness * auraAlphaBoost).coerceIn(0f, 0.32f))
         )
 
         // 2. Clipped luminous 3D-feel fluid sphere
@@ -575,6 +614,7 @@ uniform float iCoronaReach;
 uniform float iRedAlert;
 uniform float iAmberMute;
 uniform float iPressFlash;
+uniform float iLightMode;
 
 float hash21(float2 p) {
     p = fract(p * float2(123.34, 456.21));
@@ -661,8 +701,16 @@ half4 main(float2 fragCoord) {
 
     float auraIntensity = (corona1 * (0.62 + 0.34 * auraSilk) + corona2 * (0.48 + 0.38 * (1.0 - auraSilk)) + rimGlow * 0.62)
         * edgeFade * (0.76 + iEnergy * 0.36 + iAudioLevel * 0.46 + iPressFlash * 0.45);
-    float3 auraColor = mix(midCol, brightCol, clamp(corona2 + auraSilk * 0.55, 0.0, 1.0));
-    auraColor = mix(auraColor, hotCol, clamp(rimGlow * 0.85 + iPressFlash * 0.4, 0.0, 1.0));
+    float3 darkAuraColor = mix(midCol, brightCol, clamp(corona2 + auraSilk * 0.55, 0.0, 1.0));
+    darkAuraColor = mix(darkAuraColor, hotCol, clamp(rimGlow * 0.85 + iPressFlash * 0.4, 0.0, 1.0));
+
+    // In Light Mode, deepen outer corona to saturated honey/amber-gold with a soft rim shadow so it reads cleanly on #FFFFFF
+    float3 lightAuraBase = mix(deepCol * 1.45 + midCol * 0.65, midCol * 0.96, clamp(corona2 + auraSilk * 0.50, 0.0, 1.0));
+    lightAuraBase = mix(lightAuraBase, brightCol * 0.92, clamp(rimGlow * 0.55 + iPressFlash * 0.30, 0.0, 1.0));
+    float3 auraColor = mix(darkAuraColor, lightAuraBase, iLightMode);
+    float lightRimShadow = exp(-max(r - sphereRadius, 0.0) * 11.5)
+        * smoothstep(sphereRadius - 0.04, sphereRadius + 0.01, r) * edgeFade;
+    auraIntensity = mix(auraIntensity, auraIntensity * 1.18 + lightRimShadow * 0.26, iLightMode);
 
     // 2. Volumetric luminous sphere with domain-warped flowing silk light & shadow
     float normR = min(r / sphereRadius, 1.0);
@@ -699,8 +747,14 @@ half4 main(float2 fragCoord) {
     // 3. Valid premultiplied alpha composite (sphere over irregular rotating outer golden corona)
     float sphereMask = smoothstep(sphereRadius + 0.016, sphereRadius - 0.016, r);
     float auraAlpha = clamp(auraIntensity * iDimFactor, 0.0, 1.0);
-    float3 auraPremul = clamp(auraColor * min(iDimFactor * 1.15, 1.35), 0.0, 1.0) * auraAlpha;
-    float3 sphereLit = clamp(sphereCol * iDimFactor, 0.0, 1.0);
+    float3 darkAuraPremul = clamp(auraColor * min(iDimFactor * 1.15, 1.35), 0.0, 1.0) * auraAlpha;
+    float3 lightAuraPremul = clamp(auraColor * mix(0.88, 1.02, clamp(iDimFactor, 0.5, 1.2)), 0.0, 1.0) * auraAlpha;
+    float3 auraPremul = mix(darkAuraPremul, lightAuraPremul, iLightMode);
+    float sphereDim = mix(iDimFactor, clamp(iDimFactor * 0.94, 0.55, 1.08), iLightMode);
+    float3 sphereLit = clamp(sphereCol * sphereDim, 0.0, 1.0);
+    // Subtle burnished golden contour around sphere edge in Light Mode for crisp spherical definition on white
+    float lightContour = smoothstep(0.055, 0.0, abs(r - sphereRadius)) * iLightMode * 0.22;
+    sphereLit = mix(sphereLit, deepCol * 1.35 + midCol * 0.35, lightContour);
 
     float3 outRgb = sphereLit * sphereMask + auraPremul * (1.0 - sphereMask * 0.72);
     float outAlpha = clamp(sphereMask + auraAlpha * (1.0 - sphereMask), 0.0, 1.0);
