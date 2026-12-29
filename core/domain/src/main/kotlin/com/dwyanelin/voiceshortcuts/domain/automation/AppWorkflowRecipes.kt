@@ -525,16 +525,27 @@ object AppWorkflowRecipes {
                 description = if (isMusic) "開啟播放器選單" else "開啟影片設定",
                 action = UiStepAction.CLICK_OPTIONAL,
                 viewIdHints = if (isMusic) {
-                    listOf("player_overflow_button", "menu_button", "overflow_button", "action_menu")
+                    listOf("player_overflow_button", "player_menu_button", "overflow_button", "action_menu")
                 } else {
                     listOf("player_overflow_button", "settings_button", "menu_anchor")
                 },
                 descHints = if (isMusic) {
-                    listOf("更多選項", "選單", "設定", "more options", "menu", "settings")
+                    listOf(
+                        "更多選項", "動作選單", "操作選單", "更多動作", "選單", "設定",
+                        "more options", "action menu", "more actions", "menu", "settings"
+                    )
                 } else {
                     listOf("設定", "settings", "更多選項", "more options")
                 },
-                excludeViewIdHints = listOf("mini_player", "pivot_bar", "search"),
+                excludeViewIdHints = listOf(
+                    "mini_player",
+                    "pivot_bar",
+                    "search",
+                    "avatar",
+                    "account",
+                    "toolbar",
+                    "top_bar"
+                ),
                 settleDelayMs = 600L,
                 maxWaitMs = 2_200L,
                 optional = true

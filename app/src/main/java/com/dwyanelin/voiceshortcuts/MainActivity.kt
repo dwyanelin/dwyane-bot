@@ -1,6 +1,9 @@
 package com.dwyanelin.voiceshortcuts
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
@@ -191,6 +194,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     val webhooks by AssistantRuntimeBus.webhooks.collectAsState()
     val contactAliases by AssistantRuntimeBus.contactAliases.collectAsState()
     val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
+    val lastUiSnapshot by AssistantRuntimeBus.lastUiSnapshot.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val focusManager = LocalFocusManager.current
@@ -247,7 +251,8 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
         installedApps = installedApps,
         webhooks = webhooks,
         contactAliases = contactAliases,
-        updateState = updateState
+        updateState = updateState,
+        lastUiSnapshot = lastUiSnapshot
     )
 
     Scaffold(
@@ -539,11 +544,30 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
                 val started = DwyaneAccessibilityService.requestDelayedUiSnapshot()
                 AssistantRuntimeBus.showSnackbar(
                     if (started) {
-                        "請在 5 秒內切到目標 App，系統將自動擷取元件並複製到剪貼簿"
+                        "請在 5 秒內切到目標 App，擷取後會顯示於此卡片並可一鍵複製或分享"
                     } else {
                         "無障礙服務尚未就緒，請先確認已啟用"
                     }
                 )
+            },
+            onCopyUiSnapshot = { snapshotText ->
+                focusManager.clearFocus()
+                val clipboard = activity.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", snapshotText))
+                AssistantRuntimeBus.showSnackbar("已複製完整畫面元件快照（${snapshotText.length} 字）")
+            },
+            onShareUiSnapshot = { snapshotText ->
+                focusManager.clearFocus()
+                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_SUBJECT, "語音捷徑 UI Snapshot")
+                    putExtra(Intent.EXTRA_TEXT, snapshotText)
+                }
+                activity.startActivity(Intent.createChooser(shareIntent, "分享畫面元件快照"))
+            },
+            onClearUiSnapshot = {
+                focusManager.clearFocus()
+                AssistantRuntimeBus.updateLastUiSnapshot(null)
             },
             onOpenAccessibilitySettings = {
                 focusManager.clearFocus()

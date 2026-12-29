@@ -21,6 +21,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Replay
@@ -43,6 +44,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +52,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -60,6 +63,7 @@ import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.CommandHistoryEntry
 import com.dwyanelin.voiceshortcuts.service.ApiKeyUiState
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
+import com.dwyanelin.voiceshortcuts.service.UiSnapshotReport
 import com.dwyanelin.voiceshortcuts.ui.theme.ConfirmDestructiveDialog
 import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
 import com.dwyanelin.voiceshortcuts.ui.theme.SectionHeader
@@ -281,13 +285,10 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
         SectionHeader(title = "無障礙自動化、智慧家庭與安全防護")
 
         AccessibilitySetupCard(
-            enabledInPrefs = settings.autoAccessibilityEnabled,
+            settings = settings,
             serviceActive = uiState.accessibilityActive,
-            onTogglePref = {
-                callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
-            },
-            onOpenSettings = callbacks.onOpenAccessibilitySettings,
-            onCaptureUiSnapshot = callbacks.onCaptureUiSnapshot
+            lastUiSnapshot = uiState.lastUiSnapshot,
+            callbacks = callbacks
         )
 
         SettingToggleCard(
@@ -531,12 +532,12 @@ private fun SettingToggleCard(title: String, subtitle: String, checked: Boolean,
 
 @Composable
 private fun AccessibilitySetupCard(
-    enabledInPrefs: Boolean,
+    settings: AppSettings,
     serviceActive: Boolean,
-    onTogglePref: (Boolean) -> Unit,
-    onOpenSettings: () -> Unit,
-    onCaptureUiSnapshot: () -> Unit
+    lastUiSnapshot: UiSnapshotReport?,
+    callbacks: SettingsCallbacks
 ) {
+    val enabledInPrefs = settings.autoAccessibilityEnabled
     Card(
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
@@ -556,7 +557,15 @@ private fun AccessibilitySetupCard(
                         }
                     )
                 }
-                Switch(checked = enabledInPrefs, onCheckedChange = onTogglePref)
+                Switch(
+                    checked = enabledInPrefs,
+                    onCheckedChange = {
+                        callbacks.onUpdateSettings(
+                            settings.copy(autoAccessibilityEnabled = it),
+                            null
+                        )
+                    }
+                )
             }
             if (enabledInPrefs && !serviceActive) {
                 Spacer(modifier = Modifier.height(10.dp))
@@ -587,16 +596,93 @@ private fun AccessibilitySetupCard(
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+            OutlinedButton(onClick = callbacks.onOpenAccessibilitySettings, modifier = Modifier.fillMaxWidth()) {
                 Text("開啟 Android 無障礙設定頁")
             }
             Spacer(modifier = Modifier.height(6.dp))
             OutlinedButton(
-                onClick = onCaptureUiSnapshot,
+                onClick = callbacks.onCaptureUiSnapshot,
                 enabled = serviceActive,
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Text("5 秒後擷取目前畫面元件（App 改版對齊用）")
+            }
+            if (lastUiSnapshot != null) {
+                Spacer(modifier = Modifier.height(12.dp))
+                UiSnapshotPreviewPanel(
+                    snapshot = lastUiSnapshot,
+                    onCopy = { callbacks.onCopyUiSnapshot(lastUiSnapshot.text) },
+                    onShare = { callbacks.onShareUiSnapshot(lastUiSnapshot.text) },
+                    onClear = callbacks.onClearUiSnapshot
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun UiSnapshotPreviewPanel(snapshot: UiSnapshotReport, onCopy: () -> Unit, onShare: () -> Unit, onClear: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        Column(modifier = Modifier.padding(12.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "最近擷取：${snapshot.nodeCount} 個元件／${snapshot.windowCount} 個視窗（${snapshot.text.length} 字）",
+                    style = MaterialTheme.typography.labelMedium.tabular(),
+                    color = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.weight(1f)
+                )
+                TextButton(onClick = onClear) {
+                    Text("清除")
+                }
+            }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp),
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow
+            ) {
+                SelectionContainer {
+                    Text(
+                        text = snapshot.text,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(rememberScrollState())
+                            .padding(10.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Button(
+                    onClick = onCopy,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("複製完整快照")
+                }
+                OutlinedButton(
+                    onClick = onShare,
+                    modifier = Modifier.weight(1f),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("分享快照")
+                }
             }
         }
     }

@@ -20,9 +20,11 @@ data class UiSnapshotWindow(
 )
 
 data class UiSnapshotReport(
+    val packageName: String,
     val text: String,
     val nodeCount: Int,
-    val windowCount: Int
+    val windowCount: Int,
+    val capturedAtEpochMs: Long = 0L
 )
 
 /**
@@ -33,7 +35,8 @@ object UiSnapshotFormatter {
 
     private const val MAX_REDACT_LEN = 24
     private const val REDACT_PREFIX_LEN = 12
-    private const val DEFAULT_MAX_LINES = 180
+    private const val DEFAULT_MAX_LINES = 120
+    private val controlCharRegex = Regex("""[\u0000-\u001F\u007F]+""")
 
     private val interactiveWidgetClasses = setOf(
         "SeekBar",
@@ -58,47 +61,53 @@ object UiSnapshotFormatter {
     fun format(packageName: String, windows: List<UiSnapshotWindow>, maxLines: Int = DEFAULT_MAX_LINES): UiSnapshotReport {
         if (windows.isEmpty()) {
             return UiSnapshotReport(
+                packageName = packageName,
                 text = "無法讀取目前畫面元件（pkg=$packageName，windows=0）",
                 nodeCount = 0,
                 windowCount = 0
             )
         }
 
-        val lines = mutableListOf("=== 語音捷徑 UI Snapshot ($packageName) ===")
+        val bodyLines = mutableListOf<String>()
         var totalCaptured = 0
         var truncated = false
+        val bodyLimit = (maxLines - 1).coerceAtLeast(1)
 
         for ((index, window) in windows.withIndex()) {
-            if (lines.size >= maxLines) {
+            if (bodyLines.size >= bodyLimit) {
                 truncated = true
                 break
             }
             val selectedNodes = selectWindowNodes(window.nodes)
             if (windows.size > 1) {
-                lines.add(
+                bodyLines.add(
                     "--- Window #${index + 1} (active=${window.active}, layer=${window.layer}, " +
                         "nodes=${selectedNodes.size}/${window.nodes.size}) ---"
                 )
             }
             for (node in selectedNodes) {
-                if (lines.size >= maxLines) {
+                if (bodyLines.size >= bodyLimit) {
                     truncated = true
                     break
                 }
-                lines.add(formatNodeLine(node))
+                bodyLines.add(formatNodeLine(node))
                 totalCaptured++
             }
         }
 
         if (totalCaptured == 0) {
             val totalRaw = windows.sumOf { it.nodes.size }
-            lines.add("(未擷取到可讀取元件；windows=${windows.size}, rawNodes=$totalRaw)")
+            bodyLines.add("(未擷取到可讀取元件；windows=${windows.size}, rawNodes=$totalRaw)")
         } else if (truncated) {
-            lines.add("... (已達上限 $maxLines 行)")
+            bodyLines.add("... (已達上限 $maxLines 行)")
         }
 
+        val header = "=== 語音捷徑 UI Snapshot ($packageName | $totalCaptured nodes / ${windows.size} win) ==="
+        val allLines = listOf(header) + bodyLines
+
         return UiSnapshotReport(
-            text = lines.joinToString("\n"),
+            packageName = packageName,
+            text = allLines.joinToString("\n"),
             nodeCount = totalCaptured,
             windowCount = windows.size
         )
@@ -135,14 +144,18 @@ object UiSnapshotFormatter {
             if (node.selected) append("S")
             if (!node.visibleToUser) append("H")
         }
-        val safeText = redactIfPrivate(node.text.trim())
-        val safeDesc = redactIfPrivate(node.contentDescription.trim())
+        val safeId = sanitizeControlChars(node.viewId)
+        val safeText = redactIfPrivate(node.text)
+        val safeDesc = redactIfPrivate(node.contentDescription)
         val classSuffix = if (shortClass in notableClassLabels) " | cls=$shortClass" else ""
-        return "[$flags] id=${node.viewId} | txt=$safeText | desc=$safeDesc$classSuffix"
+        return "[$flags] id=$safeId | txt=$safeText | desc=$safeDesc$classSuffix"
     }
 
+    private fun sanitizeControlChars(raw: String): String = raw.replace(controlCharRegex, " ").trim()
+
     internal fun redactIfPrivate(raw: String): String {
-        if (raw.length <= MAX_REDACT_LEN) return raw.replace("\n", " ")
-        return "${raw.take(REDACT_PREFIX_LEN)}…(len=${raw.length})"
+        val clean = sanitizeControlChars(raw)
+        if (clean.length <= MAX_REDACT_LEN) return clean
+        return "${clean.take(REDACT_PREFIX_LEN)}…(len=${clean.length})"
     }
 }

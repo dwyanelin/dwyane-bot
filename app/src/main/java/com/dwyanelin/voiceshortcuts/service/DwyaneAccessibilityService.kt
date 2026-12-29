@@ -78,28 +78,35 @@ class DwyaneAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed({
             val (pkg, snapshotWindows) = collectSnapshotWindows()
             val report = UiSnapshotFormatter.format(pkg, snapshotWindows)
+                .copy(capturedAtEpochMs = System.currentTimeMillis())
+            AssistantRuntimeBus.updateLastUiSnapshot(report)
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-            clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", report.text))
+            runCatching {
+                clipboard?.setPrimaryClip(ClipData.newPlainText("語音捷徑 UI Snapshot", report.text))
+            }
             val feedback = if (report.nodeCount > 0) {
-                "已擷取 $pkg 畫面元件（${report.nodeCount} 個元件／${report.windowCount} 個視窗）並複製到剪貼簿！"
+                "已擷取 $pkg 畫面元件（${report.nodeCount} 個元件／${report.windowCount} 個視窗），回設定頁可檢視／複製／分享"
             } else {
-                "已嘗試擷取 $pkg，但未讀到可存取元件（已複製診斷資訊至剪貼簿）"
+                "已嘗試擷取 $pkg，但未讀到可存取元件（可於設定頁檢視診斷資訊）"
             }
             AssistantRuntimeBus.showSnackbar(feedback)
-            AssistantRuntimeBus.speakIfEnabled("已複製目前畫面元件結構")
+            AssistantRuntimeBus.speakIfEnabled("已擷取目前畫面元件結構")
         }, delayMs)
     }
 
     private fun collectSnapshotWindows(): Pair<String, List<UiSnapshotWindow>> {
         val selfPkg = applicationContext.packageName
-        val appWindows = windows.orEmpty()
-            .filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+        val candidateWindows = windows.orEmpty()
+            .filter {
+                it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD &&
+                    it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+            }
             .sortedWith(
                 compareByDescending<AccessibilityWindowInfo> { it.isActive }
                     .thenByDescending { it.layer }
             )
 
-        val extracted = appWindows.mapNotNull { window ->
+        val extracted = candidateWindows.mapNotNull { window ->
             val root = window.root
             val pkg = root?.packageName?.toString().orEmpty()
             if (root != null && pkg.isNotBlank()) {
@@ -130,7 +137,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
             )
         }
 
-        val targetPkg = extracted.firstOrNull { it.second.packageName != selfPkg }?.second?.packageName
+        val targetPkg = extracted.firstOrNull {
+            it.second.packageName != selfPkg && it.second.packageName != "com.android.systemui"
+        }?.second?.packageName
             ?: extracted.firstOrNull()?.second?.packageName
             ?: lastObservedForegroundPackage
             ?: "unknown"
@@ -140,6 +149,37 @@ class DwyaneAccessibilityService : AccessibilityService() {
             .filter { it.packageName == targetPkg }
             .ifEmpty { extracted.map { it.second }.filter { it.packageName != selfPkg } }
         return targetPkg to matchingWindows
+    }
+
+    private fun collectWorkflowRoots(targetPackage: String): List<AccessibilityNodeInfo> {
+        val result = mutableListOf<AccessibilityNodeInfo>()
+        val seenWindowIds = HashSet<Int>()
+
+        val sortedWindows = windows.orEmpty()
+            .filter {
+                it.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD &&
+                    it.type != AccessibilityWindowInfo.TYPE_ACCESSIBILITY_OVERLAY
+            }
+            .sortedWith(
+                compareByDescending<AccessibilityWindowInfo> { it.isActive }
+                    .thenByDescending { it.layer }
+            )
+
+        for (window in sortedWindows) {
+            val root = window.root ?: continue
+            if (root.packageName?.toString() == targetPackage && seenWindowIds.add(window.id)) {
+                result.add(root)
+            }
+        }
+
+        val activeRoot = rootInActiveWindow
+        if (activeRoot != null &&
+            activeRoot.packageName?.toString() == targetPackage &&
+            seenWindowIds.add(activeRoot.windowId)
+        ) {
+            result.add(0, activeRoot)
+        }
+        return result
     }
 
     private fun startWorkflow(workflow: MultiStepUiWorkflow) {
@@ -183,21 +223,24 @@ class DwyaneAccessibilityService : AccessibilityService() {
             return
         }
 
-        val root = rootInActiveWindow ?: run {
-            if (BuildConfig.DEBUG) Log.d(TAG, "tick step=${step.stepId} rootInActiveWindow=null")
-            return
-        }
-        if (root.packageName?.toString() != workflow.targetPackage) {
+        val roots = collectWorkflowRoots(workflow.targetPackage)
+        if (roots.isEmpty()) {
             if (BuildConfig.DEBUG) {
-                Log.d(TAG, "tick step=${step.stepId} rootPkg=${root.packageName} != ${workflow.targetPackage}")
+                Log.d(
+                    TAG,
+                    "tick step=${step.stepId} no matching window roots for ${workflow.targetPackage} " +
+                        "(activePkg=${rootInActiveWindow?.packageName})"
+                )
             }
-            relaunchTargetIfExitedByBack(workflow, now)
+            if (rootInActiveWindow != null) {
+                relaunchTargetIfExitedByBack(workflow, now)
+            }
             return
         }
 
-        if (trySkipToReadyNextStep(root, workflow, step, now)) return
+        if (trySkipToReadyNextStep(roots, workflow, step, now)) return
 
-        val stepSucceeded = executeStep(root, step)
+        val stepSucceeded = roots.any { candidateRoot -> executeStep(candidateRoot, step) }
         if (BuildConfig.DEBUG) {
             Log.d(TAG, "tick step=${step.stepId} action=${step.action} succeeded=$stepSucceeded")
         }
@@ -240,7 +283,7 @@ class DwyaneAccessibilityService : AccessibilityService() {
     }
 
     private fun trySkipToReadyNextStep(
-        root: AccessibilityNodeInfo,
+        roots: List<AccessibilityNodeInfo>,
         workflow: MultiStepUiWorkflow,
         currentStep: UiStepRule,
         now: Long
@@ -250,7 +293,9 @@ class DwyaneAccessibilityService : AccessibilityService() {
         if (!isClickStep) return false
 
         val speedStepIndex = workflow.steps.indexOfFirst { it.action == UiStepAction.SELECT_PLAYBACK_SPEED }
-        if (speedStepIndex > currentStepIndex && PlaybackSpeedNodeHelper.isSpeedSelectorDialogVisible(root)) {
+        if (speedStepIndex > currentStepIndex &&
+            roots.any { PlaybackSpeedNodeHelper.isSpeedSelectorDialogVisible(it) }
+        ) {
             currentStepIndex = speedStepIndex
             backRecoveryCount = 0
             stepStartedAtMs = now
@@ -259,7 +304,7 @@ class DwyaneAccessibilityService : AccessibilityService() {
             return true
         }
 
-        val readyAheadIndex = findReadyOptionalChainStep(root, workflow, currentStep)
+        val readyAheadIndex = findReadyOptionalChainStep(roots, workflow, currentStep)
         if (readyAheadIndex != null) {
             val targetStep = workflow.steps[readyAheadIndex]
             currentStepIndex = readyAheadIndex
@@ -274,10 +319,10 @@ class DwyaneAccessibilityService : AccessibilityService() {
 
         val nextReady = when {
             nextStep.action == UiStepAction.INPUT_TEXT ->
-                AccessibilityNodeMatcher.findStrictEditableNode(root, nextStep) != null
+                roots.any { AccessibilityNodeMatcher.findStrictEditableNode(it, nextStep) != null }
             currentStep.action == UiStepAction.CLICK_OPTIONAL &&
                 nextStep.action == UiStepAction.CLICK_NODE ->
-                AccessibilityNodeMatcher.findMatchingNode(root, nextStep) != null
+                roots.any { AccessibilityNodeMatcher.findMatchingNode(it, nextStep) != null }
             else -> false
         }
         if (!nextReady) return false
@@ -290,7 +335,11 @@ class DwyaneAccessibilityService : AccessibilityService() {
         return true
     }
 
-    private fun findReadyOptionalChainStep(root: AccessibilityNodeInfo, workflow: MultiStepUiWorkflow, currentStep: UiStepRule): Int? {
+    private fun findReadyOptionalChainStep(
+        roots: List<AccessibilityNodeInfo>,
+        workflow: MultiStepUiWorkflow,
+        currentStep: UiStepRule
+    ): Int? {
         if (currentStep.action != UiStepAction.CLICK_OPTIONAL) return null
         val isPreControlStep = currentStep.stepId == "speed_expand_mini_player" ||
             currentStep.stepId == "speed_reveal_video_controls"
@@ -301,7 +350,7 @@ class DwyaneAccessibilityService : AccessibilityService() {
             val isDirectOrMenuStep = candidate.stepId == "speed_tap_rvx_direct_button" ||
                 candidate.stepId == "speed_tap_player_settings" ||
                 candidate.stepId == "speed_tap_menu_row"
-            if (isDirectOrMenuStep && AccessibilityNodeMatcher.findMatchingNode(root, candidate) != null) {
+            if (isDirectOrMenuStep && roots.any { AccessibilityNodeMatcher.findMatchingNode(it, candidate) != null }) {
                 return idx
             }
         }

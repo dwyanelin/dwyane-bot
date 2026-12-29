@@ -199,6 +199,10 @@ class PlaybackSpeedIntentParserTest {
         )
         assertEquals(5, musicWorkflow.steps.size)
         assertEquals(UiStepAction.SELECT_PLAYBACK_SPEED, musicWorkflow.steps.last().action)
+        val musicMenuStep = musicWorkflow.steps.first { it.stepId == "speed_tap_player_settings" }
+        assertFalse("menu_button" in musicMenuStep.viewIdHints)
+        assertTrue("avatar" in musicMenuStep.excludeViewIdHints)
+        assertTrue("toolbar" in musicMenuStep.excludeViewIdHints)
 
         val compound = CompoundCommandPlanner.plan(
             rawTranscript = "觀看周杰倫並調成 1.5 倍速",

@@ -109,6 +109,9 @@ object AssistantRuntimeBus {
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
 
+    private val _lastUiSnapshot = MutableStateFlow<UiSnapshotReport?>(null)
+    val lastUiSnapshot: StateFlow<UiSnapshotReport?> = _lastUiSnapshot.asStateFlow()
+
     fun initialize(context: Context) {
         if (::appContext.isInitialized) return
         appContext = context.applicationContext
@@ -150,6 +153,10 @@ object AssistantRuntimeBus {
 
     fun showSnackbar(message: String) {
         _snackbarMessage.value = message
+    }
+
+    fun updateLastUiSnapshot(report: UiSnapshotReport?) {
+        _lastUiSnapshot.value = report
     }
 
     fun updateStatusBanner(message: String) {

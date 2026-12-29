@@ -6,6 +6,7 @@ import com.dwyanelin.voiceshortcuts.domain.model.InstalledAppInfo
 import com.dwyanelin.voiceshortcuts.domain.model.WebhookShortcut
 import com.dwyanelin.voiceshortcuts.service.ApiKeyUiState
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
+import com.dwyanelin.voiceshortcuts.service.UiSnapshotReport
 
 data class SettingsUiState(
     val settings: AppSettings,
@@ -15,7 +16,8 @@ data class SettingsUiState(
     val installedApps: List<InstalledAppInfo>,
     val webhooks: List<WebhookShortcut>,
     val contactAliases: List<ContactAlias>,
-    val updateState: AppUpdateUiState
+    val updateState: AppUpdateUiState,
+    val lastUiSnapshot: UiSnapshotReport? = null
 )
 
 data class SettingsCallbacks(
@@ -28,6 +30,9 @@ data class SettingsCallbacks(
     val onTestWebhook: (WebhookShortcut) -> Unit,
     val onSaveContactAliases: (List<ContactAlias>) -> Unit,
     val onCaptureUiSnapshot: () -> Unit,
+    val onCopyUiSnapshot: (String) -> Unit,
+    val onShareUiSnapshot: (String) -> Unit,
+    val onClearUiSnapshot: () -> Unit,
     val onOpenAccessibilitySettings: () -> Unit,
     val onOpenSecuritySettings: () -> Unit,
     val onCheckOrInstallUpdate: () -> Unit
