@@ -160,6 +160,94 @@ class PlaybackSpeedIntentParserTest {
     }
 
     @Test
+    fun `picks real next step from visible speed options across RVX Music and YouTube grids`() {
+        val rvxMusicOptions = listOf(0.25, 0.5, 0.75, 1.0, 1.2, 1.5, 1.75, 2.0)
+        assertEquals(
+            1.2,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_FASTER,
+                rvxMusicOptions,
+                currentSpeed = 1.0
+            )!!,
+            0.001
+        )
+        assertEquals(
+            1.5,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_FASTER,
+                rvxMusicOptions,
+                currentSpeed = 1.2
+            )!!,
+            0.001
+        )
+        assertEquals(
+            1.0,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_SLOWER,
+                rvxMusicOptions,
+                currentSpeed = 1.2
+            )!!,
+            0.001
+        )
+        assertEquals(
+            0.75,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_SLOWER,
+                rvxMusicOptions,
+                currentSpeed = null
+            )!!,
+            0.001
+        )
+        assertEquals(
+            2.0,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_FASTER,
+                rvxMusicOptions,
+                currentSpeed = 2.0
+            )!!,
+            0.001
+        )
+        assertEquals(
+            0.25,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_SLOWER,
+                rvxMusicOptions,
+                currentSpeed = 0.25
+            )!!,
+            0.001
+        )
+        assertNull(
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                "set:1.25",
+                rvxMusicOptions,
+                currentSpeed = 1.0,
+                allowNearestFallback = false
+            )
+        )
+        assertEquals(
+            1.2,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                "set:1.25",
+                rvxMusicOptions,
+                currentSpeed = 1.0,
+                allowNearestFallback = true
+            )!!,
+            0.001
+        )
+        assertEquals(
+            1.25,
+            PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+                PlaybackSpeedIntentParser.SPEC_FASTER,
+                listOf(0.5, 0.75, 1.0, 1.25, 1.5, 2.0),
+                currentSpeed = 1.0
+            )!!,
+            0.001
+        )
+        assertNull(PlaybackSpeedIntentParser.pickTargetSpeedFromOptions("faster", emptyList(), 1.0))
+        assertNull(PlaybackSpeedIntentParser.pickTargetSpeedFromOptions("unknown", rvxMusicOptions, 1.0))
+    }
+
+    @Test
     fun `extracts and matches speed labels safely without substring collisions`() {
         assertEquals(1.0, PlaybackSpeedIntentParser.extractSpeedFromNodeText("正常")!!, 0.001)
         assertEquals(1.0, PlaybackSpeedIntentParser.extractSpeedFromNodeText("Normal")!!, 0.001)

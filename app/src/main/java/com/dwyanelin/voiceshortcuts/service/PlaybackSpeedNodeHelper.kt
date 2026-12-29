@@ -1,6 +1,7 @@
 package com.dwyanelin.voiceshortcuts.service
 
 import android.accessibilityservice.AccessibilityService
+import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
@@ -56,26 +57,64 @@ object PlaybackSpeedNodeHelper {
         service: AccessibilityService,
         root: AccessibilityNodeInfo?,
         speedSpec: String,
-        rememberedCurrentSpeed: Double?
+        rememberedCurrentSpeed: Double?,
+        allowNearestFallback: Boolean = false
     ): Double? {
         if (root == null || !isSpeedSelectorDialogVisible(root)) return null
 
         val candidates = collectSpeedOptionCandidates(root)
-        val detectedCurrent = candidates.firstOrNull { it.isSelected }?.speed ?: rememberedCurrentSpeed
-        val targetSpeed = resolveTargetSpeed(speedSpec, detectedCurrent) ?: return null
+        val detectedCurrent = candidates.firstOrNull { it.isSelected }?.speed
+            ?: detectUniqueCheckmarkRowSpeed(candidates)
+            ?: rememberedCurrentSpeed
+        val availableSpeeds = candidates.map { it.speed }
 
-        val exactNode = candidates.firstOrNull { candidate ->
-            PlaybackSpeedIntentParser.matchesTargetSpeedLabel(candidate.label, targetSpeed)
-        }?.node
-        if (exactNode != null && AccessibilityNodeMatcher.clickNodeOrAncestor(service, exactNode)) {
-            return targetSpeed
+        val targetFromOptions = PlaybackSpeedIntentParser.pickTargetSpeedFromOptions(
+            speedSpec = speedSpec,
+            availableSpeeds = availableSpeeds,
+            currentSpeed = detectedCurrent,
+            allowNearestFallback = allowNearestFallback
+        )
+        if (targetFromOptions != null) {
+            val matchedNode = candidates.firstOrNull { candidate ->
+                abs(candidate.speed - targetFromOptions) < 0.015
+            }?.node
+            if (matchedNode != null && AccessibilityNodeMatcher.clickNodeOrAncestor(service, matchedNode)) {
+                return targetFromOptions
+            }
         }
 
+        val fallbackTarget = resolveTargetSpeed(speedSpec, detectedCurrent) ?: return null
         val seekBar = findSpeedSeekBar(root)
-        if (seekBar != null && applySpeedViaSeekBar(seekBar, targetSpeed)) {
-            return targetSpeed
+        if (seekBar != null && applySpeedViaSeekBar(seekBar, fallbackTarget)) {
+            return fallbackTarget
         }
         return null
+    }
+
+    /**
+     * YouTube / RVX speed bottom sheets often render the active checkmark as a plain visible
+     * `ImageView` without `isSelected`/`isChecked`/`viewId`/`contentDescription`. When exactly one
+     * candidate row contains a visible `ImageView`, it reliably identifies the active speed.
+     */
+    private fun detectUniqueCheckmarkRowSpeed(candidates: List<SpeedOptionCandidate>): Double? {
+        val rect = Rect()
+        val rowsWithVisibleIcon = candidates.filter { candidate ->
+            hasVisibleImageSibling(candidate.node.parent, rect)
+        }
+        return rowsWithVisibleIcon.singleOrNull()?.speed
+    }
+
+    private fun hasVisibleImageSibling(container: AccessibilityNodeInfo?, rect: Rect): Boolean {
+        if (container == null) return false
+        return (0 until container.childCount)
+            .mapNotNull { container.getChild(it) }
+            .any { child ->
+                if (!child.isVisibleToUser) return@any false
+                val cls = child.className?.toString().orEmpty()
+                if (!cls.contains("ImageView") && !cls.contains("ImageButton")) return@any false
+                child.getBoundsInScreen(rect)
+                rect.width() > 0 && rect.height() > 0
+            }
     }
 
     private fun resolveTargetSpeed(speedSpec: String, currentSpeed: Double?): Double? = when {

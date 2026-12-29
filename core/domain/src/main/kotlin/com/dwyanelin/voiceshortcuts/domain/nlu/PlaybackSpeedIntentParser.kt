@@ -159,6 +159,41 @@ object PlaybackSpeedIntentParser {
         return (rawNext * 20.0).roundToInt() / 20.0
     }
 
+    /**
+     * Picks the best target speed from the concrete options currently displayed in the player's
+     * speed dialog (e.g. RVX Music's `[0.25, 0.5, 0.75, 1.0, 1.2, 1.5, 1.75, 2.0]` or YouTube's
+     * `[0.25, ..., 1.0, 1.25, ...]`), so relative commands ("快一點"/"慢一點") step cleanly
+     * without assuming a fixed `+/-0.25` grid.
+     */
+    fun pickTargetSpeedFromOptions(
+        speedSpec: String,
+        availableSpeeds: List<Double>,
+        currentSpeed: Double?,
+        allowNearestFallback: Boolean = false
+    ): Double? {
+        val sorted = availableSpeeds.distinct().sorted()
+        if (sorted.isEmpty()) return null
+        val base = currentSpeed ?: 1.0
+
+        return when {
+            speedSpec == SPEC_FASTER ->
+                sorted.firstOrNull { it > base + SPEED_EPSILON } ?: sorted.last()
+            speedSpec == SPEC_SLOWER ->
+                sorted.lastOrNull { it < base - SPEED_EPSILON } ?: sorted.first()
+            speedSpec.startsWith(SPEC_SET_PREFIX) -> {
+                val target = speedSpec.removePrefix(SPEC_SET_PREFIX).toDoubleOrNull() ?: return null
+                sorted.firstOrNull { abs(it - target) < SPEED_EPSILON }
+                    ?: if (allowNearestFallback) {
+                        sorted.minByOrNull { abs(it - target) }
+                            ?.takeIf { abs(it - target) <= 0.15 }
+                    } else {
+                        null
+                    }
+            }
+            else -> null
+        }
+    }
+
     fun extractSpeedFromNodeText(text: String): Double? {
         val trimmed = text.trim()
         if (trimmed.isEmpty()) return null
@@ -189,10 +224,15 @@ object PlaybackSpeedIntentParser {
         return abs(parsed - targetSpeed) < SPEED_EPSILON
     }
 
-    private fun isNormalSpeedLabel(lower: String): Boolean =
-        lower == "正常" || lower == "normal" || lower.contains("正常（1") || lower.contains("正常 (1")
+    private fun isNormalSpeedLabel(lower: String): Boolean = lower == "正常" ||
+        lower == "標準" ||
+        lower == "原速" ||
+        lower == "normal" ||
+        lower.contains("正常（1") ||
+        lower.contains("正常 (1")
 
-    private fun isExactNormalOptionLabel(lower: String): Boolean = lower in setOf("正常", "normal", "正常（預設）", "normal (default)")
+    private fun isExactNormalOptionLabel(lower: String): Boolean =
+        lower in setOf("正常", "標準", "原速", "預設", "normal", "正常（預設）", "normal (default)")
 
     /**
      * Resolves which YouTube/RVX app to control using Foreground-First + Smart Background Wakeup:

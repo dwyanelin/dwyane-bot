@@ -429,6 +429,47 @@ object AccessibilityNodeMatcher {
     }
 
     /**
+     * Checks whether a player overflow modal / bottom sheet has actually finished rendering on screen
+     * so menu scrolling doesn't fire prematurely on the background player before the sheet appears.
+     */
+    fun isOverflowMenuReadyForScroll(root: AccessibilityNodeInfo?): Boolean {
+        if (root == null) return false
+        val idMarkers = listOf("touch_outside", "design_bottom_sheet", "bottom_sheet", "sheet_container")
+        val textMarkers = listOf(
+            "開始播放合輯",
+            "加入待播清單",
+            "儲存到媒體庫",
+            "關閉待播清單",
+            "睡眠計時器",
+            "畫質",
+            "字幕",
+            "start radio",
+            "add to queue",
+            "sleep timer",
+            "quality",
+            "captions"
+        )
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (isOverflowMenuNode(node, idMarkers, textMarkers)) return true
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return false
+    }
+
+    private fun isOverflowMenuNode(node: AccessibilityNodeInfo, idMarkers: List<String>, textMarkers: List<String>): Boolean {
+        if (!node.isVisibleToUser) return false
+        val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+        if (idMarkers.any { viewId.contains(it) }) return true
+        val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
+        return text.isNotEmpty() && textMarkers.any { text.contains(it) }
+    }
+
+    /**
      * Scrolls a visible popup menu / bottom sheet / dialog list forward to reveal off-screen items
      * such as "播放速度" below the fold in RVX Music's 3-dot overflow menu.
      */

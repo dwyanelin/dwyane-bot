@@ -405,6 +405,12 @@ class DwyaneAccessibilityService : AccessibilityService() {
         if (!allowMenuScroll && !allowSpeedListScroll) return false
         if (stepScrollAttempts >= MAX_MENU_SCROLL_ATTEMPTS) return false
         if (now - stepStartedAtMs < 350L || now - lastScrollAtMs < 550L) return false
+        if (allowMenuScroll &&
+            roots.none { AccessibilityNodeMatcher.isOverflowMenuReadyForScroll(it) } &&
+            now - stepStartedAtMs < 1_300L
+        ) {
+            return false
+        }
 
         val scrolled = roots.any { root -> AccessibilityNodeMatcher.scrollMenuForward(this, root) }
         if (!scrolled) return false
@@ -498,11 +504,13 @@ class DwyaneAccessibilityService : AccessibilityService() {
             }
             UiStepAction.SELECT_PLAYBACK_SPEED -> {
                 val speedSpec = step.textPayload ?: return false
+                val allowNearest = stepScrollAttempts > 0 || (System.currentTimeMillis() - stepStartedAtMs >= 900L)
                 val applied = PlaybackSpeedNodeHelper.selectPlaybackSpeed(
                     service = this,
                     root = root,
                     speedSpec = speedSpec,
-                    rememberedCurrentSpeed = workflowRememberedSpeed
+                    rememberedCurrentSpeed = workflowRememberedSpeed,
+                    allowNearestFallback = allowNearest
                 ) ?: return false
                 lastAppliedSpeedLabel = PlaybackSpeedIntentParser.formatSpeedLabel(applied)
                 true
