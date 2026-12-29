@@ -58,7 +58,7 @@ private val GoogleMaterial3DarkColors = darkColorScheme(
     surfaceContainerLowest = Color(0xFF0E0E0F)
 )
 
-private val DwyaneTypography = Typography(
+private val VoiceShortcutsTypography = Typography(
     titleLarge = TextStyle(
         fontSize = 21.sp,
         lineHeight = 28.sp,
@@ -115,7 +115,7 @@ private val DwyaneTypography = Typography(
     )
 )
 
-private val DwyaneShapes = Shapes(
+private val VoiceShortcutsShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
@@ -129,7 +129,7 @@ private val DwyaneShapes = Shapes(
 fun TextStyle.tabular(): TextStyle = copy(fontFeatureSettings = "tnum")
 
 @Composable
-fun DwyaneBotTheme(dynamicColor: Boolean = false, content: @Composable () -> Unit) {
+fun VoiceShortcutsTheme(dynamicColor: Boolean = false, content: @Composable () -> Unit) {
     val colorScheme = if (dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
         dynamicDarkColorScheme(LocalContext.current)
     } else {
@@ -138,8 +138,8 @@ fun DwyaneBotTheme(dynamicColor: Boolean = false, content: @Composable () -> Uni
 
     MaterialTheme(
         colorScheme = colorScheme,
-        typography = DwyaneTypography,
-        shapes = DwyaneShapes,
+        typography = VoiceShortcutsTypography,
+        shapes = VoiceShortcutsShapes,
         content = content
     )
 }

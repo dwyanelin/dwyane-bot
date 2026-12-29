@@ -9,7 +9,7 @@
 
 ## 1. Vision & Strategic Rationale
 
-Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover generic phone actions well. **v2.0.0** differentiates Dwyane Bot by integrating directly with the Product Owner's **private data stores, custom third-party media apps, and extensible home automation hooks** with zero friction and sub-second execution.
+Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover generic phone actions well. **v2.0.0** differentiates Voice Shortcuts by integrating directly with the Product Owner's **private data stores, custom third-party media apps, and extensible home automation hooks** with zero friction and sub-second execution.
 
 ---
 
@@ -18,7 +18,7 @@ Mainstream built-in assistants (Google Gemini, Samsung Routines) already cover g
 ### F1. Custom Alarm Reminder Labels (`SET_ALARM`)
 - **NLU Extraction**: `LocalIntentParser.parseAlarmIntent()` extracts trailing reminder descriptions after cues (`提醒我`, `叫我`, `備註`, `標籤是/為`) into `ParsedCommand.query`.
   - Example: `「定個下午5點的鬧鐘提醒我要去蝦皮店到店」` → `hour = 17`, `minute = 0`, `query = "要去蝦皮店到店"`, `spokenReply = "好的，已設定 17:00 的鬧鐘：要去蝦皮店到店"`.
-- **Dispatch**: `IntentDispatcher.dispatchAlarm()` passes `command.query` (falling back to `"Dwyane 語音鬧鐘"`) into `AlarmClock.EXTRA_MESSAGE`.
+- **Dispatch**: `IntentDispatcher.dispatchAlarm()` passes `command.query` (falling back to `"語音捷徑鬧鐘"`) into `AlarmClock.EXTRA_MESSAGE`.
 - **AC**: Saying `「定個下午5點的鬧鐘提醒我要去蝦皮店到店」` creates a `17:00` system alarm labeled `要去蝦皮店到店`.
 
 ### F2. Notion Official REST API Dual-Target Auto-Adaptive Writer (`NOTION_WRITE`)

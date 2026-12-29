@@ -13,10 +13,10 @@ import com.dwyanelin.voiceshortcuts.domain.automation.UiStepRule
 
 /**
  * Node matching, ancestor-aware clicking, IME submission, and privacy-redacted UI snapshot
- * helpers for DwyaneAccessibilityService.
+ * helpers for UiAutomationAccessibilityService.
  */
 object AccessibilityNodeMatcher {
-    private const val TAG = "DwyaneA11y"
+    private const val TAG = "UiAutomationA11y"
 
     fun findMatchingNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
         if (root == null) return null

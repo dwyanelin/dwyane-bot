@@ -19,15 +19,7 @@ object WakeWordDetector {
         "嘿小助手",
         "呼叫小助手",
         "小助手",
-        "嘿小幫手",
-        "嘿 dwyane",
-        "嘿dwyane",
-        "hey dwyane",
-        "heydwyane",
-        "嘿 dwayne",
-        "hey dwayne",
-        "黑 dwyane",
-        "嘿德韋恩"
+        "嘿小幫手"
     )
 
     fun evaluate(transcript: String, mode: ListeningMode, customWakePhrases: List<String> = emptyList()): WakeDetectionResult {

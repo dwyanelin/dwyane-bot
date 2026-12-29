@@ -1,4 +1,4 @@
 <resources>
-    <string name="app_name">Dwyane Bot Debug</string>
-    <string name="accessibility_service_label">Dwyane Bot Debug 自動操作輔助</string>
+    <string name="app_name">語音捷徑 Debug</string>
+    <string name="accessibility_service_label">語音捷徑 Debug 自動操作輔助</string>
 </resources>

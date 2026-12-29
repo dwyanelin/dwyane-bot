@@ -8,7 +8,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.dp
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
-import com.dwyanelin.voiceshortcuts.ui.theme.DwyaneLogoMark
+import com.dwyanelin.voiceshortcuts.ui.theme.VoiceShortcutsLogoMark
 
 @Composable
 fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCompleteUpdate: () -> Unit, onDismiss: () -> Unit) {
@@ -17,7 +17,7 @@ fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCom
             AlertDialog(
                 onDismissRequest = onDismiss,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                icon = { DwyaneLogoMark(size = 32.dp) },
+                icon = { VoiceShortcutsLogoMark(size = 32.dp) },
                 title = {
                     Text(
                         text = "新版本已下載完成",
@@ -49,7 +49,7 @@ fun UpdatePromptDialog(state: AppUpdateUiState, onStartUpdate: () -> Unit, onCom
             AlertDialog(
                 onDismissRequest = onDismiss,
                 containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                icon = { DwyaneLogoMark(size = 32.dp) },
+                icon = { VoiceShortcutsLogoMark(size = 32.dp) },
                 title = {
                     Text(
                         text = "發現新版本（$versionLabel）",

@@ -79,7 +79,7 @@ import com.dwyanelin.voiceshortcuts.domain.model.CommandHistoryEntry
 import com.dwyanelin.voiceshortcuts.domain.model.VoiceMacro
 import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
 import com.dwyanelin.voiceshortcuts.service.AssistantRuntimeBus
-import com.dwyanelin.voiceshortcuts.service.DwyaneAccessibilityService
+import com.dwyanelin.voiceshortcuts.service.UiAutomationAccessibilityService
 import com.dwyanelin.voiceshortcuts.service.VoiceStandbyService
 import com.dwyanelin.voiceshortcuts.ui.CockpitOrbState
 import com.dwyanelin.voiceshortcuts.ui.CommandCenterTab
@@ -91,9 +91,9 @@ import com.dwyanelin.voiceshortcuts.ui.SettingsCallbacks
 import com.dwyanelin.voiceshortcuts.ui.SettingsUiState
 import com.dwyanelin.voiceshortcuts.ui.UiDisplayLabels
 import com.dwyanelin.voiceshortcuts.ui.UpdatePromptDialog
-import com.dwyanelin.voiceshortcuts.ui.theme.DwyaneBotTheme
-import com.dwyanelin.voiceshortcuts.ui.theme.DwyaneLogoMark
 import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
+import com.dwyanelin.voiceshortcuts.ui.theme.VoiceShortcutsLogoMark
+import com.dwyanelin.voiceshortcuts.ui.theme.VoiceShortcutsTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -114,8 +114,8 @@ class MainActivity : ComponentActivity() {
 
         val shouldInstantListen = isVoiceAssistLaunch(intent)
         setContent {
-            DwyaneBotTheme {
-                DwyaneBotAppRoot(
+            VoiceShortcutsTheme {
+                VoiceShortcutsAppRoot(
                     activity = this,
                     autoTriggerSingleShot = shouldInstantListen
                 )
@@ -173,7 +173,7 @@ class MainActivity : ComponentActivity() {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Boolean) {
+private fun VoiceShortcutsAppRoot(activity: MainActivity, autoTriggerSingleShot: Boolean) {
     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
     val status by AssistantRuntimeBus.status.collectAsState()
     val isStandbyActive by AssistantRuntimeBus.isStandbyActive.collectAsState()
@@ -261,10 +261,10 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                 detectTapGestures(onTap = { focusManager.clearFocus() })
             },
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = { DwyaneTopAppBar(orbState = orbState, scrollBehavior = scrollBehavior) },
+        topBar = { VoiceShortcutsTopAppBar(orbState = orbState, scrollBehavior = scrollBehavior) },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
-            DwyaneBottomNavBar(
+            VoiceShortcutsBottomNavBar(
                 selectedTab = selectedTab,
                 onSelectTab = { selectedTab = it }
             )
@@ -275,7 +275,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            DwyaneTabContent(
+            VoiceShortcutsTabContent(
                 selectedTab = selectedTab,
                 activity = activity,
                 commandCenterState = commandCenterState,
@@ -332,7 +332,7 @@ private fun requestMicPermissionOrStart(
 }
 
 @Composable
-private fun DwyaneTabContent(
+private fun VoiceShortcutsTabContent(
     selectedTab: Int,
     activity: MainActivity,
     commandCenterState: CommandCenterUiState,
@@ -395,7 +395,7 @@ private fun DwyaneTabContent(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun DwyaneTopAppBar(orbState: CockpitOrbState, scrollBehavior: TopAppBarScrollBehavior) {
+private fun VoiceShortcutsTopAppBar(orbState: CockpitOrbState, scrollBehavior: TopAppBarScrollBehavior) {
     TopAppBar(
         scrollBehavior = scrollBehavior,
         colors = TopAppBarDefaults.topAppBarColors(
@@ -404,7 +404,7 @@ private fun DwyaneTopAppBar(orbState: CockpitOrbState, scrollBehavior: TopAppBar
         ),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                DwyaneLogoMark(size = 26.dp)
+                VoiceShortcutsLogoMark(size = 26.dp)
                 Spacer(modifier = Modifier.width(10.dp))
                 Text(
                     text = "語音捷徑",
@@ -540,7 +540,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
             },
             onCaptureUiSnapshot = {
                 focusManager.clearFocus()
-                val started = DwyaneAccessibilityService.requestDelayedUiSnapshot()
+                val started = UiAutomationAccessibilityService.requestDelayedUiSnapshot()
                 AssistantRuntimeBus.showSnackbar(
                     if (started) {
                         "請在 5 秒內切到目標 App，擷取後會顯示於此卡片並可一鍵複製或分享"
@@ -587,7 +587,7 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
 }
 
 @Composable
-private fun DwyaneBottomNavBar(selectedTab: Int, onSelectTab: (Int) -> Unit) {
+private fun VoiceShortcutsBottomNavBar(selectedTab: Int, onSelectTab: (Int) -> Unit) {
     NavigationBar(
         containerColor = MaterialTheme.colorScheme.surfaceContainer,
         tonalElevation = 0.dp

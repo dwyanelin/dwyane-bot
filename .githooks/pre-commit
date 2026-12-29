@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Pre-commit secret & Android quality guard for Dwyane Bot.
+# Pre-commit secret & Android quality guard for Voice Shortcuts.
 # Enable once per clone via: git config core.hooksPath .githooks
 
 if [ -z "${JAVA_HOME:-}" ] && [ -d "$HOME/.local/jdk/temurin-17/Contents/Home" ]; then

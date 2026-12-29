@@ -21,7 +21,7 @@ class PreferencesRepository(context: Context) {
     }
 
     private val standardPrefs: SharedPreferences =
-        appContext.getSharedPreferences("dwyane_bot_prefs", Context.MODE_PRIVATE)
+        appContext.getSharedPreferences("voice_shortcuts_prefs", Context.MODE_PRIVATE)
 
     @Suppress("DEPRECATION")
     private val securePrefs: SharedPreferences by lazy {
@@ -31,13 +31,13 @@ class PreferencesRepository(context: Context) {
                 .build()
             EncryptedSharedPreferences.create(
                 appContext,
-                "dwyane_bot_secure_prefs",
+                "voice_shortcuts_secure_prefs",
                 masterKey,
                 EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
                 EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
             )
         }.getOrElse {
-            appContext.getSharedPreferences("dwyane_bot_secure_fallback", Context.MODE_PRIVATE)
+            appContext.getSharedPreferences("voice_shortcuts_secure_fallback", Context.MODE_PRIVATE)
         }
     }
 

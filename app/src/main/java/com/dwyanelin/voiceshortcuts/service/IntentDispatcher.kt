@@ -132,9 +132,9 @@ class IntentDispatcher(context: Context) {
         if (!AssistantRuntimeBus.isAccessibilityServiceEnabled()) {
             return false
         }
-        val foregroundPkg = DwyaneAccessibilityService.currentForegroundPackage()
+        val foregroundPkg = UiAutomationAccessibilityService.currentForegroundPackage()
         if (foregroundPkg == pkg) {
-            return DwyaneAccessibilityService.triggerQueuedWorkflowIfForeground(pkg)
+            return UiAutomationAccessibilityService.triggerQueuedWorkflowIfForeground(pkg)
         }
         return launchPackageByName(pkg)
     }
