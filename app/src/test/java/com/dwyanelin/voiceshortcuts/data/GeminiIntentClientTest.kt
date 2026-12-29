@@ -1,7 +1,9 @@
 package com.dwyanelin.voiceshortcuts.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class GeminiIntentClientTest {
@@ -49,9 +51,32 @@ class GeminiIntentClientTest {
             GeminiIntentClient.resolveAudioModelPair("gemini-3.5-transcribe")
         )
         assertEquals(
-            listOf("gemini-4-hydrogen", "gemini-3.5-transcribe"),
+            listOf("gemini-helium", "gemini-3.5-transcribe"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-helium")
+        )
+        assertEquals(
+            listOf("gemini-helium", "gemini-3.5-transcribe"),
             GeminiIntentClient.resolveAudioModelPair("gemini-4-hydrogen")
         )
+    }
+
+    @Test
+    fun `migrates legacy hydrogen selection to gemini-helium and validates unknown models`() {
+        assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-4-hydrogen"))
+        assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-helium"))
+        assertEquals(
+            GeminiIntentClient.PRIMARY_AUDIO_MODEL,
+            GeminiIntentClient.normalizeSelectedModel("unknown-model")
+        )
+    }
+
+    @Test
+    fun `sets minimal thinking level for gemini-helium audio transcription requests`() {
+        val heliumPayload = GeminiIntentClient.buildAudioTranscribeJson("AQID", "gemini-helium")
+        assertTrue(heliumPayload.contains("\"thinkingConfig\":{\"thinkingLevel\":\"minimal\"}"))
+
+        val transcribePayload = GeminiIntentClient.buildAudioTranscribeJson("AQID", "gemini-transcribe-1")
+        assertFalse(transcribePayload.contains("thinkingConfig"))
     }
 
     @Test
