@@ -6,6 +6,7 @@ import android.speech.tts.TextToSpeech
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.IntentSenderRequest
 import com.dwyanelin.voiceshortcuts.data.AppUpdateStateTransitions
+import com.dwyanelin.voiceshortcuts.data.DeletedHistoryItem
 import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.data.InstalledAppsProvider
 import com.dwyanelin.voiceshortcuts.data.NotionClient
@@ -30,6 +31,7 @@ import com.dwyanelin.voiceshortcuts.domain.nlu.PlannedCommandStep
 import com.dwyanelin.voiceshortcuts.domain.nlu.SafetyGatePolicy
 import java.util.Locale
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -40,6 +42,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class SnackbarPrompt(
+    val id: Long,
+    val message: String,
+    val actionLabel: String? = null,
+    val onAction: (() -> Unit)? = null
+)
 
 object AssistantRuntimeBus {
 
@@ -111,8 +120,9 @@ object AssistantRuntimeBus {
     private val _contactAliases = MutableStateFlow<List<ContactAlias>>(emptyList())
     val contactAliases: StateFlow<List<ContactAlias>> = _contactAliases.asStateFlow()
 
-    private val _snackbarMessage = MutableStateFlow<String?>(null)
-    val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
+    private val snackbarIdGenerator = AtomicLong(0L)
+    private val _snackbarPrompt = MutableStateFlow<SnackbarPrompt?>(null)
+    val snackbarPrompt: StateFlow<SnackbarPrompt?> = _snackbarPrompt.asStateFlow()
 
     private val _lastUiSnapshot = MutableStateFlow<UiSnapshotReport?>(null)
     val lastUiSnapshot: StateFlow<UiSnapshotReport?> = _lastUiSnapshot.asStateFlow()
@@ -152,12 +162,19 @@ object AssistantRuntimeBus {
         }
     }
 
-    fun consumeSnackbarMessage() {
-        _snackbarMessage.value = null
+    fun consumeSnackbarPrompt(promptId: Long) {
+        if (_snackbarPrompt.value?.id == promptId) {
+            _snackbarPrompt.value = null
+        }
     }
 
-    fun showSnackbar(message: String) {
-        _snackbarMessage.value = message
+    fun showSnackbar(message: String, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+        _snackbarPrompt.value = SnackbarPrompt(
+            id = snackbarIdGenerator.incrementAndGet(),
+            message = message,
+            actionLabel = actionLabel,
+            onAction = onAction
+        )
     }
 
     fun updateLastUiSnapshot(report: UiSnapshotReport?) {
@@ -218,7 +235,7 @@ object AssistantRuntimeBus {
                     isValidating = false,
                     errorMessage = null
                 )
-                _snackbarMessage.value = result.message
+                showSnackbar(result.message)
                 onApplied()
             } else {
                 _apiKeyState.value = _apiKeyState.value.copy(
@@ -232,7 +249,7 @@ object AssistantRuntimeBus {
     fun removeAppliedApiKey(onRemoved: () -> Unit) {
         preferencesRepository.setGeminiApiKey("")
         _apiKeyState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
-        _snackbarMessage.value = "已移除 API 金鑰並取消套用，恢復免費本機引擎"
+        showSnackbar("已移除 API 金鑰並取消套用，恢復免費本機引擎")
         onRemoved()
     }
 
@@ -261,7 +278,7 @@ object AssistantRuntimeBus {
                     isValidating = false,
                     errorMessage = null
                 )
-                _snackbarMessage.value = result.message
+                showSnackbar(result.message)
             } else {
                 _notionTokenState.value = _notionTokenState.value.copy(
                     isValidating = false,
@@ -274,7 +291,7 @@ object AssistantRuntimeBus {
     fun removeAppliedNotionToken() {
         preferencesRepository.setNotionToken("")
         _notionTokenState.value = ApiKeyUiState(isApplied = false, maskedKey = "")
-        _snackbarMessage.value = "已移除 Notion Token 並取消直寫綁定"
+        showSnackbar("已移除 Notion Token 並取消直寫綁定")
     }
 
     fun saveWebhooks(updated: List<WebhookShortcut>) {
@@ -285,7 +302,7 @@ object AssistantRuntimeBus {
     fun testWebhook(shortcut: WebhookShortcut) {
         scope.launch {
             val res = WebhookClient.fireWebhook(shortcut, shortcut.triggerPhrase)
-            _snackbarMessage.value = res.message
+            showSnackbar(res.message)
         }
     }
 
@@ -369,6 +386,17 @@ object AssistantRuntimeBus {
     fun saveMacros(updated: List<VoiceMacro>) {
         _macros.value = updated
         preferencesRepository.saveMacros(updated)
+    }
+
+    fun deleteHistoryEntry(entryId: String): DeletedHistoryItem? {
+        val deleted = preferencesRepository.deleteHistoryEntry(entryId) ?: return null
+        _history.value = preferencesRepository.loadHistory()
+        return deleted
+    }
+
+    fun restoreHistoryEntry(deleted: DeletedHistoryItem) {
+        preferencesRepository.restoreHistoryEntry(deleted)
+        _history.value = preferencesRepository.loadHistory()
     }
 
     fun clearHistory() {

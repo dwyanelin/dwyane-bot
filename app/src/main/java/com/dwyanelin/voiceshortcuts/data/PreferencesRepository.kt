@@ -78,10 +78,32 @@ class PreferencesRepository(context: Context) {
     }
 
     fun appendHistory(entry: CommandHistoryEntry) {
-        val updated = (listOf(entry) + loadHistory()).take(60)
-        standardPrefs.edit()
-            .putString(KEY_HISTORY, json.encodeToString(updated))
-            .apply()
+        val updated = (listOf(entry) + loadHistory()).take(HistoryListOperations.MAX_HISTORY_ENTRIES)
+        saveHistory(updated)
+    }
+
+    fun saveHistory(entries: List<CommandHistoryEntry>) {
+        val capped = entries.take(HistoryListOperations.MAX_HISTORY_ENTRIES)
+        if (capped.isEmpty()) {
+            standardPrefs.edit().remove(KEY_HISTORY).apply()
+        } else {
+            standardPrefs.edit()
+                .putString(KEY_HISTORY, json.encodeToString(capped))
+                .apply()
+        }
+    }
+
+    fun deleteHistoryEntry(entryId: String): DeletedHistoryItem? {
+        val (remaining, deleted) = HistoryListOperations.removeEntry(loadHistory(), entryId)
+        if (deleted != null) {
+            saveHistory(remaining)
+        }
+        return deleted
+    }
+
+    fun restoreHistoryEntry(deleted: DeletedHistoryItem) {
+        val restored = HistoryListOperations.restoreEntry(loadHistory(), deleted)
+        saveHistory(restored)
     }
 
     fun clearHistory() {

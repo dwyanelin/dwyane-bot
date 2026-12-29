@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
@@ -60,6 +61,7 @@ fun NotionIntegrationCard(
     settings: AppSettings,
     onApplyToken: (String) -> Unit,
     onRemoveToken: () -> Unit,
+    onOpenExternalUrl: (String) -> Unit,
     onSaveTargets: (todoUrl: String, ideaUrl: String) -> Unit
 ) {
     var tokenDraft by remember { mutableStateOf("") }
@@ -112,7 +114,10 @@ fun NotionIntegrationCard(
                         errorMessage = notionTokenState.errorMessage,
                         onDraftChange = { tokenDraft = it },
                         onToggleVisibility = { tokenVisible = !tokenVisible },
-                        onApply = { onApplyToken(tokenDraft) }
+                        onApply = { onApplyToken(tokenDraft) },
+                        onOpenGetTokenPage = {
+                            onOpenExternalUrl(ExternalBrowserLauncher.NOTION_INTEGRATIONS_URL)
+                        }
                     )
                 }
             }
@@ -166,9 +171,24 @@ private fun NotionTokenInputForm(
     errorMessage: String?,
     onDraftChange: (String) -> Unit,
     onToggleVisibility: () -> Unit,
-    onApply: () -> Unit
+    onApply: () -> Unit,
+    onOpenGetTokenPage: () -> Unit
 ) {
     Column {
+        OutlinedButton(
+            onClick = onOpenGetTokenPage,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = null,
+                modifier = Modifier.size(18.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text("前往 Notion 建立 Integration Token")
+        }
+        Spacer(modifier = Modifier.height(10.dp))
         OutlinedTextField(
             value = draft,
             onValueChange = onDraftChange,

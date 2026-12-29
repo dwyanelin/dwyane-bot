@@ -50,6 +50,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -87,6 +88,7 @@ import com.dwyanelin.voiceshortcuts.service.VoiceStandbyService
 import com.dwyanelin.voiceshortcuts.ui.CockpitOrbState
 import com.dwyanelin.voiceshortcuts.ui.CommandCenterTab
 import com.dwyanelin.voiceshortcuts.ui.CommandCenterUiState
+import com.dwyanelin.voiceshortcuts.ui.ExternalBrowserLauncher
 import com.dwyanelin.voiceshortcuts.ui.HistoryTab
 import com.dwyanelin.voiceshortcuts.ui.MacrosAndAppsTab
 import com.dwyanelin.voiceshortcuts.ui.SettingsAndGuideTab
@@ -217,7 +219,7 @@ private fun VoiceShortcutsAppRoot(activity: MainActivity, autoTriggerSingleShot:
     val notionTokenState by AssistantRuntimeBus.notionTokenState.collectAsState()
     val webhooks by AssistantRuntimeBus.webhooks.collectAsState()
     val contactAliases by AssistantRuntimeBus.contactAliases.collectAsState()
-    val snackbarMessage by AssistantRuntimeBus.snackbarMessage.collectAsState()
+    val snackbarPrompt by AssistantRuntimeBus.snackbarPrompt.collectAsState()
     val lastUiSnapshot by AssistantRuntimeBus.lastUiSnapshot.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
@@ -232,10 +234,18 @@ private fun VoiceShortcutsAppRoot(activity: MainActivity, autoTriggerSingleShot:
         hasPendingConfirmation = pendingConfirmation != null
     )
 
-    LaunchedEffect(snackbarMessage) {
-        val msg = snackbarMessage ?: return@LaunchedEffect
-        snackbarHostState.showSnackbar(message = msg, duration = SnackbarDuration.Short)
-        AssistantRuntimeBus.consumeSnackbarMessage()
+    LaunchedEffect(snackbarPrompt?.id) {
+        val prompt = snackbarPrompt ?: return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val result = snackbarHostState.showSnackbar(
+            message = prompt.message,
+            actionLabel = prompt.actionLabel,
+            duration = SnackbarDuration.Short
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            prompt.onAction?.invoke()
+        }
+        AssistantRuntimeBus.consumeSnackbarPrompt(prompt.id)
     }
 
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -405,6 +415,18 @@ private fun VoiceShortcutsTabContent(
             onReplay = {
                 onSelectTab(0)
                 AssistantRuntimeBus.handleCommandTranscript(it)
+            },
+            onDeleteEntry = { entry ->
+                val deleted = AssistantRuntimeBus.deleteHistoryEntry(entry.id)
+                if (deleted != null) {
+                    AssistantRuntimeBus.showSnackbar(
+                        message = "已刪除這筆執行紀錄",
+                        actionLabel = "復原",
+                        onAction = {
+                            AssistantRuntimeBus.restoreHistoryEntry(deleted)
+                        }
+                    )
+                }
             },
             onClearHistory = {
                 AssistantRuntimeBus.clearHistory()
@@ -608,6 +630,13 @@ private fun SettingsTabHost(activity: MainActivity, isStandbyActive: Boolean, ui
             onOpenSecuritySettings = {
                 focusManager.clearFocus()
                 activity.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+            },
+            onOpenExternalUrl = { url ->
+                focusManager.clearFocus()
+                val outcome = ExternalBrowserLauncher.openUrlInChromeOrBrowser(activity, url)
+                if (outcome == ExternalBrowserLauncher.LaunchOutcome.NO_BROWSER_FOUND) {
+                    AssistantRuntimeBus.showSnackbar("找不到外部瀏覽器，請先安裝 Chrome")
+                }
             },
             onCheckOrInstallUpdate = {
                 focusManager.clearFocus()
