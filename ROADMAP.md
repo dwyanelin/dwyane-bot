@@ -1,6 +1,6 @@
 # Roadmap
 
-High-level version plan for **Dwyane Bot**. Every milestone uses a standardized status (`Completed`, `In Progress`, or `Planned`) aligned identically with its corresponding specification header under `docs/v*-spec.md`.
+High-level version plan for **Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; `com.dwyanelin.dwyanebot`)*. Every milestone uses a standardized status (`Completed`, `In Progress`, or `Planned`) aligned identically with its corresponding specification header under `docs/v*-spec.md`.
 
 ## v1 (v1.0.0 – v1.5.3) — Voice Command Cockpit & Dual-Engine Foundation (Completed)
 - **Spec**: [docs/v1-spec.md](docs/v1-spec.md)
@@ -58,6 +58,7 @@ High-level version plan for **Dwyane Bot**. Every milestone uses a standardized 
   - Added context-aware automatic audio output routing (`ZeroInterruptRoutingPolicy` + `MediaAudioRouteMonitor`) so the Zero-Interrupt engine stays continuously active on Bluetooth/wired headsets and car audio while automatically yielding during phone built-in speaker playback (zero manual toggles, no API quota burn) and muting VAD during own TTS replies.
   - Added voice playback speed control (`PlaybackSpeedIntentParser` + `PlaybackSpeedNodeHelper`) for the YouTube / RVX Video and YouTube Music / RVX Music families with absolute & smart relative `±0.25x` commands, foreground-first + smart background wakeup routing, and dual-path Accessibility automation.
   - Removed Gemini cloud text-NLU fallback so command parsing is strictly 100% deterministic local NLU (3ms, zero hallucinated actions on ambient speech, Gemini API key dedicated solely to Zero-Interrupt audio transcription) and added systemic single-entry `zh-TW` transcript normalization (`AndroidTranscriptNormalizer` using Android 10+ native ICU `Hans-Hant` + `TranscriptNormalizer` Taiwan orthographic fixes).
+  - Rebranded user-facing app display name from `Dwyane Bot` to `語音捷徑` (`Voice Shortcuts (語音捷徑)` in English docs & GitHub Releases), renamed bottom navigation tab 2 to `自訂捷徑`, and updated default wake phrases to `嘿語音捷徑` / `呼叫語音捷徑` (keeping `com.dwyanelin.dwyanebot` and legacy wake aliases intact).
 
 ## v2.6+ / v3 — Future Backlog (Planned)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).

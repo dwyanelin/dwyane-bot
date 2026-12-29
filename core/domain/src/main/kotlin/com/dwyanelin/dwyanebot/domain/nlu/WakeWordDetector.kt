@@ -11,6 +11,15 @@ data class WakeDetectionResult(
 object WakeWordDetector {
 
     private val defaultPhoneticAliases = listOf(
+        "嘿語音捷徑",
+        "嘿 語音捷徑",
+        "黑語音捷徑",
+        "呼叫語音捷徑",
+        "語音捷徑",
+        "嘿小助手",
+        "呼叫小助手",
+        "小助手",
+        "嘿小幫手",
         "嘿 dwyane",
         "嘿dwyane",
         "hey dwyane",
@@ -18,11 +27,7 @@ object WakeWordDetector {
         "嘿 dwayne",
         "hey dwayne",
         "黑 dwyane",
-        "嘿德韋恩",
-        "嘿小助手",
-        "呼叫小助手",
-        "小助手",
-        "嘿小幫手"
+        "嘿德韋恩"
     )
 
     fun evaluate(transcript: String, mode: ListeningMode, customWakePhrases: List<String> = emptyList()): WakeDetectionResult {

@@ -43,7 +43,7 @@ class IntentDispatcher(context: Context) {
         val seconds = command.durationSeconds ?: 60
         val intent = Intent(AlarmClock.ACTION_SET_TIMER).apply {
             putExtra(AlarmClock.EXTRA_LENGTH, seconds)
-            putExtra(AlarmClock.EXTRA_MESSAGE, command.query ?: "Dwyane 語音計時")
+            putExtra(AlarmClock.EXTRA_MESSAGE, command.query ?: "語音捷徑計時")
             putExtra(AlarmClock.EXTRA_SKIP_UI, true)
         }
         return startSafely(intent) || dispatchWebSearch("timer $seconds seconds")
@@ -52,7 +52,7 @@ class IntentDispatcher(context: Context) {
     private fun dispatchAlarm(command: ParsedCommand): Boolean {
         val hour = command.hour ?: 7
         val minute = command.minute ?: 0
-        val label = command.query?.takeIf { it.isNotBlank() } ?: "Dwyane 語音鬧鐘"
+        val label = command.query?.takeIf { it.isNotBlank() } ?: "語音捷徑鬧鐘"
         val intent = Intent(AlarmClock.ACTION_SET_ALARM).apply {
             putExtra(AlarmClock.EXTRA_HOUR, hour)
             putExtra(AlarmClock.EXTRA_MINUTES, minute)

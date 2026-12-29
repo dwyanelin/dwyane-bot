@@ -1,6 +1,6 @@
 # AGENTS.md — Engineering Guidelines, Co-Founder Rules & SOP
 
-This file is the authoritative engineering and collaboration rulebook for **Dwyane Bot**. Every contributor and AI agent MUST follow these rules without exception.
+This file is the authoritative engineering and collaboration rulebook for **Voice Shortcuts (語音捷徑)** *(package `com.dwyanelin.dwyanebot`, repo `dwyanelin/dwyane-bot`)*. Every contributor and AI agent MUST follow these rules without exception.
 
 ## 1. Role, Collaboration & Language Policy
 

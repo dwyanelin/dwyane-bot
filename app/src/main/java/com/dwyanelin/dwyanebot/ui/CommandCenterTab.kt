@@ -321,7 +321,7 @@ private fun VoiceOrbSection(
         CockpitOrbState.SINGLE_SHOT -> "正在聆聽單次語音指令…"
         CockpitOrbState.YIELDING -> "影音外放自動避讓中 · 戴耳機或停播即自動恢復"
         CockpitOrbState.STANDBY -> if (listeningMode == ListeningMode.WAKE_WORD) {
-            "隨時待命中 · 說「嘿 Dwyane」喚醒"
+            "隨時待命中 · 說「嘿語音捷徑」喚醒"
         } else {
             "免喚醒詞連續聆聽中 · 直接開口即執行"
         }
@@ -518,7 +518,7 @@ private fun TranscriptFeedbackCard(orbState: CockpitOrbState, liveTranscript: St
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = liveTranscript.ifBlank { "等待語音輸入…（例如：「嘿 Dwyane，導航去台北 101」）" },
+                text = liveTranscript.ifBlank { "等待語音輸入…（例如：「嘿語音捷徑，導航去台北 101」）" },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (liveTranscript.isBlank()) {
                     MaterialTheme.colorScheme.onSurfaceVariant

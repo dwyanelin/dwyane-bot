@@ -292,7 +292,7 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
 
         SettingToggleCard(
             title = "語音播報回饋（TTS）",
-            subtitle = "不看螢幕也能聽見 Dwyane 回報執行進度",
+            subtitle = "不看螢幕也能聽見語音捷徑回報執行進度",
             checked = settings.ttsEnabled,
             onCheckedChange = { callbacks.onUpdateSettings(settings.copy(ttsEnabled = it), null) }
         )

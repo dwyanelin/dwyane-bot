@@ -46,7 +46,7 @@ object UiDisplayLabels {
         val baseLabel = when (baseKey) {
             "LOCAL_NLU" -> "本機解析"
             "GEMINI_AI" -> "Gemini AI"
-            "MACRO" -> "語音捷徑"
+            "MACRO" -> "自訂捷徑"
             "WEBHOOK" -> "Webhook 捷徑"
             else -> return sourceEngine
         }
