@@ -427,7 +427,7 @@ object AssistantRuntimeBus {
         return enabledServices.contains(appContext.packageName)
     }
 
-    fun handleCommandTranscript(commandText: String) {
+    fun handleCommandTranscript(commandText: String, speechModel: String? = null) {
         val normalizedCommand = AndroidTranscriptNormalizer.normalize(commandText)
         if (normalizedCommand.isBlank()) return
         val lower = normalizedCommand.lowercase()
@@ -453,11 +453,11 @@ object AssistantRuntimeBus {
             )
 
             if (plannedSteps.size > 1) {
-                executeCompoundSteps(normalizedCommand, plannedSteps, startMs)
+                executeCompoundSteps(normalizedCommand, plannedSteps, startMs, speechModel)
                 return@launch
             }
 
-            val finalCommand = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
+            val parsedCommand = plannedSteps.firstOrNull()?.command ?: LocalIntentParser.parse(
                 rawTranscript = normalizedCommand,
                 macros = _macros.value,
                 installedApps = _installedApps.value,
@@ -466,6 +466,7 @@ object AssistantRuntimeBus {
                 webhooks = _webhooks.value,
                 contactAliases = _contactAliases.value
             )
+            val finalCommand = parsedCommand.copy(speechModel = speechModel)
 
             if (finalCommand.actionType == CommandActionType.NO_OP) {
                 _status.value = if (_isStandbyActive.value) {
@@ -491,14 +492,14 @@ object AssistantRuntimeBus {
         }
     }
 
-    private suspend fun executeCompoundSteps(rawTranscript: String, steps: List<PlannedCommandStep>, startMs: Long) {
+    private suspend fun executeCompoundSteps(rawTranscript: String, steps: List<PlannedCommandStep>, startMs: Long, speechModel: String?) {
         _status.value = AssistantStatus.EXECUTING
         val summary = steps.joinToString(" ➔ ") { it.command.spokenReply }
         speakIfEnabled("收到，將依序為你執行 ${steps.size} 個任務")
 
         var allOk = true
         for (step in steps) {
-            val cmd = resolveRuntimeTarget(step.command)
+            val cmd = resolveRuntimeTarget(step.command).copy(speechModel = speechModel)
             _lastParsedCommand.value = cmd
             rememberMediaPackageIfApplicable(cmd)
             prepareAccessibilityAutomation(cmd)
@@ -527,7 +528,8 @@ object AssistantRuntimeBus {
             actionType = steps.last().command.actionType,
             sourceEngine = "${steps.first().command.sourceEngine}_MULTI",
             latencyMs = elapsedMs,
-            succeeded = allOk
+            succeeded = allOk,
+            speechModel = speechModel
         )
         preferencesRepository.appendHistory(entry)
         _history.value = preferencesRepository.loadHistory()
@@ -612,7 +614,8 @@ object AssistantRuntimeBus {
                 actionType = resolvedCommand.actionType,
                 sourceEngine = resolvedCommand.sourceEngine,
                 latencyMs = latencyMs,
-                succeeded = ok
+                succeeded = ok,
+                speechModel = resolvedCommand.speechModel
             )
             preferencesRepository.appendHistory(entry)
             _history.value = preferencesRepository.loadHistory()

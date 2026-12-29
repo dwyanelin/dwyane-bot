@@ -346,6 +346,7 @@ private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun TranscriptFeedbackCard(
     orbState: CockpitOrbState,
@@ -388,11 +389,15 @@ private fun TranscriptFeedbackCard(
             if (lastParsed != null) {
                 Spacer(modifier = Modifier.height(12.dp))
                 val actionLabel = UiDisplayLabels.actionLabel(lastParsed.actionType)
+                val speechModelLabel = UiDisplayLabels.speechModelLabel(lastParsed.speechModel)
                 val sourceBadge = UiDisplayLabels.commandSourceBadge(
                     sourceEngine = lastParsed.sourceEngine,
                     actionType = lastParsed.actionType
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
                         color = MaterialTheme.colorScheme.secondaryContainer
@@ -404,15 +409,28 @@ private fun TranscriptFeedbackCard(
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                    if (sourceBadge != null) {
+                    if (speechModelLabel != null) {
                         Surface(
                             shape = RoundedCornerShape(8.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerHigh
                         ) {
                             Text(
-                                text = sourceBadge,
+                                text = speechModelLabel,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                    if (sourceBadge != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.tertiaryContainer
+                        ) {
+                            Text(
+                                text = sourceBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onTertiaryContainer,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                             )
                         }

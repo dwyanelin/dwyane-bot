@@ -78,6 +78,7 @@ data class ParsedCommand(
     val confidence: Double = 0.9,
     val riskLevel: SafetyRiskLevel = SafetyRiskLevel.SAFE,
     val sourceEngine: String = "LOCAL_NLU",
+    val speechModel: String? = null,
     val uiAutomationTask: UiAutomationTask? = null
 )
 
@@ -99,7 +100,8 @@ data class CommandHistoryEntry(
     val actionType: CommandActionType,
     val sourceEngine: String,
     val latencyMs: Long,
-    val succeeded: Boolean
+    val succeeded: Boolean,
+    val speechModel: String? = null
 )
 
 data class InstalledAppInfo(

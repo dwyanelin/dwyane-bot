@@ -30,6 +30,7 @@ import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptRoutingPolicy
 import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
 import com.dwyanelin.voiceshortcuts.domain.nlu.WakeWordDetector
+import com.dwyanelin.voiceshortcuts.ui.UiDisplayLabels
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -236,8 +237,8 @@ class VoiceStandbyService : Service() {
         return audioRecordEngine ?: AudioRecordStandbyEngine(
             context = this,
             scope = serviceScope,
-            onTranscriptReady = { transcript ->
-                mainHandler.post { processRecognizedSpeech(transcript) }
+            onTranscriptReady = { transcript, usedModel ->
+                mainHandler.post { processRecognizedSpeech(transcript, speechModel = usedModel) }
             },
             onStatusUpdate = { statusMsg ->
                 mainHandler.post {
@@ -377,7 +378,7 @@ class VoiceStandbyService : Service() {
                 .orEmpty()
 
             if (topTranscript.isNotEmpty()) {
-                processRecognizedSpeech(topTranscript)
+                processRecognizedSpeech(topTranscript, speechModel = UiDisplayLabels.SPEECH_MODEL_SYSTEM)
             }
 
             if (isSingleShot) {
@@ -400,7 +401,7 @@ class VoiceStandbyService : Service() {
         }
     }
 
-    private fun processRecognizedSpeech(transcript: String) {
+    private fun processRecognizedSpeech(transcript: String, speechModel: String) {
         val normalizedTranscript = AndroidTranscriptNormalizer.normalize(transcript)
         if (normalizedTranscript.isBlank()) return
         val settings = AssistantRuntimeBus.settings.value
@@ -430,7 +431,10 @@ class VoiceStandbyService : Service() {
         }
 
         awakeWindowUntilMs = 0L
-        AssistantRuntimeBus.handleCommandTranscript(wakeEval.commandPayload)
+        AssistantRuntimeBus.handleCommandTranscript(
+            commandText = wakeEval.commandPayload,
+            speechModel = speechModel
+        )
     }
 
     private fun scheduleRestartIfActive(delayMs: Long) {
