@@ -1,0 +1,375 @@
+package com.dwyanelin.voiceshortcuts.service
+
+import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
+import android.graphics.Path
+import android.graphics.Rect
+import android.os.Build
+import android.os.Bundle
+import android.util.Log
+import android.view.accessibility.AccessibilityNodeInfo
+import com.dwyanelin.voiceshortcuts.BuildConfig
+import com.dwyanelin.voiceshortcuts.domain.automation.UiStepRule
+
+/**
+ * Node matching, ancestor-aware clicking, IME submission, and privacy-redacted UI snapshot
+ * helpers for DwyaneAccessibilityService.
+ */
+object AccessibilityNodeMatcher {
+    private const val TAG = "DwyaneA11y"
+
+    fun findMatchingNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var fallbackCandidate: AccessibilityNodeInfo? = null
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (rule.excludeViewIdHints.any { it.isNotBlank() && viewId.contains(it.lowercase()) }) {
+                continue
+            }
+            val matchScore = scoreNode(node, rule)
+            if (matchScore >= 2) {
+                return node
+            }
+            if (matchScore == 1 && fallbackCandidate == null) {
+                fallbackCandidate = node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return fallbackCandidate
+    }
+
+    fun findEditableNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var firstEditable: AccessibilityNodeInfo? = null
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isEditable && node.isVisibleToUser) {
+                if (firstEditable == null) firstEditable = node
+                if (scoreNode(node, rule) > 0) return node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return firstEditable
+    }
+
+    /**
+     * Returns a visible editable node ONLY when it strictly matches the rule's viewId/text/desc hints.
+     * Used for state-aware skipping (e.g., jumping straight to search input if search bar is already open,
+     * without falsely matching an unrelated chat composer EditText).
+     */
+    fun findStrictEditableNode(root: AccessibilityNodeInfo?, rule: UiStepRule): AccessibilityNodeInfo? {
+        if (root == null) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isEditable && node.isVisibleToUser && scoreNode(node, rule) > 0) {
+                return node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
+    fun findResultNodeByText(root: AccessibilityNodeInfo?, targetText: String): AccessibilityNodeInfo? {
+        if (root == null || targetText.isBlank()) return null
+        val needle = targetText.trim().lowercase()
+        val tokens = needle.split(Regex("\\s+")).filter { it.length >= 2 }
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        var partialMatch: AccessibilityNodeInfo? = null
+        var tokenMatch: AccessibilityNodeInfo? = null
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+            if (viewId.contains("mini_player") || viewId.contains("miniplayer") || viewId.contains("floaty_bar")) {
+                continue
+            }
+            val isSearchHeader = viewId.contains("search")
+            if (!node.isEditable && !isSearchHeader && node.isVisibleToUser) {
+                val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
+                val desc = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+                if (text == needle || desc == needle) return node
+                if (partialMatch == null && (text.contains(needle) || desc.contains(needle))) {
+                    partialMatch = node
+                } else if (tokenMatch == null && matchesAnyToken(text, desc, tokens)) {
+                    tokenMatch = node
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return partialMatch ?: tokenMatch
+    }
+
+    private fun matchesAnyToken(text: String, desc: String, tokens: List<String>): Boolean =
+        tokens.any { tok -> text.contains(tok) || desc.contains(tok) }
+
+    /**
+     * Locates a clickable button in the top-right corner of an app's header bar
+     * (e.g. Shopee's DRE search sort icon whose custom canvas omits text/desc/viewId).
+     */
+    fun findTopRightHeaderButton(
+        root: AccessibilityNodeInfo?,
+        containerIdHints: List<String>,
+        screenWidth: Int,
+        screenHeight: Int
+    ): AccessibilityNodeInfo? {
+        if (root == null || screenWidth <= 0 || screenHeight <= 0) return null
+        val container = if (containerIdHints.isNotEmpty()) {
+            findContainerById(root, containerIdHints)
+        } else {
+            null
+        }
+        if (containerIdHints.isNotEmpty() && container == null) {
+            if (BuildConfig.DEBUG) {
+                Log.d(TAG, "findTopRightHeaderButton container not found hints=$containerIdHints")
+            }
+            return null
+        }
+        val scopeRoot = container ?: root
+
+        val minLeft = (screenWidth * 0.84f).toInt()
+        val minTop = (screenHeight * 0.03f).toInt()
+        val maxTop = (screenHeight * 0.10f).toInt()
+        val maxBtnWidth = (screenWidth * 0.18f).toInt()
+        val maxBtnHeight = (screenHeight * 0.08f).toInt()
+
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(scopeRoot)
+        var best: AccessibilityNodeInfo? = null
+        var bestTop = Int.MAX_VALUE
+        var bodyClickableCount = 0
+        val rect = Rect()
+
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser && node.isClickable) {
+                node.getBoundsInScreen(rect)
+                if (rect.top >= maxTop) {
+                    bodyClickableCount++
+                }
+                val inHeader = rect.left >= minLeft && rect.top in minTop..maxTop
+                val iconSized = rect.width() in 36..maxBtnWidth && rect.height() in 36..maxBtnHeight
+                if (inHeader && iconSized && rect.top < bestTop) {
+                    best = node
+                    bestTop = rect.top
+                }
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        val readyBest = if (containerIdHints.isNotEmpty() && bodyClickableCount < 2) {
+            null
+        } else {
+            best
+        }
+        if (BuildConfig.DEBUG) {
+            val bestBounds = readyBest?.let { b -> Rect().also { b.getBoundsInScreen(it) }.toString() }
+            Log.d(
+                TAG,
+                "findTopRightHeaderButton best=$bestBounds bodyClk=$bodyClickableCount " +
+                    "screen=${screenWidth}x$screenHeight"
+            )
+        }
+        return readyBest
+    }
+
+    /**
+     * Locates a stacked vertical dropdown menu container with [expectedRows] full-width clickable rows
+     * (e.g. Shopee's 5-item DRE sort dropdown) and returns the child at [rowIndex].
+     */
+    fun findOverlayDropdownRow(
+        root: AccessibilityNodeInfo?,
+        rowIndex: Int,
+        screenWidth: Int,
+        screenHeight: Int,
+        expectedRows: Int = 5
+    ): AccessibilityNodeInfo? {
+        if (root == null || rowIndex !in 0 until expectedRows) return null
+        if (screenWidth <= 0 || screenHeight <= 0) return null
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            if (node.isVisibleToUser && node.childCount == expectedRows &&
+                isStackedClickableDropdown(node, screenWidth, screenHeight)
+            ) {
+                val chosen = node.getChild(rowIndex)
+                logNodeMatch("findOverlayDropdownRow row=$rowIndex", chosen)
+                return chosen
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "findOverlayDropdownRow not found expectedRows=$expectedRows")
+        }
+        return null
+    }
+
+    private fun logNodeMatch(label: String, node: AccessibilityNodeInfo?) {
+        if (!BuildConfig.DEBUG) return
+        val rect = node?.let { n -> Rect().also { n.getBoundsInScreen(it) }.toString() }
+        Log.d(TAG, "$label bounds=$rect")
+    }
+
+    private fun findContainerById(root: AccessibilityNodeInfo, hints: List<String>): AccessibilityNodeInfo? {
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty()) {
+            val node = queue.removeFirst()
+            val id = node.viewIdResourceName?.lowercase().orEmpty()
+            if (node.isVisibleToUser && hints.any { id.contains(it.lowercase()) }) {
+                return node
+            }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return null
+    }
+
+    private fun isStackedClickableDropdown(container: AccessibilityNodeInfo, screenWidth: Int, screenHeight: Int): Boolean {
+        val minRowWidth = (screenWidth * 0.85f).toInt()
+        val maxRowHeight = (screenHeight * 0.12f).toInt()
+        val rect = Rect()
+        var prevBottom = -1
+        for (i in 0 until container.childCount) {
+            val child = container.getChild(i) ?: return false
+            if (!child.isVisibleToUser || !child.isClickable) return false
+            child.getBoundsInScreen(rect)
+            val validSize = rect.width() >= minRowWidth && rect.height() in 60..maxRowHeight
+            val stacked = prevBottom < 0 || rect.top >= prevBottom - 10
+            if (!validSize || !stacked) return false
+            prevBottom = rect.bottom
+        }
+        return true
+    }
+
+    fun injectText(node: AccessibilityNodeInfo, payload: String): Boolean {
+        node.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+        node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+        val args = Bundle().apply {
+            putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, payload)
+        }
+        return node.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, args)
+    }
+
+    fun submitImeOrClick(service: AccessibilityService, root: AccessibilityNodeInfo?, rule: UiStepRule): Boolean {
+        val editable = findEditableNode(root, rule)
+        if (editable != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val imeOk = editable.performAction(
+                AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id
+            )
+            if (imeOk) return true
+        }
+        val submitBtn = findMatchingNode(root, rule)
+        if (submitBtn != null && !submitBtn.isEditable) {
+            return clickNodeOrAncestor(service, submitBtn)
+        }
+        return false
+    }
+
+    fun clickNodeOrAncestor(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+        var current: AccessibilityNodeInfo? = node
+        var depth = 0
+        while (current != null && depth < 6) {
+            if (current.isClickable) {
+                if (current.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            }
+            current = current.parent
+            depth++
+        }
+        return tapNodeBounds(service, node)
+    }
+
+    fun tapNodeBounds(service: AccessibilityService, node: AccessibilityNodeInfo): Boolean {
+        val rect = Rect()
+        node.getBoundsInScreen(rect)
+        if (rect.width() <= 0 || rect.height() <= 0) return false
+        val path = Path().apply {
+            moveTo(rect.exactCenterX(), rect.exactCenterY())
+        }
+        val stroke = GestureDescription.StrokeDescription(path, 0L, 60L)
+        val gesture = GestureDescription.Builder().addStroke(stroke).build()
+        val dispatched = service.dispatchGesture(gesture, null, null)
+        if (BuildConfig.DEBUG) {
+            Log.d(TAG, "tapNodeBounds (${rect.exactCenterX()},${rect.exactCenterY()}) dispatched=$dispatched")
+        }
+        return dispatched
+    }
+
+    private fun scoreNode(node: AccessibilityNodeInfo, rule: UiStepRule): Int {
+        if (!node.isVisibleToUser) return 0
+        val text = node.text?.toString()?.trim()?.lowercase().orEmpty()
+        val desc = node.contentDescription?.toString()?.trim()?.lowercase().orEmpty()
+        val viewId = node.viewIdResourceName?.lowercase().orEmpty()
+
+        val idMatch = rule.viewIdHints.any { hint ->
+            hint.isNotBlank() && viewId.contains(hint.lowercase())
+        }
+        val exactTextOrDesc = rule.textHints.any { text == it.lowercase() } ||
+            rule.descHints.any { desc == it.lowercase() }
+        val partialTextOrDesc = rule.textHints.any { text.contains(it.lowercase()) } ||
+            rule.descHints.any { desc.contains(it.lowercase()) }
+
+        return when {
+            idMatch || exactTextOrDesc -> 2
+            partialTextOrDesc -> 1
+            else -> 0
+        }
+    }
+
+    fun captureRedactedUiSnapshot(root: AccessibilityNodeInfo?, pkgName: String): String {
+        if (root == null) return "無法讀取目前畫面元件（pkg=$pkgName）"
+        val lines = mutableListOf("=== Dwyane UI Snapshot ($pkgName) ===")
+        val queue = ArrayDeque<AccessibilityNodeInfo>()
+        queue.addLast(root)
+        while (queue.isNotEmpty() && lines.size < 70) {
+            val node = queue.removeFirst()
+            formatSnapshotNode(node)?.let { lines.add(it) }
+            for (i in 0 until node.childCount) {
+                node.getChild(i)?.let { queue.addLast(it) }
+            }
+        }
+        return lines.joinToString("\n")
+    }
+
+    private fun formatSnapshotNode(node: AccessibilityNodeInfo): String? {
+        if (!node.isVisibleToUser) return null
+        val id = node.viewIdResourceName?.substringAfter("/") ?: ""
+        val safeText = redactIfPrivate(node.text?.toString()?.trim().orEmpty())
+        val safeDesc = redactIfPrivate(node.contentDescription?.toString()?.trim().orEmpty())
+        val hasInfo = id.isNotEmpty() || safeText.isNotEmpty() || safeDesc.isNotEmpty() || node.isEditable
+        if (!hasInfo) return null
+        val flags = buildString {
+            if (node.isClickable) append("C")
+            if (node.isEditable) append("E")
+        }
+        return "[$flags] id=$id | txt=$safeText | desc=$safeDesc"
+    }
+
+    private fun redactIfPrivate(raw: String): String {
+        if (raw.length <= 24) return raw.replace("\n", " ")
+        return "${raw.take(12)}…(len=${raw.length})"
+    }
+}

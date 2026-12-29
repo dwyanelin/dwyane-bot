@@ -52,7 +52,7 @@ jobs:
 
           VERSION_CODE=$((250 + GITHUB_RUN_NUMBER))
           VERSION_NAME="2.5.${VERSION_CODE}"
-          AAB_FILENAME="DwyaneBot-v${VERSION_NAME}-release.aab"
+          AAB_FILENAME="VoiceShortcuts-v${VERSION_NAME}-release.aab"
 
           echo "ANDROID_KEYSTORE_PATH=$KEYSTORE_FILE" >> "$GITHUB_ENV"
           echo "VERSION_CODE=$VERSION_CODE" >> "$GITHUB_ENV"
@@ -106,7 +106,7 @@ jobs:
       - name: Upload Signed AAB & R8 Mapping Artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: dwyane-bot-release-aab-v${{ env.VERSION_NAME }}
+          name: voice-shortcuts-release-aab-v${{ env.VERSION_NAME }}
           path: |
             app/build/outputs/bundle/release/*.aab
             app/build/outputs/mapping/release/mapping.txt
@@ -116,7 +116,7 @@ jobs:
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: com.dwyanelin.dwyanebot
+          packageName: com.dwyanelin.voiceshortcuts
           releaseFiles: app/build/outputs/bundle/release/app-release.aab
           mappingFile: app/build/outputs/mapping/release/mapping.txt
           tracks: internal

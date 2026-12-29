@@ -1,10 +1,10 @@
 # Voice Shortcuts (語音捷徑) (`v2.5`)
 
-[![CI Quality Gate](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/ci.yml)
-[![CD Release](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/dwyane-bot/actions/workflows/deploy.yml)
+[![CI Quality Gate](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/ci.yml/badge.svg)](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/ci.yml)
+[![CD Release](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml/badge.svg)](https://github.com/dwyanelin/voice-shortcuts/actions/workflows/deploy.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-4285F4.svg)](./LICENSE)
 
-**Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; package `com.dwyanelin.dwyanebot`)* is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
+**Voice Shortcuts (語音捷徑)** *(formerly Dwyane Bot; package `com.dwyanelin.voiceshortcuts`)* is a zero-login, local-first Native Android voice command cockpit for Taiwan Mandarin (`zh-TW`) that dispatches system actions, background Notion writes, RVX/YouTube media playback, device controls, Smart Home Webhooks, and on-device multi-step Accessibility workflows in under a second.
 
 ---
 
@@ -34,7 +34,7 @@ Voice Shortcuts (語音捷徑) uses a strict two-module Native Android layout at
   - **[docs/v2.3-spec.md](./docs/v2.3-spec.md)** — Deep-link-first routing, Shopee DRE structural sort, `GLOBAL_ACTION_BACK` recovery, and draft-only IG/LINE.
   - **[docs/v2.4-spec.md](./docs/v2.4-spec.md)** — Unified YouTube/RVX media deep-links, Notion `2026-03-11` top-prepend, and silent `NO_OP`.
   - **[docs/v2.5-spec.md](./docs/v2.5-spec.md)** — Pure Google Play distribution, centered Flexible update modal, `zh-TW` localization, and context-aware audio routing.
-- **Privacy Policy**: **[docs/privacy-policy.html](./docs/privacy-policy.html)** ([Live GitHub Pages](https://dwyanelin.github.io/dwyane-bot/privacy-policy.html)).
+- **Privacy Policy**: **[docs/privacy-policy.html](./docs/privacy-policy.html)** ([Live GitHub Pages](https://dwyanelin.github.io/voice-shortcuts/privacy-policy.html)).
 
 ---
 

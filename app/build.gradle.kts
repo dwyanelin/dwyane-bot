@@ -16,11 +16,11 @@ val resolvedVersionName: String =
         ?: "2.5.$resolvedVersionCode"
 
 android {
-    namespace = "com.dwyanelin.dwyanebot"
+    namespace = "com.dwyanelin.voiceshortcuts"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.dwyanelin.dwyanebot"
+        applicationId = "com.dwyanelin.voiceshortcuts"
         minSdk = 28
         targetSdk = 36
         versionCode = resolvedVersionCode

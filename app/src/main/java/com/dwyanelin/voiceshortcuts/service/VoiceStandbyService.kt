@@ -1,0 +1,547 @@
+package com.dwyanelin.voiceshortcuts.service
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.VibrationEffect
+import android.os.Vibrator
+import android.os.VibratorManager
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
+import com.dwyanelin.voiceshortcuts.MainActivity
+import com.dwyanelin.voiceshortcuts.R
+import com.dwyanelin.voiceshortcuts.domain.audio.MediaOutputRoute
+import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptCaptureAction
+import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptRoutingPolicy
+import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
+import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
+import com.dwyanelin.voiceshortcuts.domain.nlu.WakeWordDetector
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+
+class VoiceStandbyService : Service() {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private lateinit var mediaAudioRouteMonitor: MediaAudioRouteMonitor
+    private var speechRecognizer: SpeechRecognizer? = null
+    private var audioRecordEngine: AudioRecordStandbyEngine? = null
+    private var shouldContinueListening = false
+    private var isSingleShot = false
+    private var isYieldingToMedia = false
+    private var isZeroInterruptModeActive = false
+    private var isZeroInterruptYieldingToSpeaker = false
+    private var lastNotificationText: String? = null
+    private var awakeWindowUntilMs = 0L
+
+    private val zeroInterruptResumeRunnable = Runnable {
+        if (shouldContinueListening && isZeroInterruptModeActive) {
+            reconcileZeroInterruptRouting(allowImmediateResume = true)
+        }
+    }
+
+    private val zeroInterruptReconcileRunnable = Runnable {
+        if (shouldContinueListening && isZeroInterruptModeActive) {
+            reconcileZeroInterruptRouting(allowImmediateResume = false)
+            schedulePeriodicZeroInterruptReconcile()
+        }
+    }
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        mediaAudioRouteMonitor = MediaAudioRouteMonitor(this)
+        ensureNotificationChannel()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            ACTION_STOP_STANDBY -> {
+                stopStandbyAndSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_SINGLE_SHOT -> {
+                isSingleShot = true
+                shouldContinueListening = false
+                stopZeroInterruptOrchestration()
+                promoteToForeground("正在聆聽單次語音指令…")
+                AssistantRuntimeBus.updateStandbyState(true)
+                AssistantRuntimeBus.updateActiveEngineLabel("單次即時語音收音")
+                startSystemRecognizerCycle(delayMs = 80L)
+                return START_NOT_STICKY
+            }
+            else -> {
+                isSingleShot = false
+                shouldContinueListening = true
+                startAppropriateStandbyEngine()
+                return START_STICKY
+            }
+        }
+    }
+
+    override fun onDestroy() {
+        shouldContinueListening = false
+        stopZeroInterruptOrchestration()
+        mainHandler.removeCallbacksAndMessages(null)
+        destroyRecognizer()
+        serviceScope.cancel()
+        AssistantRuntimeBus.updateStandbyState(false)
+        super.onDestroy()
+    }
+
+    private fun startAppropriateStandbyEngine() {
+        val settings = AssistantRuntimeBus.settings.value
+        val apiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey()
+        val useZeroInterrupt = settings.zeroInterruptAudioMode && apiKey.isNotBlank()
+
+        AssistantRuntimeBus.updateStandbyState(true)
+
+        if (useZeroInterrupt) {
+            destroyRecognizer()
+            isYieldingToMedia = false
+            isZeroInterruptModeActive = true
+            isZeroInterruptYieldingToSpeaker = false
+            mediaAudioRouteMonitor.startObserving(mainHandler) {
+                if (shouldContinueListening && isZeroInterruptModeActive) {
+                    reconcileZeroInterruptRouting(allowImmediateResume = false)
+                }
+            }
+            reconcileZeroInterruptRouting(allowImmediateResume = true)
+            schedulePeriodicZeroInterruptReconcile()
+        } else {
+            stopZeroInterruptOrchestration()
+            isYieldingToMedia = false
+            AssistantRuntimeBus.updateActiveEngineLabel(
+                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+            )
+            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
+            promoteToForeground("隨時待命中 — 說出「嘿語音捷徑」即可下達指令")
+            startSystemRecognizerCycle(delayMs = 100L)
+        }
+    }
+
+    private fun stopZeroInterruptOrchestration() {
+        isZeroInterruptModeActive = false
+        isZeroInterruptYieldingToSpeaker = false
+        mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+        mainHandler.removeCallbacks(zeroInterruptReconcileRunnable)
+        if (::mediaAudioRouteMonitor.isInitialized) {
+            mediaAudioRouteMonitor.stopObserving()
+        }
+        audioRecordEngine?.stop()
+    }
+
+    private fun schedulePeriodicZeroInterruptReconcile() {
+        mainHandler.removeCallbacks(zeroInterruptReconcileRunnable)
+        mainHandler.postDelayed(zeroInterruptReconcileRunnable, ZERO_INTERRUPT_RECONCILE_MS)
+    }
+
+    private fun reconcileZeroInterruptRouting(allowImmediateResume: Boolean) {
+        val settings = AssistantRuntimeBus.settings.value
+        val apiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey()
+        if (!settings.zeroInterruptAudioMode || apiKey.isBlank()) {
+            startAppropriateStandbyEngine()
+            return
+        }
+
+        val decision = ZeroInterruptRoutingPolicy.evaluate(
+            isMediaPlaying = mediaAudioRouteMonitor.isMediaCurrentlyPlaying(),
+            outputRoute = mediaAudioRouteMonitor.currentMediaOutputRoute(),
+            isOwnTtsSpeaking = AssistantRuntimeBus.isTtsSpeaking()
+        )
+
+        when (decision.action) {
+            ZeroInterruptCaptureAction.PAUSE_FOR_OWN_TTS -> {
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                if (lastNotificationText == null) {
+                    promoteToForegroundIfChanged("零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓")
+                }
+            }
+            ZeroInterruptCaptureAction.YIELD_FOR_SPEAKER_MEDIA -> {
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                audioRecordEngine?.stop()
+                isZeroInterruptYieldingToSpeaker = true
+                AssistantRuntimeBus.updateActiveEngineLabel(
+                    "零打斷座艙引擎（${settings.geminiModel} · 喇叭外放自動避讓）"
+                )
+                AssistantRuntimeBus.updateLiveTranscript(SPEAKER_YIELD_MESSAGE)
+                promoteToForegroundIfChanged("手機喇叭外放中 — 已自動避讓（音樂停或接耳機即恢復）")
+            }
+            ZeroInterruptCaptureAction.LISTEN_CONTINUOUSLY -> {
+                val switchingToIsolatedHeadset =
+                    decision.outputRoute == MediaOutputRoute.ISOLATED_EXTERNAL
+                if (isZeroInterruptYieldingToSpeaker && !allowImmediateResume && !switchingToIsolatedHeadset) {
+                    mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                    mainHandler.postDelayed(zeroInterruptResumeRunnable, SPEAKER_RESUME_DEBOUNCE_MS)
+                    return
+                }
+                mainHandler.removeCallbacks(zeroInterruptResumeRunnable)
+                val recoveredFromSpeakerYield = isZeroInterruptYieldingToSpeaker
+                isZeroInterruptYieldingToSpeaker = false
+
+                val activeExternalPlayback = decision.isMediaPlaying && switchingToIsolatedHeadset
+                val engineLabel = if (activeExternalPlayback) {
+                    "零打斷座艙引擎（${settings.geminiModel} · 耳機／外接音訊不中斷）"
+                } else {
+                    "零打斷座艙引擎（${settings.geminiModel} · 自動偵測輸出）"
+                }
+                val notificationText = if (activeExternalPlayback) {
+                    "耳機／外接音訊播放中 — 零打斷持續待命"
+                } else {
+                    "零打斷待命中 — 耳機／車機播歌不中斷，喇叭外放自動避讓"
+                }
+                AssistantRuntimeBus.updateActiveEngineLabel(engineLabel)
+                promoteToForegroundIfChanged(notificationText)
+
+                val engine = ensureAudioRecordEngine()
+                if (!engine.isRunningWith(apiKey, settings.geminiModel, settings.vadSensitivityRms)) {
+                    engine.start(
+                        apiKey = apiKey,
+                        model = settings.geminiModel,
+                        vadThresholdRms = settings.vadSensitivityRms
+                    )
+                }
+                if (recoveredFromSpeakerYield) {
+                    val resumeMsg = if (activeExternalPlayback) {
+                        "已切換至耳機／外接音訊 — 零打斷待命已自動恢復…"
+                    } else {
+                        "喇叭外放已結束 — 零打斷待命已自動恢復…"
+                    }
+                    AssistantRuntimeBus.updateLiveTranscript(resumeMsg)
+                }
+            }
+        }
+    }
+
+    private fun ensureAudioRecordEngine(): AudioRecordStandbyEngine {
+        return audioRecordEngine ?: AudioRecordStandbyEngine(
+            context = this,
+            scope = serviceScope,
+            onTranscriptReady = { transcript ->
+                mainHandler.post { processRecognizedSpeech(transcript) }
+            },
+            onStatusUpdate = { statusMsg ->
+                mainHandler.post {
+                    if (!isZeroInterruptYieldingToSpeaker) {
+                        AssistantRuntimeBus.updateLiveTranscript(statusMsg)
+                    }
+                }
+            },
+            isOwnTtsSpeaking = { AssistantRuntimeBus.isTtsSpeaking() }
+        ).also { audioRecordEngine = it }
+    }
+
+    private fun stopStandbyAndSelf() {
+        shouldContinueListening = false
+        isYieldingToMedia = false
+        lastNotificationText = null
+        stopZeroInterruptOrchestration()
+        mainHandler.removeCallbacksAndMessages(null)
+        destroyRecognizer()
+        val currentTranscript = AssistantRuntimeBus.liveTranscript.value
+        if (currentTranscript == MEDIA_YIELD_MESSAGE || currentTranscript == SPEAKER_YIELD_MESSAGE) {
+            AssistantRuntimeBus.updateLiveTranscript("")
+        }
+        AssistantRuntimeBus.updateStandbyState(false)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
+    }
+
+    private fun isMediaCurrentlyPlaying(): Boolean = mediaAudioRouteMonitor.isMediaCurrentlyPlaying()
+
+    private fun systemReadyMessage(mode: ListeningMode): String = when (mode) {
+        ListeningMode.ALWAYS_ON -> "本機語音待命中（可正常使用）— 請直接說出指令…"
+        else -> "本機語音待命中（可正常使用）— 說「嘿語音捷徑」即可喚醒…"
+    }
+
+    private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
+        yieldingNow -> "系統語音引擎（影音播放中 · 已自動避讓）"
+        autoYield -> "系統語音引擎（播音樂時自動避讓保護）"
+        else -> "系統語音引擎（標準模式）"
+    }
+
+    private fun restoreReadyStateIfYielded(settings: AppSettings) {
+        val currentText = AssistantRuntimeBus.liveTranscript.value
+        if (isYieldingToMedia || currentText.isBlank() || currentText == MEDIA_YIELD_MESSAGE) {
+            isYieldingToMedia = false
+            AssistantRuntimeBus.updateActiveEngineLabel(
+                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+            )
+            AssistantRuntimeBus.updateLiveTranscript(systemReadyMessage(settings.listeningMode))
+        }
+    }
+
+    private fun startSystemRecognizerCycle(delayMs: Long) {
+        mainHandler.removeCallbacksAndMessages(null)
+        mainHandler.postDelayed({
+            if (!shouldContinueListening && !isSingleShot) return@postDelayed
+
+            if (!isSingleShot && AssistantRuntimeBus.isTtsSpeaking()) {
+                scheduleRestartIfActive(700L)
+                return@postDelayed
+            }
+
+            val settings = AssistantRuntimeBus.settings.value
+            if (!isSingleShot && settings.autoYieldDuringMediaPlayback && isMediaCurrentlyPlaying()) {
+                destroyRecognizer()
+                isYieldingToMedia = true
+                AssistantRuntimeBus.updateActiveEngineLabel(
+                    systemEngineLabel(autoYield = true, yieldingNow = true)
+                )
+                AssistantRuntimeBus.updateLiveTranscript(MEDIA_YIELD_MESSAGE)
+                scheduleRestartIfActive(2_500L)
+                return@postDelayed
+            }
+
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                AssistantRuntimeBus.updateLiveTranscript("此裝置尚未啟用 Google 語音辨識服務")
+                stopStandbyAndSelf()
+                return@postDelayed
+            }
+
+            restoreReadyStateIfYielded(settings)
+            destroyRecognizer()
+            val recognizer = SpeechRecognizer.createSpeechRecognizer(this)
+            recognizer.setRecognitionListener(createRecognitionListener())
+            speechRecognizer = recognizer
+
+            val recognizerIntent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(
+                    RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                    RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                )
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "zh-TW")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
+            }
+            runCatching { recognizer.startListening(recognizerIntent) }
+                .onFailure { scheduleRestartIfActive(1_200L) }
+        }, delayMs)
+    }
+
+    private fun createRecognitionListener(): RecognitionListener = object : RecognitionListener {
+        override fun onReadyForSpeech(params: Bundle?) {
+            if (!isSingleShot) {
+                restoreReadyStateIfYielded(AssistantRuntimeBus.settings.value)
+            }
+        }
+        override fun onBeginningOfSpeech() = Unit
+        override fun onRmsChanged(rmsdB: Float) = Unit
+        override fun onBufferReceived(buffer: ByteArray?) = Unit
+        override fun onEndOfSpeech() = Unit
+        override fun onEvent(eventType: Int, params: Bundle?) = Unit
+
+        override fun onPartialResults(partialResults: Bundle?) {
+            val partial = partialResults
+                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+            if (partial.isNotEmpty()) {
+                AssistantRuntimeBus.updateLiveTranscript(partial)
+            }
+        }
+
+        override fun onResults(results: Bundle?) {
+            val topTranscript = results
+                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+
+            if (topTranscript.isNotEmpty()) {
+                processRecognizedSpeech(topTranscript)
+            }
+
+            if (isSingleShot) {
+                isSingleShot = false
+                stopStandbyAndSelf()
+            } else {
+                scheduleRestartIfActive(350L)
+            }
+        }
+
+        override fun onError(error: Int) {
+            if (isSingleShot) {
+                isSingleShot = false
+                stopStandbyAndSelf()
+                return
+            }
+            val backoff = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1_500L else 450L
+            scheduleRestartIfActive(backoff)
+        }
+    }
+
+    private fun processRecognizedSpeech(transcript: String) {
+        val normalizedTranscript = AndroidTranscriptNormalizer.normalize(transcript)
+        if (normalizedTranscript.isBlank()) return
+        val settings = AssistantRuntimeBus.settings.value
+        val now = System.currentTimeMillis()
+        val effectiveMode = when {
+            isSingleShot -> ListeningMode.PUSH_TO_TALK
+            now < awakeWindowUntilMs -> ListeningMode.ALWAYS_ON
+            else -> settings.listeningMode
+        }
+
+        val wakeEval = WakeWordDetector.evaluate(
+            transcript = normalizedTranscript,
+            mode = effectiveMode,
+            customWakePhrases = settings.wakePhrases
+        )
+
+        if (!wakeEval.triggered) {
+            return
+        }
+
+        triggerHapticTick()
+        if (wakeEval.commandPayload.isBlank()) {
+            awakeWindowUntilMs = now + 8_000L
+            AssistantRuntimeBus.updateLiveTranscript("我在聽，請說指令…")
+            AssistantRuntimeBus.speakIfEnabled("請說")
+            return
+        }
+
+        awakeWindowUntilMs = 0L
+        AssistantRuntimeBus.handleCommandTranscript(wakeEval.commandPayload)
+    }
+
+    private fun scheduleRestartIfActive(delayMs: Long) {
+        if (shouldContinueListening) {
+            startSystemRecognizerCycle(delayMs)
+        }
+    }
+
+    private fun destroyRecognizer() {
+        runCatching {
+            speechRecognizer?.cancel()
+            speechRecognizer?.destroy()
+        }
+        speechRecognizer = null
+    }
+
+    private fun triggerHapticTick() {
+        runCatching {
+            val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val vm = getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                vm.defaultVibrator
+            } else {
+                @Suppress("DEPRECATION")
+                getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+            }
+            vibrator.vibrate(
+                VibrationEffect.createOneShot(45L, VibrationEffect.DEFAULT_AMPLITUDE)
+            )
+        }
+    }
+
+    private fun promoteToForegroundIfChanged(contentText: String) {
+        if (lastNotificationText == contentText) return
+        promoteToForeground(contentText)
+    }
+
+    private fun promoteToForeground(contentText: String) {
+        lastNotificationText = contentText
+        val notification = buildNotification(contentText)
+        val fgType = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+        } else {
+            0
+        }
+        ServiceCompat.startForeground(this, NOTIFICATION_ID, notification, fgType)
+    }
+
+    private fun buildNotification(contentText: String): Notification {
+        val openIntent = Intent(this, MainActivity::class.java)
+        val openPending = PendingIntent.getActivity(
+            this,
+            0,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        val stopIntent = Intent(this, VoiceStandbyService::class.java).apply {
+            action = ACTION_STOP_STANDBY
+        }
+        val stopPending = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+
+        return NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_qs_mic)
+            .setColor(GOOGLE_BLUE_NOTIFICATION_COLOR)
+            .setContentTitle("語音捷徑 待命中")
+            .setContentText(contentText)
+            .setContentIntent(openPending)
+            .setOngoing(true)
+            .addAction(0, "停止待命", stopPending)
+            .build()
+    }
+
+    private fun ensureNotificationChannel() {
+        val manager = getSystemService(NotificationManager::class.java) ?: return
+        val channel = NotificationChannel(
+            CHANNEL_ID,
+            getString(R.string.standby_channel_name),
+            NotificationManager.IMPORTANCE_LOW
+        ).apply {
+            description = getString(R.string.standby_channel_desc)
+            setShowBadge(false)
+        }
+        manager.createNotificationChannel(channel)
+    }
+
+    companion object {
+        private const val CHANNEL_ID = "dwyane_voice_standby_channel"
+        private const val NOTIFICATION_ID = 1008
+        private const val GOOGLE_BLUE_NOTIFICATION_COLOR = 0xFF4285F4.toInt()
+        private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L
+        private const val ZERO_INTERRUPT_RECONCILE_MS = 1_500L
+        private const val MEDIA_YIELD_MESSAGE =
+            "偵測到背景影音播放中，已自動避讓不打斷（請改點「單次收音」或下拉快速設定磚觸發）"
+        private const val SPEAKER_YIELD_MESSAGE =
+            "偵測到手機喇叭外放音樂，已自動暫停背景收音以防誤觸與浪費額度（戴上耳機或暫停音樂即自動恢復，也可點「單次收音」）"
+        const val ACTION_START_STANDBY = "com.dwyanelin.voiceshortcuts.START_STANDBY"
+        const val ACTION_STOP_STANDBY = "com.dwyanelin.voiceshortcuts.STOP_STANDBY"
+        const val ACTION_SINGLE_SHOT = "com.dwyanelin.voiceshortcuts.SINGLE_SHOT"
+
+        fun startStandby(context: Context) {
+            val intent = Intent(context, VoiceStandbyService::class.java).apply {
+                action = ACTION_START_STANDBY
+            }
+            context.startForegroundService(intent)
+        }
+
+        fun startSingleShot(context: Context) {
+            val intent = Intent(context, VoiceStandbyService::class.java).apply {
+                action = ACTION_SINGLE_SHOT
+            }
+            context.startForegroundService(intent)
+        }
+
+        fun stopStandby(context: Context) {
+            val intent = Intent(context, VoiceStandbyService::class.java).apply {
+                action = ACTION_STOP_STANDBY
+            }
+            context.startService(intent)
+        }
+    }
+}

@@ -3,9 +3,9 @@
 > **Status**: Completed  
 > **Releases**: `v1.0.0` → `v1.5.3`  
 > **App Name**: `Dwyane Bot`  
-> **Application ID**: `com.dwyanelin.dwyanebot`  
+> **Application ID**: `com.dwyanelin.voiceshortcuts`  
 > **Target Platform**: Native Android (Kotlin 2.0 + Jetpack Compose + Material 3; `minSdk = 28`; originally `compileSdk = 35` in v1, upgraded to `compileSdk = 36` / `targetSdk = 36` in v2.5; primary test device: Samsung Galaxy S24 / One UI 9)  
-> **Repository**: Public GitHub (`dwyanelin/dwyane-bot`) → Distributed via Google Play Internal Testing (superseded v1 GitHub APK distribution in [docs/v2.5-spec.md](v2.5-spec.md))
+> **Repository**: Public GitHub (`dwyanelin/voice-shortcuts`) → Distributed via Google Play Internal Testing (superseded v1 GitHub APK distribution in [docs/v2.5-spec.md](v2.5-spec.md))
 
 ---
 

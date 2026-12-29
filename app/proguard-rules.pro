@@ -8,11 +8,11 @@
 -keepclasseswithmembers class kotlinx.serialization.json.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
--keep,includedescriptorclasses class com.dwyanelin.dwyanebot.**$$serializer { *; }
--keepclassmembers class com.dwyanelin.dwyanebot.** {
+-keep,includedescriptorclasses class com.dwyanelin.voiceshortcuts.**$$serializer { *; }
+-keepclassmembers class com.dwyanelin.voiceshortcuts.** {
     *** Companion;
 }
--keepclasseswithmembers class com.dwyanelin.dwyanebot.** {
+-keepclasseswithmembers class com.dwyanelin.voiceshortcuts.** {
     kotlinx.serialization.KSerializer serializer(...);
 }
 
