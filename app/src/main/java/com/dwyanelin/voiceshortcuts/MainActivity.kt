@@ -20,11 +20,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imeAnimationTarget
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -70,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -260,10 +262,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
         bottomBar = {
             DwyaneBottomNavBar(
                 selectedTab = selectedTab,
-                onSelectTab = {
-                    focusManager.clearFocus()
-                    selectedTab = it
-                }
+                onSelectTab = { selectedTab = it }
             )
         }
     ) { innerPadding ->
@@ -279,10 +278,7 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
                 settingsUiState = settingsUiState,
                 macros = macros,
                 history = history,
-                onSelectTab = {
-                    focusManager.clearFocus()
-                    selectedTab = it
-                },
+                onSelectTab = { selectedTab = it },
                 onRequestMicAndRun = requestMicAndRun
             )
         }
@@ -291,20 +287,22 @@ private fun DwyaneBotAppRoot(activity: MainActivity, autoTriggerSingleShot: Bool
     UpdatePromptHost(activity = activity, updateState = updateState)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ClearFocusOnImeDismiss() {
     val focusManager = LocalFocusManager.current
+    val windowInfo = LocalWindowInfo.current
     val density = LocalDensity.current
-    val imeInsets = WindowInsets.ime
-    val isImeVisible by remember(imeInsets, density) {
-        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    val imeTargetInsets = WindowInsets.imeAnimationTarget
+    val isImeTargetVisible by remember(imeTargetInsets, density) {
+        derivedStateOf { imeTargetInsets.getBottom(density) > 0 }
     }
-    var wasImeVisible by remember { mutableStateOf(false) }
-    LaunchedEffect(isImeVisible) {
-        if (wasImeVisible && !isImeVisible) {
+    var wasImeTargetVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(isImeTargetVisible) {
+        if (wasImeTargetVisible && !isImeTargetVisible && windowInfo.isWindowFocused) {
             focusManager.clearFocus()
         }
-        wasImeVisible = isImeVisible
+        wasImeTargetVisible = isImeTargetVisible
     }
 }
 
