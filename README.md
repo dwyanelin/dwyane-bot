@@ -43,7 +43,7 @@ Voice Shortcuts (語音捷徑) uses a strict two-module Native Android layout at
 
 ### Prerequisites
 - **JDK 17** (Temurin 17 recommended)
-- **Android SDK 36** (`minSdk = 28`, `compileSdk = 36`, `targetSdk = 36`)
+- **Android SDK 37** (`minSdk = 28`, `compileSdk = 37`, `targetSdk = 37`)
 
 ### Enable the Local Pre-Commit Hook (Once per Clone)
 ```bash
