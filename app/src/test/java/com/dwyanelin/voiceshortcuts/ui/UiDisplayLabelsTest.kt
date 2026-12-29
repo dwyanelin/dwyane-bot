@@ -33,6 +33,28 @@ class UiDisplayLabelsTest {
     }
 
     @Test
+    fun speechModelLabelMapsKnownModelsSystemSpeechAndFallback() {
+        assertNull(UiDisplayLabels.speechModelLabel(null))
+        assertNull(UiDisplayLabels.speechModelLabel("   "))
+        assertEquals("系統語音", UiDisplayLabels.speechModelLabel(UiDisplayLabels.SPEECH_MODEL_SYSTEM))
+        assertEquals("Gemini Transcribe 1", UiDisplayLabels.speechModelLabel("gemini-transcribe-1"))
+        assertEquals("Gemini 3.5 Transcribe", UiDisplayLabels.speechModelLabel("gemini-3.5-transcribe"))
+        assertEquals("Gemini 3.5 Flash-Lite", UiDisplayLabels.speechModelLabel("gemini-3.5-flash-lite"))
+        assertEquals("Gemini Helium", UiDisplayLabels.speechModelLabel("gemini-helium"))
+        assertEquals("gemini-future-2", UiDisplayLabels.speechModelLabel("gemini-future-2"))
+    }
+
+    @Test
+    fun historySourceLabelCombinesSpeechModelWithMacroOrMultiAndFallsBackForLegacy() {
+        assertEquals("Gemini Helium", UiDisplayLabels.historySourceLabel("LOCAL_NLU", "gemini-helium"))
+        assertEquals("Gemini Transcribe 1（多步驟）", UiDisplayLabels.historySourceLabel("LOCAL_NLU_MULTI", "gemini-transcribe-1"))
+        assertEquals("系統語音 · 自訂捷徑", UiDisplayLabels.historySourceLabel("MACRO", UiDisplayLabels.SPEECH_MODEL_SYSTEM))
+        assertEquals("Gemini Helium · 自訂捷徑（多步驟）", UiDisplayLabels.historySourceLabel("MACRO_MULTI", "gemini-helium"))
+        assertEquals("本機解析", UiDisplayLabels.historySourceLabel("LOCAL_NLU", null))
+        assertEquals("自訂捷徑", UiDisplayLabels.historySourceLabel("MACRO", null))
+    }
+
+    @Test
     fun commandSourceBadgeOmitsPlainLocalNluAndDuplicateWebhookLabel() {
         assertNull(UiDisplayLabels.commandSourceBadge("LOCAL_NLU", CommandActionType.NAVIGATE))
         assertNull(UiDisplayLabels.commandSourceBadge("WEBHOOK", CommandActionType.WEBHOOK))

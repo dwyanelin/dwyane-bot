@@ -23,6 +23,33 @@ enum class CockpitOrbState {
  */
 object UiDisplayLabels {
 
+    const val SPEECH_MODEL_SYSTEM = "SYSTEM_SPEECH"
+
+    fun speechModelLabel(speechModel: String?): String? {
+        val trimmed = speechModel?.trim().orEmpty()
+        if (trimmed.isEmpty()) return null
+        return when (trimmed) {
+            SPEECH_MODEL_SYSTEM -> "系統語音"
+            "gemini-transcribe-1" -> "Gemini Transcribe 1"
+            "gemini-3.5-transcribe" -> "Gemini 3.5 Transcribe"
+            "gemini-3.5-flash-lite" -> "Gemini 3.5 Flash-Lite"
+            "gemini-helium" -> "Gemini Helium"
+            else -> trimmed
+        }
+    }
+
+    fun historySourceLabel(sourceEngine: String, speechModel: String?): String {
+        val modelLabel = speechModelLabel(speechModel) ?: return engineLabel(sourceEngine)
+        val isMulti = sourceEngine.endsWith("_MULTI")
+        val baseKey = if (isMulti) sourceEngine.removeSuffix("_MULTI") else sourceEngine
+        val suffix = when (baseKey) {
+            "MACRO" -> if (isMulti) " · 自訂捷徑（多步驟）" else " · 自訂捷徑"
+            "WEBHOOK" -> " · Webhook 捷徑"
+            else -> if (isMulti) "（多步驟）" else ""
+        }
+        return "$modelLabel$suffix"
+    }
+
     fun actionLabel(actionType: CommandActionType): String = when (actionType) {
         CommandActionType.NAVIGATE -> "地圖導航"
         CommandActionType.MEDIA_SEARCH -> "影音播放"

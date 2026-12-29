@@ -263,7 +263,7 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
                     Text(
                         text = "$formattedTime · " +
                             "${UiDisplayLabels.actionLabel(item.actionType)} · " +
-                            "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
+                            "${UiDisplayLabels.historySourceLabel(item.sourceEngine, item.speechModel)} · ${item.latencyMs}ms",
                         style = MaterialTheme.typography.labelSmall.tabular(),
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )

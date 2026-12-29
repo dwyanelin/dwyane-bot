@@ -27,7 +27,7 @@ import kotlinx.coroutines.launch
 class AudioRecordStandbyEngine(
     private val context: Context,
     private val scope: CoroutineScope,
-    private val onTranscriptReady: (String) -> Unit,
+    private val onTranscriptReady: (transcript: String, usedModel: String) -> Unit,
     private val onStatusUpdate: (String) -> Unit,
     private val isOwnTtsSpeaking: () -> Boolean = { false },
     private val onAudioLevelChanged: (Float) -> Unit = {}
@@ -179,7 +179,7 @@ class AudioRecordStandbyEngine(
         when (result) {
             is AudioTranscriptionResult.Success -> {
                 onStatusUpdate("已透過 ${result.usedModel} 辨識：${result.transcript}")
-                onTranscriptReady(result.transcript)
+                onTranscriptReady(result.transcript, result.usedModel)
             }
             is AudioTranscriptionResult.NoiseIgnored -> {
                 onStatusUpdate("零打斷待命中（${result.usedModel} 已略過背景音）")
