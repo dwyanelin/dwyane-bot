@@ -68,6 +68,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -204,6 +207,14 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
 
     SwipeToDismissBox(
         state = dismissState,
+        modifier = Modifier.semantics {
+            customActions = listOf(
+                CustomAccessibilityAction(label = "刪除這筆紀錄") {
+                    currentOnDelete()
+                    true
+                }
+            )
+        },
         enableDismissFromStartToEnd = false,
         enableDismissFromEndToStart = true,
         backgroundContent = {
@@ -217,7 +228,7 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
             ) {
                 Icon(
                     imageVector = Icons.Default.Delete,
-                    contentDescription = "左滑刪除紀錄",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onErrorContainer
                 )
             }
@@ -233,7 +244,7 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, top = 14.dp, end = 6.dp, bottom = 14.dp),
+                    .padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -262,13 +273,6 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
                         imageVector = Icons.Default.Replay,
                         contentDescription = "重新執行",
                         tint = MaterialTheme.colorScheme.primary
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "刪除這筆紀錄",
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }

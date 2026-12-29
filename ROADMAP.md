@@ -67,7 +67,7 @@ High-level version plan for **Voice Shortcuts (語音捷徑)** *(`com.dwyanelin.
   - Added a dedicated `外觀與主題` section in Settings (above `版本資訊與自動更新`) featuring a 3-way M3 `SingleChoiceSegmentedButtonRow` (`跟隨系統` default / `淺色` / `深色`) for instant non-disruptive switching and an optional Android 12+ Material You `動態色彩（跟隨桌布）` toggle (default off).
   - Tuned `GoldenFluidVoiceOrb` (AGSL shader + API 28–32 Canvas fallback) for frameless Light Mode contrast with richer honey-amber corona wisps and soft golden rim depth.
   - Added reactive edge-to-edge `SystemBarStyle.auto` icon adaptation in `MainActivity` and split launch themes (`values/themes.xml` + `values-night/themes.xml`) for zero cold-start flash.
-  - Added individual command history deletion (left-swipe `SwipeToDismissBox` + trailing delete button) with index-preserving Material 3 `Snackbar` Undo, and added direct external Chrome (`com.android.chrome`) token acquisition buttons on unapplied Gemini API Key (`aistudio.google.com/apikey`) and Notion Integration Token (`notion.so/profile/integrations`) cards.
+  - Added individual command history deletion (left-swipe `SwipeToDismissBox` + `CustomAccessibilityAction` with zero trailing-icon clutter) with index-preserving Material 3 `Snackbar` Undo, and added direct external Chrome (`com.android.chrome`) token acquisition buttons on unapplied Gemini API Key (`aistudio.google.com/apikey`) and Notion Integration Token (`notion.so/profile/integrations`) cards.
 
 ## v2.7+ / v3 — Future Backlog (Planned)
 - Real-device selector calibration patches for IG / LINE / Shopee / Uber Eats via captured UI snapshots (or remote JSON recipe updates without APK rebuild).
