@@ -389,6 +389,8 @@ class VoiceStandbyService : Service() {
     }
 
     private fun processRecognizedSpeech(transcript: String) {
+        val normalizedTranscript = AndroidTranscriptNormalizer.normalize(transcript)
+        if (normalizedTranscript.isBlank()) return
         val settings = AssistantRuntimeBus.settings.value
         val now = System.currentTimeMillis()
         val effectiveMode = when {
@@ -398,7 +400,7 @@ class VoiceStandbyService : Service() {
         }
 
         val wakeEval = WakeWordDetector.evaluate(
-            transcript = transcript,
+            transcript = normalizedTranscript,
             mode = effectiveMode,
             customWakePhrases = settings.wakePhrases
         )

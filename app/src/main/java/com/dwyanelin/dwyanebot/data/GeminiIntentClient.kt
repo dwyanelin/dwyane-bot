@@ -1,5 +1,6 @@
 package com.dwyanelin.dwyanebot.data
 
+import com.dwyanelin.dwyanebot.domain.nlu.TranscriptNormalizer
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Base64
@@ -171,45 +172,13 @@ object GeminiIntentClient {
                 .joinToString("")
                 .trim()
                 .trimEnd('。', '.', '！', '!', '？', '?')
-                .replace(Regex("""(?<=[\u4e00-\u9fff])\s+(?=[\u4e00-\u9fff\d])"""), "")
-                .replace(Regex("""(?<=\d)\s+(?=[\u4e00-\u9fff])"""), "")
 
             if (combined.isEmpty() || combined.equals("NONE", ignoreCase = true)) {
                 null
             } else {
-                normalizeSimplifiedCommands(combined)
+                TranscriptNormalizer.normalize(combined)
             }
         }.getOrNull()
-    }
-
-    fun normalizeSimplifiedCommands(text: String): String {
-        val replacements = listOf(
-            "导航" to "導航",
-            "打开" to "打開",
-            "开启" to "開啟",
-            "搜索" to "搜尋",
-            "计时" to "計時",
-            "闹钟" to "鬧鐘",
-            "电话" to "電話",
-            "讯息" to "訊息",
-            "虾皮" to "蝦皮",
-            "音乐" to "音樂",
-            "排行" to "排行",
-            "点" to "點",
-            "分钟" to "分鐘",
-            "小时" to "小時",
-            "并" to "並",
-            "说" to "說",
-            "传" to "傳",
-            "发" to "發",
-            "讲" to "講",
-            "给" to "給"
-        )
-        var result = text
-        for ((simp, trad) in replacements) {
-            result = result.replace(simp, trad)
-        }
-        return result
     }
 
     private fun buildAudioTranscribeJson(base64Wav: String, model: String): String {

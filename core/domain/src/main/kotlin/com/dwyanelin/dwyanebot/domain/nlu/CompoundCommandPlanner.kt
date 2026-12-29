@@ -22,7 +22,7 @@ object CompoundCommandPlanner {
     )
 
     fun splitClauses(rawTranscript: String, macros: List<VoiceMacro> = emptyList()): Pair<List<String>, Boolean> {
-        val trimmed = rawTranscript.trim()
+        val trimmed = TranscriptNormalizer.normalize(rawTranscript)
         if (trimmed.isEmpty()) return emptyList<String>() to false
 
         val normalized = trimmed.lowercase().replace(" ", "")
