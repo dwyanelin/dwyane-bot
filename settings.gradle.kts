@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "DwyaneBot"
+rootProject.name = "VoiceShortcuts"
 include(":core:domain")
 include(":app")

@@ -1,0 +1,747 @@
+package com.dwyanelin.voiceshortcuts.ui
+
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WarningAmber
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
+import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
+import com.dwyanelin.voiceshortcuts.domain.model.CommandHistoryEntry
+import com.dwyanelin.voiceshortcuts.service.ApiKeyUiState
+import com.dwyanelin.voiceshortcuts.service.AppUpdateUiState
+import com.dwyanelin.voiceshortcuts.ui.theme.ConfirmDestructiveDialog
+import com.dwyanelin.voiceshortcuts.ui.theme.GoogleBrandColors
+import com.dwyanelin.voiceshortcuts.ui.theme.SectionHeader
+import com.dwyanelin.voiceshortcuts.ui.theme.VerifiedCredentialBanner
+import com.dwyanelin.voiceshortcuts.ui.theme.tabular
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+@Composable
+fun HistoryTab(history: List<CommandHistoryEntry>, onReplay: (String) -> Unit, onClearHistory: () -> Unit) {
+    val formatter = remember { SimpleDateFormat("MM/dd HH:mm:ss", Locale.TAIWAN) }
+    var showClearConfirm by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(horizontal = 20.dp, vertical = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "指令執行紀錄（${history.size}）",
+                style = MaterialTheme.typography.titleMedium.tabular(),
+                fontWeight = FontWeight.Bold
+            )
+            if (history.isNotEmpty()) {
+                OutlinedButton(onClick = { showClearConfirm = true }) {
+                    Text("清除紀錄")
+                }
+            }
+        }
+        Spacer(modifier = Modifier.height(12.dp))
+
+        if (history.isEmpty()) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+                )
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.History,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(36.dp)
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    Text(
+                        text = "尚無指令執行紀錄",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        text = "回到待命中心說一句語音指令，或直接點選範例指令即可立即體驗。",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(history, key = { it.id }) { item ->
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainer
+                        )
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = item.rawTranscript, fontWeight = FontWeight.SemiBold)
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = item.resolvedSummary,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (item.succeeded) {
+                                        MaterialTheme.colorScheme.tertiary
+                                    } else {
+                                        GoogleBrandColors.YellowDark
+                                    }
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "${formatter.format(Date(item.timestampEpochMs))} · " +
+                                        "${UiDisplayLabels.actionLabel(item.actionType)} · " +
+                                        "${UiDisplayLabels.engineLabel(item.sourceEngine)} · ${item.latencyMs}ms",
+                                    style = MaterialTheme.typography.labelSmall.tabular(),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            IconButton(onClick = { onReplay(item.rawTranscript) }) {
+                                Icon(
+                                    imageVector = Icons.Default.Replay,
+                                    contentDescription = "重新執行",
+                                    tint = MaterialTheme.colorScheme.primary
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showClearConfirm) {
+        ConfirmDestructiveDialog(
+            title = "清除所有執行紀錄",
+            message = "確定要清除全部 ${history.size} 筆指令執行紀錄嗎？此操作無法復原。",
+            confirmLabel = "確認清除",
+            onConfirm = {
+                showClearConfirm = false
+                onClearHistory()
+            },
+            onDismiss = { showClearConfirm = false }
+        )
+    }
+}
+
+@Composable
+fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) {
+    val settings = uiState.settings
+    var wakeWordsDraft by remember(settings.wakePhrases) {
+        mutableStateOf(settings.wakePhrases.joinToString(", "))
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        SectionHeader(title = "語音待命與 Google AI 引擎")
+
+        SmartUnlockGuideCard(onOpenSecuritySettings = callbacks.onOpenSecuritySettings)
+
+        GeminiKeyCard(
+            apiKeyState = uiState.apiKeyState,
+            selectedModel = settings.geminiModel,
+            onSelectModel = { model ->
+                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
+            },
+            onApplyKey = callbacks.onApplyApiKey,
+            onRemoveKey = callbacks.onRemoveApiKey
+        )
+
+        AudioEngineSettingsCard(
+            settings = settings,
+            hasGeminiKey = uiState.apiKeyState.isApplied,
+            onUpdateSettings = { updated -> callbacks.onUpdateSettings(updated, null) }
+        )
+
+        WakeWordsCard(
+            wakeWordsDraft = wakeWordsDraft,
+            onDraftChange = { wakeWordsDraft = it },
+            onSave = { parsed ->
+                callbacks.onUpdateSettings(
+                    settings.copy(wakePhrases = parsed),
+                    "已儲存自訂喚醒詞"
+                )
+            }
+        )
+
+        SectionHeader(title = "個人生產力與預設應用程式")
+
+        NotionIntegrationCard(
+            notionTokenState = uiState.notionTokenState,
+            settings = settings,
+            onApplyToken = callbacks.onApplyNotionToken,
+            onRemoveToken = callbacks.onRemoveNotionToken,
+            onSaveTargets = { todoUrl, ideaUrl ->
+                callbacks.onUpdateSettings(
+                    settings.copy(notionTodoTarget = todoUrl, notionIdeaTarget = ideaUrl),
+                    "已儲存 Notion 目標網址"
+                )
+            }
+        )
+
+        MediaDefaultsCard(
+            settings = settings,
+            installedApps = uiState.installedApps,
+            onSelectVideoPackage = { pkg, name ->
+                callbacks.onUpdateSettings(
+                    settings.copy(defaultVideoPackage = pkg),
+                    "已將預設影片 App 設為 $name"
+                )
+            },
+            onSelectMusicPackage = { pkg, name ->
+                callbacks.onUpdateSettings(
+                    settings.copy(defaultMusicPackage = pkg),
+                    "已將預設音樂 App 設為 $name"
+                )
+            }
+        )
+
+        ContactAliasesCard(
+            aliases = uiState.contactAliases,
+            onSaveAliases = callbacks.onSaveContactAliases
+        )
+
+        SectionHeader(title = "無障礙自動化、智慧家庭與安全防護")
+
+        AccessibilitySetupCard(
+            enabledInPrefs = settings.autoAccessibilityEnabled,
+            serviceActive = uiState.accessibilityActive,
+            onTogglePref = {
+                callbacks.onUpdateSettings(settings.copy(autoAccessibilityEnabled = it), null)
+            },
+            onOpenSettings = callbacks.onOpenAccessibilitySettings,
+            onCaptureUiSnapshot = callbacks.onCaptureUiSnapshot
+        )
+
+        SettingToggleCard(
+            title = "語音播報回饋（TTS）",
+            subtitle = "不看螢幕也能聽見語音捷徑回報執行進度",
+            checked = settings.ttsEnabled,
+            onCheckedChange = { callbacks.onUpdateSettings(settings.copy(ttsEnabled = it), null) }
+        )
+
+        SettingToggleCard(
+            title = "3 秒防誤觸安全鎖",
+            subtitle = "撥打電話或傳送訊息前保留 3 秒緩衝，防止背景雜音誤觸",
+            checked = settings.safetyConfirmationEnabled,
+            onCheckedChange = {
+                callbacks.onUpdateSettings(settings.copy(safetyConfirmationEnabled = it), null)
+            }
+        )
+
+        WebhookShortcutsCard(
+            webhooks = uiState.webhooks,
+            onSaveWebhooks = callbacks.onSaveWebhooks,
+            onTestWebhook = callbacks.onTestWebhook
+        )
+
+        SectionHeader(title = "版本資訊與自動更新")
+
+        AppVersionUpdateCard(
+            updateState = uiState.updateState,
+            onCheckOrInstallUpdate = callbacks.onCheckOrInstallUpdate
+        )
+    }
+}
+
+@Composable
+private fun WakeWordsCard(wakeWordsDraft: String, onDraftChange: (String) -> Unit, onSave: (List<String>) -> Unit) {
+    val parsed = remember(wakeWordsDraft) {
+        wakeWordsDraft.split(",", "，")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+    }
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("自訂喚醒詞（以逗號分隔）", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedTextField(
+                value = wakeWordsDraft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            Button(
+                onClick = { onSave(parsed) },
+                enabled = parsed.isNotEmpty()
+            ) {
+                Text("儲存喚醒詞")
+            }
+        }
+    }
+}
+
+@Composable
+private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstallUpdate: () -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "App 版本與一鍵自動更新（目前 v${updateState.currentVersion}）",
+                style = MaterialTheme.typography.titleSmall.tabular(),
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = updateState.statusMessage
+                    ?: "透過 Google Play 應用程式內更新自動檢查新版本，也可點下方按鈕手動檢查。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            val progress = updateState.downloadProgress
+            if (progress != null) {
+                LinearProgressIndicator(
+                    progress = { progress / 100f },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Spacer(modifier = Modifier.height(4.dp))
+                Text(
+                    text = "下載進度：$progress%",
+                    style = MaterialTheme.typography.labelSmall.tabular()
+                )
+            } else {
+                val hasNew = updateState.availableUpdate != null
+                Button(
+                    onClick = onCheckOrInstallUpdate,
+                    enabled = !updateState.isChecking
+                ) {
+                    Text(
+                        when {
+                            updateState.isChecking -> "檢查中…"
+                            updateState.isReadyToInstall -> "重新啟動並完成更新"
+                            hasNew -> "透過 Google Play 背景更新"
+                            else -> "檢查 Google Play 更新"
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean, onUpdateSettings: (AppSettings) -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("背景收音與 YouTube 防打斷引擎", fontWeight = FontWeight.Bold)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("零打斷座艙引擎（不暫停 YouTube）", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (hasGeminiKey) {
+                            "已啟用：耳機／車機播歌不中斷，手機喇叭外放時自動避讓防誤觸與省額度"
+                        } else {
+                            "請於上方驗證並套用 Gemini API 金鑰後方可啟用"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (hasGeminiKey) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.primary
+                        }
+                    )
+                }
+                Switch(
+                    checked = settings.zeroInterruptAudioMode,
+                    onCheckedChange = {
+                        onUpdateSettings(settings.copy(zeroInterruptAudioMode = it))
+                    }
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("未設金鑰時：播音樂自動避讓", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = "偵測到 YouTube / Spotify 播放中時暫停系統收音循環，避免斷斷續續",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Switch(
+                    checked = settings.autoYieldDuringMediaPlayback,
+                    onCheckedChange = {
+                        onUpdateSettings(settings.copy(autoYieldDuringMediaPlayback = it))
+                    }
+                )
+            }
+            Text(
+                text = "零打斷收音門檻：${settings.vadSensitivityRms} RMS（車內吵雜往右調高，安靜室內往左調低）",
+                style = MaterialTheme.typography.labelSmall.tabular(),
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = settings.vadSensitivityRms.toFloat(),
+                onValueChange = {
+                    onUpdateSettings(settings.copy(vadSensitivityRms = it.toInt()))
+                },
+                valueRange = 400f..2500f
+            )
+        }
+    }
+}
+
+@Composable
+private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.primaryContainer
+        )
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(
+                text = "免按指紋黃金秘訣：開啟 Android 延伸解鎖",
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Text(
+                text = "將住家位置、辦公室或隨身藍牙耳機／手錶加入系統「延伸解鎖（Smart Lock）」，" +
+                    "即可在安全環境下省去指紋解鎖，實現真正的零接觸開口即執行！",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onPrimaryContainer
+            )
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenSecuritySettings) {
+                Text("前往系統安全性設定", color = MaterialTheme.colorScheme.onPrimaryContainer)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingToggleCard(title: String, subtitle: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = title, fontWeight = FontWeight.SemiBold)
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+            Switch(checked = checked, onCheckedChange = onCheckedChange)
+        }
+    }
+}
+
+@Composable
+private fun AccessibilitySetupCard(
+    enabledInPrefs: Boolean,
+    serviceActive: Boolean,
+    onTogglePref: (Boolean) -> Unit,
+    onOpenSettings: () -> Unit,
+    onCaptureUiSnapshot: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("多步驟無障礙自動操作（IG / LINE / 蝦皮 / Uber Eats）", fontWeight = FontWeight.SemiBold)
+                    Text(
+                        text = if (serviceActive) "系統無障礙服務已啟用" else "尚未於系統無障礙設定中開啟",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (serviceActive) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            GoogleBrandColors.YellowDark
+                        }
+                    )
+                }
+                Switch(checked = enabledInPrefs, onCheckedChange = onTogglePref)
+            }
+            if (enabledInPrefs && !serviceActive) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = GoogleBrandColors.YellowContainer,
+                    border = BorderStroke(1.dp, GoogleBrandColors.YellowDark.copy(alpha = 0.45f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.WarningAmber,
+                            contentDescription = null,
+                            tint = GoogleBrandColors.YellowDark,
+                            modifier = Modifier.size(20.dp)
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = "已開啟偏好設定，但尚未於 Android 系統無障礙設定授權啟用服務。",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = GoogleBrandColors.OnYellowContainer
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            OutlinedButton(onClick = onOpenSettings, modifier = Modifier.fillMaxWidth()) {
+                Text("開啟 Android 無障礙設定頁")
+            }
+            Spacer(modifier = Modifier.height(6.dp))
+            OutlinedButton(
+                onClick = onCaptureUiSnapshot,
+                enabled = serviceActive,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Text("5 秒後擷取目前畫面元件（App 改版對齊用）")
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GeminiKeyCard(
+    apiKeyState: ApiKeyUiState,
+    selectedModel: String,
+    onSelectModel: (String) -> Unit,
+    onApplyKey: (String) -> Unit,
+    onRemoveKey: () -> Unit
+) {
+    var apiKeyDraft by remember { mutableStateOf("") }
+    var passwordVisible by remember { mutableStateOf(false) }
+
+    Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text("Gemini AI 金鑰與模型設定", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(4.dp))
+            Text(
+                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷音訊直解引擎」（高負載自動備援，耳機／車機播歌不中斷）。",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(modifier = Modifier.height(12.dp))
+
+            AnimatedContent(
+                targetState = apiKeyState.isApplied,
+                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                label = "api_key_state_transition"
+            ) { applied ->
+                if (applied) {
+                    VerifiedCredentialBanner(
+                        title = "Gemini API 金鑰已套用",
+                        maskedValue = apiKeyState.maskedKey,
+                        subtitle = "已由 Android Keystore 硬體加密鎖定",
+                        removeContentDescription = "移除並取消套用 API 金鑰",
+                        onRemove = {
+                            apiKeyDraft = ""
+                            onRemoveKey()
+                        }
+                    )
+                } else {
+                    ApiKeyInputForm(
+                        draft = apiKeyDraft,
+                        passwordVisible = passwordVisible,
+                        isValidating = apiKeyState.isValidating,
+                        errorMessage = apiKeyState.errorMessage,
+                        onDraftChange = { apiKeyDraft = it },
+                        onToggleVisibility = { passwordVisible = !passwordVisible },
+                        onApply = { onApplyKey(apiKeyDraft) }
+                    )
+                }
+            }
+
+            Spacer(modifier = Modifier.height(14.dp))
+            Text(
+                text = "選擇語音主力模型（高負載將自動切換至官方上一代語音備援 ${GeminiIntentClient.FALLBACK_AUDIO_MODEL}）：",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
+                    FilterChip(
+                        selected = selectedModel == modelId,
+                        onClick = { onSelectModel(modelId) },
+                        label = { Text(label) }
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ApiKeyInputForm(
+    draft: String,
+    passwordVisible: Boolean,
+    isValidating: Boolean,
+    errorMessage: String?,
+    onDraftChange: (String) -> Unit,
+    onToggleVisibility: () -> Unit,
+    onApply: () -> Unit
+) {
+    Column {
+        OutlinedTextField(
+            value = draft,
+            onValueChange = onDraftChange,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            singleLine = true,
+            enabled = !isValidating,
+            isError = errorMessage != null,
+            visualTransformation = if (passwordVisible) {
+                VisualTransformation.None
+            } else {
+                PasswordVisualTransformation()
+            },
+            label = { Text("貼上 Gemini API 金鑰（AIzaSy... 或 AQ....）") },
+            supportingText = if (errorMessage != null) {
+                { Text(text = errorMessage, color = MaterialTheme.colorScheme.error) }
+            } else {
+                null
+            },
+            trailingIcon = {
+                IconButton(onClick = onToggleVisibility) {
+                    Icon(
+                        imageVector = if (passwordVisible) {
+                            Icons.Default.VisibilityOff
+                        } else {
+                            Icons.Default.Visibility
+                        },
+                        contentDescription = if (passwordVisible) "隱藏金鑰" else "顯示金鑰"
+                    )
+                }
+            }
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Button(
+            onClick = onApply,
+            enabled = draft.isNotBlank() && !isValidating,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (isValidating) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(18.dp),
+                    strokeWidth = 2.dp,
+                    color = MaterialTheme.colorScheme.onPrimary
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("正在向 Google 驗證金鑰…")
+            } else {
+                Text("驗證並套用金鑰")
+            }
+        }
+    }
+}

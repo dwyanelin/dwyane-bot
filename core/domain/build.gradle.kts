@@ -16,7 +16,7 @@ kover {
         filters {
             excludes {
                 classes("*$\$serializer")
-                packages("com.dwyanelin.dwyanebot.domain.model")
+                packages("com.dwyanelin.voiceshortcuts.domain.model")
             }
         }
         verify {
