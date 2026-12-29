@@ -177,19 +177,30 @@ class DomainBehavioralCoverageTest {
             InstalledAppInfo("RVX Extended", "app.rvx.android.youtube", emptyList()),
             InstalledAppInfo("RVX Music", "app.rvx.android.apps.youtube.music", emptyList())
         )
+        val enriched = AppAliasCatalog.enrichInstalledAppsWithAliases(installed)
+        assertEquals(4, enriched.size)
+        assertFalse(enriched.any { it.packageName == "com.spotify.music" })
+        assertFalse(enriched.any { it.packageName == "app.revanced.android.youtube" })
+        val enrichedRvx = enriched.first { it.packageName == "app.rvx.android.youtube" }
+        assertEquals("RVX (YouTube)", enrichedRvx.appName)
+        assertTrue(enrichedRvx.aliases.contains("rvx"))
+        assertTrue(enrichedRvx.aliases.contains("RVX Extended"))
+        assertEquals("My Custom Notes", enriched.first { it.packageName == "com.custom.notes" }.appName)
+        assertTrue(AppAliasCatalog.enrichInstalledAppsWithAliases(emptyList()).isEmpty())
+
         val merged = AppAliasCatalog.mergeCatalogWithInstalled(installed)
         assertTrue(merged.any { it.packageName == "com.custom.notes" })
 
         val fuzzy = AppAliasCatalog.findBestMatch("我想用私人筆記app", installed)
         assertEquals("com.custom.notes", fuzzy?.packageName)
 
-        val videoApps = AppAliasCatalog.detectInstalledVideoApps(installed)
-        assertTrue(videoApps.any { it.packageName == "app.rvx.android.youtube" })
-        assertTrue(AppAliasCatalog.detectInstalledVideoApps(emptyList()).isNotEmpty())
+        val videoApps = AppAliasCatalog.detectInstalledVideoApps(enriched)
+        assertEquals(listOf("com.google.android.youtube", "app.rvx.android.youtube"), videoApps.map { it.packageName })
+        assertTrue(AppAliasCatalog.detectInstalledVideoApps(emptyList()).isEmpty())
 
-        val musicApps = AppAliasCatalog.detectInstalledMusicApps(installed)
-        assertTrue(musicApps.any { it.packageName == "app.rvx.android.apps.youtube.music" })
-        assertTrue(AppAliasCatalog.detectInstalledMusicApps(emptyList()).isNotEmpty())
+        val musicApps = AppAliasCatalog.detectInstalledMusicApps(enriched)
+        assertEquals(listOf("app.rvx.android.apps.youtube.music"), musicApps.map { it.packageName })
+        assertTrue(AppAliasCatalog.detectInstalledMusicApps(emptyList()).isEmpty())
     }
 
     @Test

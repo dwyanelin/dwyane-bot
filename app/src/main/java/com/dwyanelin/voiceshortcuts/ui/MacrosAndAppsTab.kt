@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -40,6 +41,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -61,11 +63,12 @@ fun MacrosAndAppsTab(
     onSaveMacros: (List<VoiceMacro>, String?) -> Unit,
     onRunCommand: (String) -> Unit
 ) {
-    var triggerInput by remember { mutableStateOf("") }
-    var targetCommandInput by remember { mutableStateOf("") }
-    var appSearchQuery by remember { mutableStateOf("") }
+    var triggerInput by rememberSaveable { mutableStateOf("") }
+    var targetCommandInput by rememberSaveable { mutableStateOf("") }
+    var appSearchQuery by rememberSaveable { mutableStateOf("") }
     var pendingEditMacro by remember { mutableStateOf<VoiceMacro?>(null) }
     var pendingDeleteMacro by remember { mutableStateOf<VoiceMacro?>(null) }
+    val listState = rememberLazyListState()
     val focusManager = LocalFocusManager.current
 
     val filteredApps = remember(installedApps, appSearchQuery) {
@@ -96,6 +99,7 @@ fun MacrosAndAppsTab(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier
             .fillMaxSize()
             .padding(horizontal = 20.dp, vertical = 14.dp),

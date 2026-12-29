@@ -37,6 +37,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -274,18 +275,26 @@ fun MediaDefaultsCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                videoApps.forEach { app ->
-                    val selected = settings.defaultVideoPackage == app.packageName ||
-                        (settings.defaultVideoPackage.isBlank() && app.packageName == "com.google.android.youtube")
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectVideoPackage(app.packageName, app.appName) },
-                        label = { Text(app.appName) }
-                    )
+            if (videoApps.isEmpty()) {
+                Text(
+                    text = "尚未偵測到已安裝的支援影片 App（支援 YouTube / RVX / ReVanced）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    videoApps.forEach { app ->
+                        val selected = settings.defaultVideoPackage == app.packageName ||
+                            (settings.defaultVideoPackage.isBlank() && app.packageName == "com.google.android.youtube")
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectVideoPackage(app.packageName, app.appName) },
+                            label = { Text(app.appName) }
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -295,21 +304,29 @@ fun MediaDefaultsCard(
                 color = MaterialTheme.colorScheme.primary
             )
             Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                musicApps.forEach { app ->
-                    val selected = settings.defaultMusicPackage == app.packageName ||
-                        (
-                            settings.defaultMusicPackage.isBlank() &&
-                                app.packageName == "com.google.android.apps.youtube.music"
-                            )
-                    FilterChip(
-                        selected = selected,
-                        onClick = { onSelectMusicPackage(app.packageName, app.appName) },
-                        label = { Text(app.appName) }
-                    )
+            if (musicApps.isEmpty()) {
+                Text(
+                    text = "尚未偵測到已安裝的支援音樂 App（支援 YouTube Music / RVX Music / ReVanced Music / Spotify）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    musicApps.forEach { app ->
+                        val selected = settings.defaultMusicPackage == app.packageName ||
+                            (
+                                settings.defaultMusicPackage.isBlank() &&
+                                    app.packageName == "com.google.android.apps.youtube.music"
+                                )
+                        FilterChip(
+                            selected = selected,
+                            onClick = { onSelectMusicPackage(app.packageName, app.appName) },
+                            label = { Text(app.appName) }
+                        )
+                    }
                 }
             }
         }
@@ -322,8 +339,8 @@ fun WebhookShortcutsCard(
     onSaveWebhooks: (List<WebhookShortcut>) -> Unit,
     onTestWebhook: (WebhookShortcut) -> Unit
 ) {
-    var phraseDraft by remember { mutableStateOf("") }
-    var urlDraft by remember { mutableStateOf("") }
+    var phraseDraft by rememberSaveable { mutableStateOf("") }
+    var urlDraft by rememberSaveable { mutableStateOf("") }
     var pendingDeleteHook by remember { mutableStateOf<WebhookShortcut?>(null) }
 
     Card(
@@ -432,9 +449,9 @@ fun WebhookShortcutsCard(
 
 @Composable
 fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<ContactAlias>) -> Unit) {
-    var spokenDraft by remember { mutableStateOf("") }
-    var igDraft by remember { mutableStateOf("") }
-    var lineDraft by remember { mutableStateOf("") }
+    var spokenDraft by rememberSaveable { mutableStateOf("") }
+    var igDraft by rememberSaveable { mutableStateOf("") }
+    var lineDraft by rememberSaveable { mutableStateOf("") }
     var pendingDeleteAlias by remember { mutableStateOf<ContactAlias?>(null) }
 
     Card(
