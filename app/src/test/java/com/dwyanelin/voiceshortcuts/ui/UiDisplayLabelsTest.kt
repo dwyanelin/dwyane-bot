@@ -2,8 +2,10 @@ package com.dwyanelin.voiceshortcuts.ui
 
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
 import com.dwyanelin.voiceshortcuts.domain.model.CommandActionType
+import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -27,6 +29,31 @@ class UiDisplayLabelsTest {
         assertEquals("自訂捷徑（多步驟）", UiDisplayLabels.engineLabel("MACRO_MULTI"))
         assertEquals("Webhook 捷徑", UiDisplayLabels.engineLabel("WEBHOOK"))
         assertEquals("CUSTOM_ENGINE", UiDisplayLabels.engineLabel("CUSTOM_ENGINE"))
+    }
+
+    @Test
+    fun commandSourceBadgeOmitsPlainLocalNluAndDuplicateWebhookLabel() {
+        assertNull(UiDisplayLabels.commandSourceBadge("LOCAL_NLU", CommandActionType.NAVIGATE))
+        assertNull(UiDisplayLabels.commandSourceBadge("WEBHOOK", CommandActionType.WEBHOOK))
+        assertEquals("多步驟", UiDisplayLabels.commandSourceBadge("LOCAL_NLU_MULTI", CommandActionType.NAVIGATE))
+        assertEquals("自訂捷徑", UiDisplayLabels.commandSourceBadge("MACRO", CommandActionType.MEDIA_SEARCH))
+        assertEquals("自訂捷徑（多步驟）", UiDisplayLabels.commandSourceBadge("MACRO_MULTI", CommandActionType.NAVIGATE))
+    }
+
+    @Test
+    fun transcriptPlaceholderAdaptsToWakeWordAndAlwaysOnModes() {
+        assertEquals(
+            "等待語音輸入…（例如：「嘿語音捷徑，導航去台北 101」）",
+            UiDisplayLabels.transcriptPlaceholder(ListeningMode.WAKE_WORD, "嘿語音捷徑")
+        )
+        assertEquals(
+            "等待語音輸入…（例如：「導航去台北 101」）",
+            UiDisplayLabels.transcriptPlaceholder(ListeningMode.ALWAYS_ON, "嘿語音捷徑")
+        )
+        assertEquals(
+            "等待語音輸入…（例如：「導航去台北 101」）",
+            UiDisplayLabels.transcriptPlaceholder(ListeningMode.PUSH_TO_TALK, "嘿語音捷徑")
+        )
     }
 
     @Test

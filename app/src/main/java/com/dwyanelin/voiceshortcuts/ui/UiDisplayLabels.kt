@@ -2,6 +2,7 @@ package com.dwyanelin.voiceshortcuts.ui
 
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
 import com.dwyanelin.voiceshortcuts.domain.model.CommandActionType
+import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
 
 /**
  * Distinct live visual states for the Command Center voice orb and app bar readiness indicator.
@@ -51,6 +52,30 @@ object UiDisplayLabels {
             else -> return sourceEngine
         }
         return if (isMulti) "$baseLabel（多步驟）" else baseLabel
+    }
+
+    /**
+     * Returns an optional secondary source badge for the Command Center card.
+     * Omits plain `LOCAL_NLU` (since all parsing is local) and avoids duplicating [actionLabel].
+     */
+    fun commandSourceBadge(sourceEngine: String, actionType: CommandActionType): String? {
+        val badge = when (sourceEngine) {
+            "LOCAL_NLU" -> null
+            "LOCAL_NLU_MULTI" -> "多步驟"
+            "MACRO" -> "自訂捷徑"
+            "MACRO_MULTI" -> "自訂捷徑（多步驟）"
+            "WEBHOOK" -> "Webhook 捷徑"
+            else -> engineLabel(sourceEngine)
+        } ?: return null
+        return badge.takeIf { it != actionLabel(actionType) }
+    }
+
+    fun transcriptPlaceholder(listeningMode: ListeningMode, primaryWakePhrase: String? = null): String {
+        if (listeningMode == ListeningMode.WAKE_WORD) {
+            val wake = primaryWakePhrase?.trim().orEmpty().ifEmpty { "嘿語音捷徑" }
+            return "等待語音輸入…（例如：「$wake，導航去台北 101」）"
+        }
+        return "等待語音輸入…（例如：「導航去台北 101」）"
     }
 
     fun resolveOrbState(

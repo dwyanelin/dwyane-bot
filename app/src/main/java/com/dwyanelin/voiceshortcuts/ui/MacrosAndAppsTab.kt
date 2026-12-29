@@ -367,7 +367,7 @@ private fun MacroItemCard(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("測試執行")
+                    Text("執行")
                 }
                 TextButton(onClick = onRequestEdit) {
                     Icon(

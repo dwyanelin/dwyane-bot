@@ -86,7 +86,7 @@ fun CommandCenterTab(
 
     val quickSamples = listOf(
         "導航去台北 101",
-        "在 YouTube 搜尋周杰倫晴天",
+        "播放Sabrina Carpenter",
         "設定 5 分鐘計時器",
         "設明天早上七點半的鬧鐘",
         "打開 LINE",
@@ -134,6 +134,8 @@ fun CommandCenterTab(
         Spacer(modifier = Modifier.height(16.dp))
         TranscriptFeedbackCard(
             orbState = orbState,
+            listeningMode = settings.listeningMode,
+            primaryWakePhrase = settings.wakePhrases.firstOrNull(),
             liveTranscript = liveTranscript,
             lastParsed = lastParsedCommand
         )
@@ -147,7 +149,7 @@ fun CommandCenterTab(
             singleLine = true,
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
             keyboardActions = KeyboardActions(onSend = { submitManualCommand() }),
-            label = { Text("文字模擬測試指令（開會靜音時也可直接輸入）") },
+            label = { Text("文字指令（靜音場所）") },
             trailingIcon = {
                 IconButton(
                     onClick = submitManualCommand,
@@ -343,7 +345,13 @@ private fun SafetyConfirmationCard(pending: PendingConfirmation, onConfirm: () -
 }
 
 @Composable
-private fun TranscriptFeedbackCard(orbState: CockpitOrbState, liveTranscript: String, lastParsed: ParsedCommand?) {
+private fun TranscriptFeedbackCard(
+    orbState: CockpitOrbState,
+    listeningMode: ListeningMode,
+    primaryWakePhrase: String?,
+    liveTranscript: String,
+    lastParsed: ParsedCommand?
+) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -364,7 +372,9 @@ private fun TranscriptFeedbackCard(orbState: CockpitOrbState, liveTranscript: St
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
-                text = liveTranscript.ifBlank { "等待語音輸入…（例如：「嘿語音捷徑，導航去台北 101」）" },
+                text = liveTranscript.ifBlank {
+                    UiDisplayLabels.transcriptPlaceholder(listeningMode, primaryWakePhrase)
+                },
                 style = MaterialTheme.typography.bodyLarge,
                 color = if (liveTranscript.isBlank()) {
                     MaterialTheme.colorScheme.onSurfaceVariant
@@ -374,8 +384,11 @@ private fun TranscriptFeedbackCard(orbState: CockpitOrbState, liveTranscript: St
             )
             if (lastParsed != null) {
                 Spacer(modifier = Modifier.height(12.dp))
-                val engineLabel = UiDisplayLabels.engineLabel(lastParsed.sourceEngine)
                 val actionLabel = UiDisplayLabels.actionLabel(lastParsed.actionType)
+                val sourceBadge = UiDisplayLabels.commandSourceBadge(
+                    sourceEngine = lastParsed.sourceEngine,
+                    actionType = lastParsed.actionType
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
@@ -388,16 +401,18 @@ private fun TranscriptFeedbackCard(orbState: CockpitOrbState, liveTranscript: St
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
-                    Surface(
-                        shape = RoundedCornerShape(8.dp),
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh
-                    ) {
-                        Text(
-                            text = engineLabel,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                        )
+                    if (sourceBadge != null) {
+                        Surface(
+                            shape = RoundedCornerShape(8.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh
+                        ) {
+                            Text(
+                                text = sourceBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(6.dp))
