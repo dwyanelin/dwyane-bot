@@ -207,6 +207,7 @@ fun MacrosAndAppsTab(
 
 @Composable
 private fun AppSearchHeader(count: Int, query: String, onQueryChange: (String) -> Unit) {
+    val focusManager = LocalFocusManager.current
     Spacer(modifier = Modifier.height(6.dp))
     Text(
         text = "本機可語音開啟的應用程式（$count）",
@@ -220,6 +221,8 @@ private fun AppSearchHeader(count: Int, query: String, onQueryChange: (String) -
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         singleLine = true,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { focusManager.clearFocus() }),
         leadingIcon = {
             Icon(Icons.Default.Search, contentDescription = null)
         },
