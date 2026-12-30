@@ -172,17 +172,25 @@ class AudioRecordStandbyEngine(
             wavBytes = wavBytes,
             apiKey = apiKey,
             preferredModel = model,
-            onModelAttempt = { activeModel, _ ->
-                onStatusUpdate("收到語音，正在使用 $activeModel 辨識（高負載將自動備援）")
+            onModelAttempt = { activeModel, isFallback ->
+                val displayModel = GeminiIntentClient.displayName(activeModel)
+                val statusMsg = if (isFallback) {
+                    "主模型暫時忙碌，已切換至 $displayModel 備援辨識…"
+                } else {
+                    "收到語音，正在使用 $displayModel 辨識（高負載將自動備援）"
+                }
+                onStatusUpdate(statusMsg)
             }
         )
         when (result) {
             is AudioTranscriptionResult.Success -> {
-                onStatusUpdate("已透過 ${result.usedModel} 辨識：${result.transcript}")
+                val displayModel = GeminiIntentClient.displayName(result.usedModel)
+                onStatusUpdate("已透過 $displayModel 辨識：${result.transcript}")
                 onTranscriptReady(result.transcript, result.usedModel)
             }
             is AudioTranscriptionResult.NoiseIgnored -> {
-                onStatusUpdate("零打斷待命中（${result.usedModel} 已略過背景音）")
+                val displayModel = GeminiIntentClient.displayName(result.usedModel)
+                onStatusUpdate("零打斷待命中（$displayModel 已略過背景音）")
             }
             is AudioTranscriptionResult.Failure -> {
                 onStatusUpdate("辨識異常：${result.reason}（請確認網路或 API 金鑰）")

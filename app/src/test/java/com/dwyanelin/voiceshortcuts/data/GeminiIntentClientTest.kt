@@ -41,37 +41,44 @@ class GeminiIntentClientTest {
     }
 
     @Test
-    fun `resolves official two-model audio primary and previous-gen fallback pair`() {
+    fun `resolves mutual two-model audio primary and fallback pair between Transcribe 1 and Helium`() {
         assertEquals(
-            listOf("gemini-transcribe-1", "gemini-3.5-transcribe"),
+            listOf("gemini-transcribe-1", "gemini-helium"),
             GeminiIntentClient.resolveAudioModelPair("gemini-transcribe-1")
         )
         assertEquals(
-            listOf("gemini-3.5-transcribe", "gemini-transcribe-1"),
-            GeminiIntentClient.resolveAudioModelPair("gemini-3.5-transcribe")
-        )
-        assertEquals(
-            listOf("gemini-helium", "gemini-3.5-transcribe"),
+            listOf("gemini-helium", "gemini-transcribe-1"),
             GeminiIntentClient.resolveAudioModelPair("gemini-helium")
         )
         assertEquals(
-            listOf("gemini-helium", "gemini-3.5-transcribe"),
+            listOf("gemini-helium", "gemini-transcribe-1"),
             GeminiIntentClient.resolveAudioModelPair("gemini-4-hydrogen")
         )
         assertEquals(
-            listOf("gemini-transcribe-1", "gemini-3.5-transcribe"),
+            listOf("gemini-transcribe-1", "gemini-helium"),
+            GeminiIntentClient.resolveAudioModelPair("gemini-3.5-transcribe")
+        )
+        assertEquals(
+            listOf("gemini-transcribe-1", "gemini-helium"),
             GeminiIntentClient.resolveAudioModelPair("gemini-3.5-flash-lite")
         )
     }
 
     @Test
-    fun `exposes focused three-model audio lineup and normalizes legacy selections`() {
+    fun `exposes focused two-model audio lineup, friendly display names, and normalizes legacy selections`() {
         assertEquals(
-            listOf("gemini-transcribe-1", "gemini-3.5-transcribe", "gemini-helium"),
+            listOf("gemini-transcribe-1", "gemini-helium"),
             GeminiIntentClient.supportedModels.map { it.first }
         )
+        assertEquals("Gemini Transcribe 1", GeminiIntentClient.displayName("gemini-transcribe-1"))
+        assertEquals("Gemini Helium", GeminiIntentClient.displayName("gemini-helium"))
+        assertEquals("gemini-future-2", GeminiIntentClient.displayName("gemini-future-2"))
         assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-4-hydrogen"))
         assertEquals("gemini-helium", GeminiIntentClient.normalizeSelectedModel("gemini-helium"))
+        assertEquals(
+            GeminiIntentClient.PRIMARY_AUDIO_MODEL,
+            GeminiIntentClient.normalizeSelectedModel("gemini-3.5-transcribe")
+        )
         assertEquals(
             GeminiIntentClient.PRIMARY_AUDIO_MODEL,
             GeminiIntentClient.normalizeSelectedModel("gemini-3.5-flash-lite")

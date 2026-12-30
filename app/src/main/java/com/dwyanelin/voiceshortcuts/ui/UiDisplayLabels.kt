@@ -1,5 +1,6 @@
 package com.dwyanelin.voiceshortcuts.ui
 
+import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.domain.model.AssistantStatus
 import com.dwyanelin.voiceshortcuts.domain.model.CommandActionType
 import com.dwyanelin.voiceshortcuts.domain.model.ListeningMode
@@ -28,12 +29,10 @@ object UiDisplayLabels {
     fun speechModelLabel(speechModel: String?): String? {
         val trimmed = speechModel?.trim().orEmpty()
         if (trimmed.isEmpty()) return null
-        return when (trimmed) {
-            SPEECH_MODEL_SYSTEM -> "系統語音"
-            "gemini-transcribe-1" -> "Gemini Transcribe 1"
-            "gemini-3.5-transcribe" -> "Gemini 3.5 Transcribe"
-            "gemini-helium" -> "Gemini Helium"
-            else -> trimmed
+        return if (trimmed == SPEECH_MODEL_SYSTEM) {
+            "系統語音"
+        } else {
+            GeminiIntentClient.displayName(trimmed)
         }
     }
 

@@ -315,7 +315,8 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             apiKeyState = uiState.apiKeyState,
             selectedModel = settings.geminiModel,
             onSelectModel = { model ->
-                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $model")
+                val displayModel = GeminiIntentClient.displayName(model)
+                callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $displayModel")
             },
             onApplyKey = callbacks.onApplyApiKey,
             onRemoveKey = callbacks.onRemoveApiKey,
@@ -1009,8 +1010,11 @@ private fun GeminiKeyCard(
             }
 
             Spacer(modifier = Modifier.height(14.dp))
+            val fallbackModelLabel = GeminiIntentClient.displayName(
+                GeminiIntentClient.resolveAudioModelPair(selectedModel).last()
+            )
             Text(
-                text = "選擇語音主力模型（高負載將自動切換至官方上一代語音備援 ${GeminiIntentClient.FALLBACK_AUDIO_MODEL}）：",
+                text = "選擇語音主力模型（高負載將自動備援至 $fallbackModelLabel）：",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.primary
             )
