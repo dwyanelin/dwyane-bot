@@ -49,22 +49,27 @@ class VoiceStandbyService : Service() {
     private lateinit var mediaAudioRouteMonitor: MediaAudioRouteMonitor
     private var speechRecognizer: SpeechRecognizer? = null
     private var audioRecordEngine: AudioRecordStandbyEngine? = null
-    private var shouldContinueListening = false
-    private var isSingleShot = false
+    private val sessionState = StandbySessionState()
     private var isYieldingToMedia = false
     private var isZeroInterruptModeActive = false
     private var isZeroInterruptYieldingToSpeaker = false
     private var lastNotificationText: String? = null
     private var awakeWindowUntilMs = 0L
 
+    private val resumeStandbyRunnable = Runnable {
+        if (sessionState.shouldContinueListening && !sessionState.isSingleShot) {
+            startAppropriateStandbyEngine(preserveTranscript = true)
+        }
+    }
+
     private val zeroInterruptResumeRunnable = Runnable {
-        if (shouldContinueListening && isZeroInterruptModeActive) {
+        if (sessionState.shouldContinueListening && isZeroInterruptModeActive) {
             reconcileZeroInterruptRouting(allowImmediateResume = true)
         }
     }
 
     private val zeroInterruptReconcileRunnable = Runnable {
-        if (shouldContinueListening && isZeroInterruptModeActive) {
+        if (sessionState.shouldContinueListening && isZeroInterruptModeActive) {
             reconcileZeroInterruptRouting(allowImmediateResume = false)
             schedulePeriodicZeroInterruptReconcile()
         }
@@ -86,7 +91,7 @@ class VoiceStandbyService : Service() {
                 .distinctUntilChanged()
                 .drop(1)
                 .collect {
-                    if (!shouldContinueListening || isSingleShot) return@collect
+                    if (!sessionState.shouldContinueListening || sessionState.isSingleShot) return@collect
                     refreshActiveModePresentation()
                 }
         }
@@ -123,18 +128,18 @@ class VoiceStandbyService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_SINGLE_SHOT -> {
-                isSingleShot = true
-                shouldContinueListening = false
+                mainHandler.removeCallbacks(resumeStandbyRunnable)
+                sessionState.onStartSingleShot()
                 stopZeroInterruptOrchestration()
                 promoteToForeground("正在聆聽單次語音指令…")
                 AssistantRuntimeBus.updateStandbyState(true)
                 AssistantRuntimeBus.updateActiveEngineLabel("單次即時語音收音")
                 startSystemRecognizerCycle(delayMs = 80L)
-                return START_NOT_STICKY
+                return if (sessionState.resumeStandbyAfterSingleShot) START_STICKY else START_NOT_STICKY
             }
             else -> {
-                isSingleShot = false
-                shouldContinueListening = true
+                mainHandler.removeCallbacks(resumeStandbyRunnable)
+                sessionState.onStartStandby()
                 startAppropriateStandbyEngine()
                 return START_STICKY
             }
@@ -142,7 +147,7 @@ class VoiceStandbyService : Service() {
     }
 
     override fun onDestroy() {
-        shouldContinueListening = false
+        sessionState.onStopAll()
         stopZeroInterruptOrchestration()
         mainHandler.removeCallbacksAndMessages(null)
         destroyRecognizer()
@@ -151,7 +156,7 @@ class VoiceStandbyService : Service() {
         super.onDestroy()
     }
 
-    private fun startAppropriateStandbyEngine() {
+    private fun startAppropriateStandbyEngine(preserveTranscript: Boolean = false) {
         val settings = AssistantRuntimeBus.settings.value
         val apiKey = AssistantRuntimeBus.preferencesRepository.getGeminiApiKey()
         val useZeroInterrupt = settings.zeroInterruptAudioMode && apiKey.isNotBlank()
@@ -164,7 +169,7 @@ class VoiceStandbyService : Service() {
             isZeroInterruptModeActive = true
             isZeroInterruptYieldingToSpeaker = false
             mediaAudioRouteMonitor.startObserving(mainHandler) {
-                if (shouldContinueListening && isZeroInterruptModeActive) {
+                if (sessionState.shouldContinueListening && isZeroInterruptModeActive) {
                     reconcileZeroInterruptRouting(allowImmediateResume = false)
                 }
             }
@@ -177,9 +182,11 @@ class VoiceStandbyService : Service() {
             AssistantRuntimeBus.updateActiveEngineLabel(
                 systemEngineLabel(yieldingNow = false)
             )
-            AssistantRuntimeBus.updateLiveTranscript(
-                UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
-            )
+            if (!preserveTranscript) {
+                AssistantRuntimeBus.updateLiveTranscript(
+                    UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
+                )
+            }
             promoteToForeground(
                 UiDisplayLabels.systemStandbyNotificationText(
                     mode = settings.listeningMode,
@@ -321,7 +328,7 @@ class VoiceStandbyService : Service() {
     }
 
     private fun stopStandbyAndSelf() {
-        shouldContinueListening = false
+        sessionState.onStopAll()
         isYieldingToMedia = false
         lastNotificationText = null
         stopZeroInterruptOrchestration()
@@ -334,6 +341,17 @@ class VoiceStandbyService : Service() {
         AssistantRuntimeBus.updateStandbyState(false)
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
+    }
+
+    private fun finishSingleShot() {
+        destroyRecognizer()
+        when (sessionState.onCompleteSingleShot()) {
+            SingleShotCompletionAction.RESUME_STANDBY -> {
+                mainHandler.removeCallbacks(resumeStandbyRunnable)
+                mainHandler.postDelayed(resumeStandbyRunnable, SINGLE_SHOT_RESUME_DELAY_MS)
+            }
+            SingleShotCompletionAction.STOP_SERVICE -> stopStandbyAndSelf()
+        }
     }
 
     private fun isMediaCurrentlyPlaying(): Boolean = mediaAudioRouteMonitor.isMediaCurrentlyPlaying()
@@ -368,15 +386,15 @@ class VoiceStandbyService : Service() {
     private fun startSystemRecognizerCycle(delayMs: Long) {
         mainHandler.removeCallbacksAndMessages(null)
         mainHandler.postDelayed({
-            if (!shouldContinueListening && !isSingleShot) return@postDelayed
+            if (!sessionState.shouldContinueListening && !sessionState.isSingleShot) return@postDelayed
 
-            if (!isSingleShot && AssistantRuntimeBus.isTtsSpeaking()) {
+            if (!sessionState.isSingleShot && AssistantRuntimeBus.isTtsSpeaking()) {
                 scheduleRestartIfActive(700L)
                 return@postDelayed
             }
 
             val settings = AssistantRuntimeBus.settings.value
-            if (!isSingleShot && isMediaCurrentlyPlaying()) {
+            if (!sessionState.isSingleShot && isMediaCurrentlyPlaying()) {
                 destroyRecognizer()
                 AssistantRuntimeBus.resetLiveAudioLevel()
                 isYieldingToMedia = true
@@ -417,13 +435,19 @@ class VoiceStandbyService : Service() {
                 putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
             runCatching { recognizer.startListening(recognizerIntent) }
-                .onFailure { scheduleRestartIfActive(1_200L) }
+                .onFailure {
+                    if (sessionState.isSingleShot) {
+                        finishSingleShot()
+                    } else {
+                        scheduleRestartIfActive(1_200L)
+                    }
+                }
         }, delayMs)
     }
 
     private fun createRecognitionListener(): RecognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
-            if (!isSingleShot) {
+            if (!sessionState.isSingleShot) {
                 restoreReadyStateIfYielded(AssistantRuntimeBus.settings.value)
             }
         }
@@ -461,9 +485,8 @@ class VoiceStandbyService : Service() {
                 processRecognizedSpeech(topTranscript, speechModel = UiDisplayLabels.SPEECH_MODEL_SYSTEM)
             }
 
-            if (isSingleShot) {
-                isSingleShot = false
-                stopStandbyAndSelf()
+            if (sessionState.isSingleShot) {
+                finishSingleShot()
             } else {
                 scheduleRestartIfActive(350L)
             }
@@ -471,9 +494,8 @@ class VoiceStandbyService : Service() {
 
         override fun onError(error: Int) {
             AssistantRuntimeBus.resetLiveAudioLevel()
-            if (isSingleShot) {
-                isSingleShot = false
-                stopStandbyAndSelf()
+            if (sessionState.isSingleShot) {
+                finishSingleShot()
                 return
             }
             val backoff = if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY) 1_500L else 450L
@@ -487,7 +509,7 @@ class VoiceStandbyService : Service() {
         val settings = AssistantRuntimeBus.settings.value
         val now = System.currentTimeMillis()
         val effectiveMode = when {
-            isSingleShot -> ListeningMode.PUSH_TO_TALK
+            sessionState.isSingleShot -> ListeningMode.PUSH_TO_TALK
             now < awakeWindowUntilMs -> ListeningMode.ALWAYS_ON
             else -> settings.listeningMode
         }
@@ -518,7 +540,7 @@ class VoiceStandbyService : Service() {
     }
 
     private fun scheduleRestartIfActive(delayMs: Long) {
-        if (shouldContinueListening) {
+        if (sessionState.shouldContinueListening) {
             startSystemRecognizerCycle(delayMs)
         }
     }
@@ -611,6 +633,7 @@ class VoiceStandbyService : Service() {
         private const val NOTIFICATION_ID = 1008
         private const val GOOGLE_BLUE_NOTIFICATION_COLOR = 0xFF4285F4.toInt()
         private const val SPEAKER_RESUME_DEBOUNCE_MS = 600L
+        private const val SINGLE_SHOT_RESUME_DELAY_MS = 350L
         private const val ZERO_INTERRUPT_RECONCILE_MS = 1_500L
         private const val SYSTEM_READY_PREFIX = "本機語音待命中（可正常使用）"
         private const val MEDIA_YIELD_MESSAGE =
