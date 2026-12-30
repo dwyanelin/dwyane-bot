@@ -25,6 +25,7 @@ import com.dwyanelin.voiceshortcuts.MainActivity
 import com.dwyanelin.voiceshortcuts.R
 import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.domain.audio.MediaOutputRoute
+import com.dwyanelin.voiceshortcuts.domain.audio.VoiceActivityBuffer
 import com.dwyanelin.voiceshortcuts.domain.audio.VoiceLevelNormalizer
 import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptCaptureAction
 import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptRoutingPolicy
@@ -174,7 +175,7 @@ class VoiceStandbyService : Service() {
             isYieldingToMedia = false
             val primaryWake = UiDisplayLabels.primaryWakePhrase(settings.wakePhrases)
             AssistantRuntimeBus.updateActiveEngineLabel(
-                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+                systemEngineLabel(yieldingNow = false)
             )
             AssistantRuntimeBus.updateLiveTranscript(
                 UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
@@ -280,11 +281,12 @@ class VoiceStandbyService : Service() {
                 promoteToForegroundIfChanged(notificationText)
 
                 val engine = ensureAudioRecordEngine()
-                if (!engine.isRunningWith(apiKey, settings.geminiModel, settings.vadSensitivityRms)) {
+                val baseVadRms = VoiceActivityBuffer.DEFAULT_BASE_THRESHOLD_RMS
+                if (!engine.isRunningWith(apiKey, settings.geminiModel, baseVadRms)) {
                     engine.start(
                         apiKey = apiKey,
                         model = settings.geminiModel,
-                        vadThresholdRms = settings.vadSensitivityRms
+                        vadThresholdRms = baseVadRms
                     )
                 }
                 if (recoveredFromSpeakerYield) {
@@ -336,10 +338,10 @@ class VoiceStandbyService : Service() {
 
     private fun isMediaCurrentlyPlaying(): Boolean = mediaAudioRouteMonitor.isMediaCurrentlyPlaying()
 
-    private fun systemEngineLabel(autoYield: Boolean, yieldingNow: Boolean): String = when {
-        yieldingNow -> "系統語音引擎（影音播放中 · 已自動避讓）"
-        autoYield -> "系統語音引擎（播音樂時自動避讓保護）"
-        else -> "系統語音引擎（標準模式）"
+    private fun systemEngineLabel(yieldingNow: Boolean): String = if (yieldingNow) {
+        "系統語音引擎（影音播放中 · 已自動避讓）"
+    } else {
+        "系統語音引擎（播音樂時自動避讓保護）"
     }
 
     private fun restoreReadyStateIfYielded(settings: AppSettings) {
@@ -348,7 +350,7 @@ class VoiceStandbyService : Service() {
         if (isYieldingToMedia || currentText.isBlank() || currentText == MEDIA_YIELD_MESSAGE) {
             isYieldingToMedia = false
             AssistantRuntimeBus.updateActiveEngineLabel(
-                systemEngineLabel(settings.autoYieldDuringMediaPlayback, yieldingNow = false)
+                systemEngineLabel(yieldingNow = false)
             )
             AssistantRuntimeBus.updateLiveTranscript(
                 UiDisplayLabels.systemReadyTranscript(settings.listeningMode, primaryWake)
@@ -374,12 +376,12 @@ class VoiceStandbyService : Service() {
             }
 
             val settings = AssistantRuntimeBus.settings.value
-            if (!isSingleShot && settings.autoYieldDuringMediaPlayback && isMediaCurrentlyPlaying()) {
+            if (!isSingleShot && isMediaCurrentlyPlaying()) {
                 destroyRecognizer()
                 AssistantRuntimeBus.resetLiveAudioLevel()
                 isYieldingToMedia = true
                 AssistantRuntimeBus.updateActiveEngineLabel(
-                    systemEngineLabel(autoYield = true, yieldingNow = true)
+                    systemEngineLabel(yieldingNow = true)
                 )
                 AssistantRuntimeBus.updateLiveTranscript(MEDIA_YIELD_MESSAGE)
                 promoteToForegroundIfChanged(
