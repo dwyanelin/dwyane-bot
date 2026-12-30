@@ -18,7 +18,10 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -41,11 +44,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
-import com.dwyanelin.voiceshortcuts.data.NotionClient
 import com.dwyanelin.voiceshortcuts.domain.model.AppSettings
 import com.dwyanelin.voiceshortcuts.domain.model.ContactAlias
 import com.dwyanelin.voiceshortcuts.domain.model.InstalledAppInfo
@@ -53,6 +56,7 @@ import com.dwyanelin.voiceshortcuts.domain.model.WebhookShortcut
 import com.dwyanelin.voiceshortcuts.domain.nlu.AppAliasCatalog
 import com.dwyanelin.voiceshortcuts.service.ApiKeyUiState
 import com.dwyanelin.voiceshortcuts.ui.theme.ConfirmDestructiveDialog
+import com.dwyanelin.voiceshortcuts.ui.theme.LocalVoiceShortcutsBrandColors
 import com.dwyanelin.voiceshortcuts.ui.theme.VerifiedCredentialBanner
 import java.util.UUID
 
@@ -63,15 +67,24 @@ fun NotionIntegrationCard(
     onApplyToken: (String) -> Unit,
     onRemoveToken: () -> Unit,
     onOpenExternalUrl: (String) -> Unit,
-    onSaveTargets: (todoUrl: String, ideaUrl: String) -> Unit
+    onSaveTargets: (todoUrl: String, ideaUrl: String, feedbackMessage: String) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     var tokenDraft by remember { mutableStateOf("") }
     var tokenVisible by remember { mutableStateOf(false) }
-    var todoUrlDraft by remember(settings.notionTodoTarget) {
+    var todoUrlDraft by rememberSaveable(settings.notionTodoTarget) {
         mutableStateOf(settings.notionTodoTarget)
     }
-    var ideaUrlDraft by remember(settings.notionIdeaTarget) {
+    var ideaUrlDraft by rememberSaveable(settings.notionIdeaTarget) {
         mutableStateOf(settings.notionIdeaTarget)
+    }
+    val formState = remember(todoUrlDraft, ideaUrlDraft, settings.notionTodoTarget, settings.notionIdeaTarget) {
+        SettingsFormValidation.evaluateNotionTargets(
+            todoDraft = todoUrlDraft,
+            ideaDraft = ideaUrlDraft,
+            savedTodo = settings.notionTodoTarget,
+            savedIdea = settings.notionIdeaTarget
+        )
     }
 
     Card(
@@ -124,44 +137,86 @@ fun NotionIntegrationCard(
             }
 
             Spacer(modifier = Modifier.height(12.dp))
-            OutlinedTextField(
+            NotionUrlField(
                 value = todoUrlDraft,
                 onValueChange = { todoUrlDraft = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true,
-                label = { Text("To-Do 頁面或資料庫網址（自動辨識頁面／資料庫）") },
-                supportingText = {
-                    val idPreview = NotionClient.extractNotionId(todoUrlDraft)
-                    val hint = if (todoUrlDraft.isBlank()) {
-                        "直接貼上 Notion 頁面或資料庫分享連結即可"
-                    } else if (idPreview != null) {
-                        "已解析目標 ID：${idPreview.take(8)}…"
-                    } else {
-                        "無法解析 Notion 32 碼 ID，請確認連結完整"
-                    }
-                    Text(hint)
-                }
+                label = "To-Do 頁面或資料庫網址（自動辨識頁面／資料庫）",
+                fieldState = formState.todo
             )
             Spacer(modifier = Modifier.height(8.dp))
-            OutlinedTextField(
+            NotionUrlField(
                 value = ideaUrlDraft,
                 onValueChange = { ideaUrlDraft = it },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp),
-                singleLine = true,
-                label = { Text("靈感筆記頁面或資料庫網址（選填，留空則共用 To-Do）") }
+                label = "靈感筆記頁面或資料庫網址（選填，留空則共用 To-Do）",
+                fieldState = formState.idea
             )
             Spacer(modifier = Modifier.height(10.dp))
-            OutlinedButton(
-                onClick = { onSaveTargets(todoUrlDraft.trim(), ideaUrlDraft.trim()) },
+            Button(
+                onClick = {
+                    focusManager.clearFocus()
+                    onSaveTargets(formState.todo.trimmed, formState.idea.trimmed, formState.savedFeedbackMessage)
+                },
+                enabled = formState.canSave,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
             ) {
-                Text("儲存 Notion 目標網址")
+                if (formState.isSynced) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(formState.buttonLabel)
             }
         }
     }
+}
+
+@Composable
+private fun NotionUrlField(value: String, onValueChange: (String) -> Unit, label: String, fieldState: NotionUrlFieldState) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
+    OutlinedTextField(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        singleLine = true,
+        isError = fieldState.isInvalid,
+        label = { Text(label) },
+        trailingIcon = when {
+            fieldState.isInvalid -> {
+                {
+                    Icon(
+                        imageVector = Icons.Default.ErrorOutline,
+                        contentDescription = "網址格式無效",
+                        tint = MaterialTheme.colorScheme.error
+                    )
+                }
+            }
+            fieldState.isSaved -> {
+                {
+                    Icon(
+                        imageVector = Icons.Default.CheckCircle,
+                        contentDescription = "已儲存目標網址",
+                        tint = brandColors.statusGreen
+                    )
+                }
+            }
+            else -> null
+        },
+        supportingText = {
+            Text(
+                text = fieldState.supportingText,
+                color = when {
+                    fieldState.isInvalid -> MaterialTheme.colorScheme.error
+                    fieldState.isSaved -> brandColors.statusGreen
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+    )
 }
 
 @Composable
@@ -339,6 +394,7 @@ fun WebhookShortcutsCard(
     onSaveWebhooks: (List<WebhookShortcut>) -> Unit,
     onTestWebhook: (WebhookShortcut) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     var phraseDraft by rememberSaveable { mutableStateOf("") }
     var urlDraft by rememberSaveable { mutableStateOf("") }
     var pendingDeleteHook by remember { mutableStateOf<WebhookShortcut?>(null) }
@@ -421,6 +477,7 @@ fun WebhookShortcutsCard(
                         onSaveWebhooks(webhooks + added)
                         phraseDraft = ""
                         urlDraft = ""
+                        focusManager.clearFocus()
                     }
                 },
                 enabled = phraseDraft.isNotBlank() && urlDraft.isNotBlank(),
@@ -449,6 +506,7 @@ fun WebhookShortcutsCard(
 
 @Composable
 fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<ContactAlias>) -> Unit) {
+    val focusManager = LocalFocusManager.current
     var spokenDraft by rememberSaveable { mutableStateOf("") }
     var igDraft by rememberSaveable { mutableStateOf("") }
     var lineDraft by rememberSaveable { mutableStateOf("") }
@@ -546,6 +604,7 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                         spokenDraft = ""
                         igDraft = ""
                         lineDraft = ""
+                        focusManager.clearFocus()
                     }
                 },
                 enabled = spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank()),

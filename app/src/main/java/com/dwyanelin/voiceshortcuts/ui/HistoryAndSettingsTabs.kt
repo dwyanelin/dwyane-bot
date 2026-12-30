@@ -29,7 +29,10 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -67,11 +70,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -291,7 +296,7 @@ private fun HistoryEntryCard(item: CommandHistoryEntry, formattedTime: String, o
 @Composable
 fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) {
     val settings = uiState.settings
-    var wakeWordsDraft by remember(settings.wakePhrases) {
+    var wakeWordsDraft by rememberSaveable(settings.wakePhrases) {
         mutableStateOf(settings.wakePhrases.joinToString(", "))
     }
 
@@ -325,6 +330,7 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
 
         WakeWordsCard(
             wakeWordsDraft = wakeWordsDraft,
+            savedPhrases = settings.wakePhrases,
             onDraftChange = { wakeWordsDraft = it },
             onSave = { parsed ->
                 callbacks.onUpdateSettings(
@@ -342,10 +348,10 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             onApplyToken = callbacks.onApplyNotionToken,
             onRemoveToken = callbacks.onRemoveNotionToken,
             onOpenExternalUrl = callbacks.onOpenExternalUrl,
-            onSaveTargets = { todoUrl, ideaUrl ->
+            onSaveTargets = { todoUrl, ideaUrl, feedback ->
                 callbacks.onUpdateSettings(
                     settings.copy(notionTodoTarget = todoUrl, notionIdeaTarget = ideaUrl),
-                    "已儲存 Notion 目標網址"
+                    feedback
                 )
             }
         )
@@ -435,11 +441,16 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
 }
 
 @Composable
-private fun WakeWordsCard(wakeWordsDraft: String, onDraftChange: (String) -> Unit, onSave: (List<String>) -> Unit) {
-    val parsed = remember(wakeWordsDraft) {
-        wakeWordsDraft.split(",", "，")
-            .map { it.trim() }
-            .filter { it.isNotEmpty() }
+private fun WakeWordsCard(
+    wakeWordsDraft: String,
+    savedPhrases: List<String>,
+    onDraftChange: (String) -> Unit,
+    onSave: (List<String>) -> Unit
+) {
+    val brandColors = LocalVoiceShortcutsBrandColors.current
+    val focusManager = LocalFocusManager.current
+    val formState = remember(wakeWordsDraft, savedPhrases) {
+        SettingsFormValidation.evaluateWakeWords(wakeWordsDraft, savedPhrases)
     }
     Card(
         shape = RoundedCornerShape(20.dp),
@@ -453,14 +464,59 @@ private fun WakeWordsCard(wakeWordsDraft: String, onDraftChange: (String) -> Uni
                 value = wakeWordsDraft,
                 onValueChange = onDraftChange,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(14.dp),
+                isError = formState.isEmptyError,
+                trailingIcon = when {
+                    formState.isEmptyError -> {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.ErrorOutline,
+                                contentDescription = "喚醒詞不可為空",
+                                tint = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
+                    formState.isSaved -> {
+                        {
+                            Icon(
+                                imageVector = Icons.Default.CheckCircle,
+                                contentDescription = "已儲存喚醒詞",
+                                tint = brandColors.statusGreen
+                            )
+                        }
+                    }
+                    else -> null
+                },
+                supportingText = {
+                    Text(
+                        text = formState.supportingText,
+                        color = when {
+                            formState.isEmptyError -> MaterialTheme.colorScheme.error
+                            formState.isSaved -> brandColors.statusGreen
+                            else -> MaterialTheme.colorScheme.onSurfaceVariant
+                        }
+                    )
+                }
             )
             Spacer(modifier = Modifier.height(10.dp))
             Button(
-                onClick = { onSave(parsed) },
-                enabled = parsed.isNotEmpty()
+                onClick = {
+                    focusManager.clearFocus()
+                    onSave(formState.parsedPhrases)
+                },
+                enabled = formState.canSave,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
             ) {
-                Text("儲存喚醒詞")
+                if (formState.isSaved) {
+                    Icon(
+                        imageVector = Icons.Default.Check,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
+                Text(formState.buttonLabel)
             }
         }
     }
