@@ -102,7 +102,8 @@ class AudioRecordStandbyEngine(
 
         val vad = VoiceActivityBuffer(
             sampleRate = sampleRate,
-            speechThresholdRms = vadThresholdRms
+            speechThresholdRms = vadThresholdRms,
+            adaptiveNoiseFloor = true
         )
         val frameBuffer = ShortArray(800) // 50ms per frame at 16kHz
         var wasSpeaking = false
@@ -117,7 +118,6 @@ class AudioRecordStandbyEngine(
                     vad,
                     wasSpeaking,
                     sampleRate,
-                    vadThresholdRms,
                     apiKey,
                     model
                 )
@@ -137,7 +137,6 @@ class AudioRecordStandbyEngine(
         vad: VoiceActivityBuffer,
         wasSpeaking: Boolean,
         sampleRate: Int,
-        vadThresholdRms: Int,
         apiKey: String,
         model: String
     ): Boolean {
@@ -153,7 +152,12 @@ class AudioRecordStandbyEngine(
         }
 
         val utterancePcm = vad.feedFrame(frameBuffer, readCount)
-        onAudioLevelChanged(VoiceLevelNormalizer.fromPcmRms(vad.lastFrameRms, vadThresholdRms))
+        onAudioLevelChanged(
+            VoiceLevelNormalizer.fromPcmRms(
+                vad.lastFrameRms,
+                vad.effectiveThresholdRms.toInt()
+            )
+        )
         val speakingNow = vad.isCurrentlySpeaking
         if (speakingNow && !wasSpeaking) {
             onStatusUpdate("偵測到說話中，正在收音…")

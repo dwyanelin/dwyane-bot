@@ -2,8 +2,11 @@ package com.dwyanelin.voiceshortcuts.ui
 
 import android.os.Build
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -33,7 +36,9 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ErrorOutline
+import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.WarningAmber
@@ -57,7 +62,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
@@ -311,9 +315,15 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
 
         SmartUnlockGuideCard(onOpenSecuritySettings = callbacks.onOpenSecuritySettings)
 
-        GeminiKeyCard(
+        VoiceEngineSettingsCard(
             apiKeyState = uiState.apiKeyState,
-            selectedModel = settings.geminiModel,
+            settings = settings,
+            onToggleZeroInterrupt = { enabled ->
+                callbacks.onUpdateSettings(
+                    settings.copy(zeroInterruptAudioMode = enabled),
+                    if (enabled) "已啟用零打斷座艙引擎" else "已暫切回免費系統語音（播音樂自動避讓）"
+                )
+            },
             onSelectModel = { model ->
                 val displayModel = GeminiIntentClient.displayName(model)
                 callbacks.onUpdateSettings(settings.copy(geminiModel = model), "已切換模型為 $displayModel")
@@ -321,12 +331,6 @@ fun SettingsAndGuideTab(uiState: SettingsUiState, callbacks: SettingsCallbacks) 
             onApplyKey = callbacks.onApplyApiKey,
             onRemoveKey = callbacks.onRemoveApiKey,
             onOpenExternalUrl = callbacks.onOpenExternalUrl
-        )
-
-        AudioEngineSettingsCard(
-            settings = settings,
-            hasGeminiKey = uiState.apiKeyState.isApplied,
-            onUpdateSettings = { updated -> callbacks.onUpdateSettings(updated, null) }
         )
 
         WakeWordsCard(
@@ -663,74 +667,6 @@ private fun AppVersionUpdateCard(updateState: AppUpdateUiState, onCheckOrInstall
 }
 
 @Composable
-private fun AudioEngineSettingsCard(settings: AppSettings, hasGeminiKey: Boolean, onUpdateSettings: (AppSettings) -> Unit) {
-    Card(
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(
-            modifier = Modifier.padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text("背景收音與 YouTube 防打斷引擎", fontWeight = FontWeight.Bold)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("零打斷座艙引擎（不暫停 YouTube）", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = if (hasGeminiKey) {
-                            "已啟用：耳機／車機播歌不中斷，手機喇叭外放時自動避讓防誤觸與省額度"
-                        } else {
-                            "請於上方驗證並套用 Gemini API 金鑰後方可啟用"
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = if (hasGeminiKey) {
-                            MaterialTheme.colorScheme.tertiary
-                        } else {
-                            MaterialTheme.colorScheme.primary
-                        }
-                    )
-                }
-                Switch(
-                    checked = settings.zeroInterruptAudioMode,
-                    onCheckedChange = {
-                        onUpdateSettings(settings.copy(zeroInterruptAudioMode = it))
-                    }
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("未設金鑰時：播音樂自動避讓", fontWeight = FontWeight.SemiBold)
-                    Text(
-                        text = "偵測到 YouTube / Spotify 播放中時暫停系統收音循環，避免斷斷續續",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                Switch(
-                    checked = settings.autoYieldDuringMediaPlayback,
-                    onCheckedChange = {
-                        onUpdateSettings(settings.copy(autoYieldDuringMediaPlayback = it))
-                    }
-                )
-            }
-            Text(
-                text = "零打斷收音門檻：${settings.vadSensitivityRms} RMS（車內吵雜往右調高，安靜室內往左調低）",
-                style = MaterialTheme.typography.labelSmall.tabular(),
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-            Slider(
-                value = settings.vadSensitivityRms.toFloat(),
-                onValueChange = {
-                    onUpdateSettings(settings.copy(vadSensitivityRms = it.toInt()))
-                },
-                valueRange = 400f..2500f
-            )
-        }
-    }
-}
-
-@Composable
 private fun SmartUnlockGuideCard(onOpenSecuritySettings: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -951,9 +887,10 @@ private fun UiSnapshotPreviewPanel(snapshot: UiSnapshotReport, onCopy: () -> Uni
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GeminiKeyCard(
+private fun VoiceEngineSettingsCard(
     apiKeyState: ApiKeyUiState,
-    selectedModel: String,
+    settings: AppSettings,
+    onToggleZeroInterrupt: (Boolean) -> Unit,
     onSelectModel: (String) -> Unit,
     onApplyKey: (String) -> Unit,
     onRemoveKey: () -> Unit,
@@ -968,10 +905,15 @@ private fun GeminiKeyCard(
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.padding(16.dp)) {
-            Text("Gemini AI 金鑰與模型設定", fontWeight = FontWeight.Bold)
-            Spacer(modifier = Modifier.height(4.dp))
+            Text("語音引擎與 Gemini 設定", fontWeight = FontWeight.Bold)
+            Spacer(modifier = Modifier.height(8.dp))
+            VoiceEngineStatusBanner(
+                hasGeminiKey = apiKeyState.isApplied,
+                zeroInterruptEnabled = settings.zeroInterruptAudioMode
+            )
+            Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷音訊直解引擎」（高負載自動備援，耳機／車機播歌不中斷）。",
+                text = "填入個人 Google AI Studio 金鑰後，即可解鎖「零打斷座艙引擎」（耳機／車機播歌不中斷，手機外放自動避讓，收音靈敏度隨環境自動調節）。",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -1009,28 +951,110 @@ private fun GeminiKeyCard(
                 }
             }
 
-            Spacer(modifier = Modifier.height(14.dp))
-            val fallbackModelLabel = GeminiIntentClient.displayName(
-                GeminiIntentClient.resolveAudioModelPair(selectedModel).last()
-            )
-            Text(
-                text = "選擇語音主力模型（高負載將自動備援至 $fallbackModelLabel）：",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary
-            )
-            Spacer(modifier = Modifier.height(6.dp))
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            AnimatedVisibility(
+                visible = apiKeyState.isApplied,
+                enter = fadeIn() + expandVertically(),
+                exit = fadeOut() + shrinkVertically()
             ) {
-                GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
-                    FilterChip(
-                        selected = selectedModel == modelId,
-                        onClick = { onSelectModel(modelId) },
-                        label = { Text(label) }
-                    )
+                Column {
+                    Spacer(modifier = Modifier.height(14.dp))
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("零打斷座艙引擎（不暫停 YouTube）", fontWeight = FontWeight.SemiBold)
+                            Text(
+                                text = if (settings.zeroInterruptAudioMode) {
+                                    "耳機／車機播歌不中斷，手機喇叭外放自動避讓；收音靈敏度隨環境自動調節"
+                                } else {
+                                    "已暫切回免費系統語音（播音樂自動避讓），不消耗 Gemini API 額度"
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Switch(
+                            checked = settings.zeroInterruptAudioMode,
+                            onCheckedChange = onToggleZeroInterrupt
+                        )
+                    }
+
+                    AnimatedVisibility(
+                        visible = settings.zeroInterruptAudioMode,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column {
+                            Spacer(modifier = Modifier.height(12.dp))
+                            val fallbackModelLabel = GeminiIntentClient.displayName(
+                                GeminiIntentClient.resolveAudioModelPair(settings.geminiModel).last()
+                            )
+                            Text(
+                                text = "選擇語音主力模型（高負載將自動備援至 $fallbackModelLabel）：",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                GeminiIntentClient.supportedModels.forEach { (modelId, label) ->
+                                    FilterChip(
+                                        selected = settings.geminiModel == modelId,
+                                        onClick = { onSelectModel(modelId) },
+                                        label = { Text(label) }
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun VoiceEngineStatusBanner(hasGeminiKey: Boolean, zeroInterruptEnabled: Boolean) {
+    val isZeroInterruptActive = hasGeminiKey && zeroInterruptEnabled
+    val containerColor = if (isZeroInterruptActive) {
+        MaterialTheme.colorScheme.tertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val contentColor = if (isZeroInterruptActive) {
+        MaterialTheme.colorScheme.onTertiaryContainer
+    } else {
+        MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val statusText = when {
+        isZeroInterruptActive -> "目前引擎：零打斷座艙引擎 · 播歌不中斷 · 自動環境抗噪"
+        hasGeminiKey -> "目前引擎：免費系統語音 · 播音樂自動避讓（不消耗 API 額度）"
+        else -> "目前引擎：免費系統語音 · 播音樂自動避讓"
+    }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        color = containerColor
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = if (isZeroInterruptActive) Icons.Default.GraphicEq else Icons.Default.Shield,
+                contentDescription = null,
+                tint = contentColor,
+                modifier = Modifier.size(16.dp)
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = statusText,
+                style = MaterialTheme.typography.labelMedium,
+                color = contentColor
+            )
         }
     }
 }
