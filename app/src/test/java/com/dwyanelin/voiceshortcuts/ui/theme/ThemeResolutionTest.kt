@@ -66,7 +66,7 @@ class ThemeResolutionTest {
         assertTrue(requiresStandbyRestart(base, base.copy(zeroInterruptAudioMode = false)))
         assertTrue(requiresStandbyRestart(base, base.copy(autoYieldDuringMediaPlayback = false)))
         assertTrue(requiresStandbyRestart(base, base.copy(vadSensitivityRms = 1400)))
-        assertTrue(requiresStandbyRestart(base, base.copy(geminiModel = "gemini-3.5-transcribe")))
+        assertTrue(requiresStandbyRestart(base, base.copy(geminiModel = "gemini-helium")))
     }
 
     @Test

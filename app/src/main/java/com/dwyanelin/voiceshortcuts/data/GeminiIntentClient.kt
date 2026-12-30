@@ -31,15 +31,20 @@ data class ApiKeyValidationResult(
 object GeminiIntentClient {
 
     const val PRIMARY_AUDIO_MODEL = "gemini-transcribe-1"
-    const val FALLBACK_AUDIO_MODEL = "gemini-3.5-transcribe"
     const val HELIUM_MODEL = "gemini-helium"
+    const val FALLBACK_AUDIO_MODEL = HELIUM_MODEL
     private const val LEGACY_HYDROGEN_MODEL = "gemini-4-hydrogen"
 
     val supportedModels: List<Pair<String, String>> = listOf(
         PRIMARY_AUDIO_MODEL to "Gemini Transcribe 1（官方推薦主力語音：實測 1.0 秒最穩）",
-        FALLBACK_AUDIO_MODEL to "Gemini 3.5 Transcribe（官方上一代語音備援：實測 1.0 秒）",
         HELIUM_MODEL to "Gemini Helium（最新高效日常智慧與代理推理）"
     )
+
+    fun displayName(modelId: String): String = when (val trimmed = modelId.trim()) {
+        PRIMARY_AUDIO_MODEL -> "Gemini Transcribe 1"
+        HELIUM_MODEL -> "Gemini Helium"
+        else -> trimmed
+    }
 
     fun normalizeSelectedModel(modelId: String): String {
         val trimmed = modelId.trim()
@@ -50,10 +55,10 @@ object GeminiIntentClient {
 
     fun resolveAudioModelPair(preferredModel: String): List<String> {
         val primary = normalizeSelectedModel(preferredModel)
-        val fallback = if (primary == FALLBACK_AUDIO_MODEL) {
+        val fallback = if (primary == HELIUM_MODEL) {
             PRIMARY_AUDIO_MODEL
         } else {
-            FALLBACK_AUDIO_MODEL
+            HELIUM_MODEL
         }
         return listOf(primary, fallback)
     }
@@ -145,9 +150,10 @@ object GeminiIntentClient {
             }
             conn.outputStream.use { it.write(requestBody.toByteArray(Charsets.UTF_8)) }
 
+            val displayModel = displayName(model)
             val code = conn.responseCode
             if (code !in 200..299) {
-                return AudioTranscriptionResult.Failure("$model 回應 HTTP $code")
+                return AudioTranscriptionResult.Failure("$displayModel 回應 HTTP $code")
             }
             val rawResponse = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val text = parsePlainTextResponse(rawResponse)
@@ -157,7 +163,7 @@ object GeminiIntentClient {
                 AudioTranscriptionResult.Success(text, model)
             }
         }.getOrElse { ex ->
-            AudioTranscriptionResult.Failure("$model 連線逾時或異常（${ex.javaClass.simpleName}）")
+            AudioTranscriptionResult.Failure("${displayName(model)} 連線逾時或異常（${ex.javaClass.simpleName}）")
         }
     }
 

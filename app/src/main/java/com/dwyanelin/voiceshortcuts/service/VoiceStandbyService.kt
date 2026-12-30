@@ -23,6 +23,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import com.dwyanelin.voiceshortcuts.MainActivity
 import com.dwyanelin.voiceshortcuts.R
+import com.dwyanelin.voiceshortcuts.data.GeminiIntentClient
 import com.dwyanelin.voiceshortcuts.domain.audio.MediaOutputRoute
 import com.dwyanelin.voiceshortcuts.domain.audio.VoiceLevelNormalizer
 import com.dwyanelin.voiceshortcuts.domain.audio.ZeroInterruptCaptureAction
@@ -238,8 +239,9 @@ class VoiceStandbyService : Service() {
                 audioRecordEngine?.stop()
                 AssistantRuntimeBus.resetLiveAudioLevel()
                 isZeroInterruptYieldingToSpeaker = true
+                val displayModel = GeminiIntentClient.displayName(settings.geminiModel)
                 AssistantRuntimeBus.updateActiveEngineLabel(
-                    "零打斷座艙引擎（${settings.geminiModel} · 喇叭外放自動避讓）"
+                    "零打斷座艙引擎（$displayModel · 喇叭外放自動避讓）"
                 )
                 AssistantRuntimeBus.updateLiveTranscript(SPEAKER_YIELD_MESSAGE)
                 promoteToForegroundIfChanged(
@@ -263,10 +265,11 @@ class VoiceStandbyService : Service() {
                 isZeroInterruptYieldingToSpeaker = false
 
                 val activeExternalPlayback = decision.isMediaPlaying && switchingToIsolatedHeadset
+                val displayModel = GeminiIntentClient.displayName(settings.geminiModel)
                 val engineLabel = if (activeExternalPlayback) {
-                    "零打斷座艙引擎（${settings.geminiModel} · 耳機／外接音訊不中斷）"
+                    "零打斷座艙引擎（$displayModel · 耳機／外接音訊不中斷）"
                 } else {
-                    "零打斷座艙引擎（${settings.geminiModel} · 自動偵測輸出）"
+                    "零打斷座艙引擎（$displayModel · 自動偵測輸出）"
                 }
                 val notificationText = UiDisplayLabels.zeroInterruptStandbyNotificationText(
                     mode = settings.listeningMode,

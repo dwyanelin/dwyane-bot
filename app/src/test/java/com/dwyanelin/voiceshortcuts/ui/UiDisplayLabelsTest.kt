@@ -38,7 +38,6 @@ class UiDisplayLabelsTest {
         assertNull(UiDisplayLabels.speechModelLabel("   "))
         assertEquals("系統語音", UiDisplayLabels.speechModelLabel(UiDisplayLabels.SPEECH_MODEL_SYSTEM))
         assertEquals("Gemini Transcribe 1", UiDisplayLabels.speechModelLabel("gemini-transcribe-1"))
-        assertEquals("Gemini 3.5 Transcribe", UiDisplayLabels.speechModelLabel("gemini-3.5-transcribe"))
         assertEquals("Gemini Helium", UiDisplayLabels.speechModelLabel("gemini-helium"))
         assertEquals("gemini-future-2", UiDisplayLabels.speechModelLabel("gemini-future-2"))
     }
@@ -145,7 +144,7 @@ class UiDisplayLabelsTest {
             UiDisplayLabels.resolveOrbState(
                 status = AssistantStatus.STANDBY_LISTENING,
                 isStandbyActive = true,
-                activeEngineLabel = "零打斷座艙引擎（gemini-transcribe-1 · 喇叭外放自動避讓）",
+                activeEngineLabel = "零打斷座艙引擎（Gemini Transcribe 1 · 喇叭外放自動避讓）",
                 hasPendingConfirmation = false
             )
         )
@@ -281,7 +280,7 @@ class UiDisplayLabelsTest {
         )
         assertEquals(
             "影音播放中 — 已自動避讓（戴耳機或停播即恢復）",
-            UiDisplayLabels.commandCenterYieldingHeadline("零打斷座艙引擎（gemini-transcribe-1 · 喇叭外放自動避讓）")
+            UiDisplayLabels.commandCenterYieldingHeadline("零打斷座艙引擎（Gemini Transcribe 1 · 喇叭外放自動避讓）")
         )
 
         assertEquals(
