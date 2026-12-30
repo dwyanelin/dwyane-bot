@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Check
@@ -44,8 +46,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -141,14 +145,23 @@ fun NotionIntegrationCard(
                 value = todoUrlDraft,
                 onValueChange = { todoUrlDraft = it },
                 label = "To-Do 頁面或資料庫網址（自動辨識頁面／資料庫）",
-                fieldState = formState.todo
+                fieldState = formState.todo,
+                imeAction = ImeAction.Next,
+                onImeAction = { focusManager.moveFocus(FocusDirection.Down) }
             )
             Spacer(modifier = Modifier.height(8.dp))
             NotionUrlField(
                 value = ideaUrlDraft,
                 onValueChange = { ideaUrlDraft = it },
                 label = "靈感筆記頁面或資料庫網址（選填，留空則共用 To-Do）",
-                fieldState = formState.idea
+                fieldState = formState.idea,
+                imeAction = ImeAction.Done,
+                onImeAction = {
+                    focusManager.clearFocus()
+                    if (formState.canSave) {
+                        onSaveTargets(formState.todo.trimmed, formState.idea.trimmed, formState.savedFeedbackMessage)
+                    }
+                }
             )
             Spacer(modifier = Modifier.height(10.dp))
             Button(
@@ -175,7 +188,14 @@ fun NotionIntegrationCard(
 }
 
 @Composable
-private fun NotionUrlField(value: String, onValueChange: (String) -> Unit, label: String, fieldState: NotionUrlFieldState) {
+private fun NotionUrlField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    label: String,
+    fieldState: NotionUrlFieldState,
+    imeAction: ImeAction,
+    onImeAction: () -> Unit
+) {
     val brandColors = LocalVoiceShortcutsBrandColors.current
     OutlinedTextField(
         value = value,
@@ -184,6 +204,11 @@ private fun NotionUrlField(value: String, onValueChange: (String) -> Unit, label
         shape = RoundedCornerShape(14.dp),
         singleLine = true,
         isError = fieldState.isInvalid,
+        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+        keyboardActions = KeyboardActions(
+            onNext = { onImeAction() },
+            onDone = { onImeAction() }
+        ),
         label = { Text(label) },
         trailingIcon = when {
             fieldState.isInvalid -> {
@@ -230,6 +255,7 @@ private fun NotionTokenInputForm(
     onApply: () -> Unit,
     onOpenGetTokenPage: () -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     Column {
         OutlinedButton(
             onClick = onOpenGetTokenPage,
@@ -253,6 +279,15 @@ private fun NotionTokenInputForm(
             singleLine = true,
             enabled = !isValidating,
             isError = errorMessage != null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    if (draft.isNotBlank() && !isValidating) {
+                        onApply()
+                    }
+                }
+            ),
             visualTransformation = if (visible) {
                 VisualTransformation.None
             } else {
@@ -448,12 +483,27 @@ fun WebhookShortcutsCard(
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+            val submitWebhook = {
+                if (phraseDraft.isNotBlank() && urlDraft.isNotBlank()) {
+                    val added = WebhookShortcut(
+                        id = UUID.randomUUID().toString(),
+                        triggerPhrase = phraseDraft.trim(),
+                        url = urlDraft.trim()
+                    )
+                    onSaveWebhooks(webhooks + added)
+                    phraseDraft = ""
+                    urlDraft = ""
+                    focusManager.clearFocus()
+                }
+            }
             OutlinedTextField(
                 value = phraseDraft,
                 onValueChange = { phraseDraft = it },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                 label = { Text("語音觸發口令（例如：開客廳冷氣）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -463,23 +513,21 @@ fun WebhookShortcutsCard(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (phraseDraft.isNotBlank() && urlDraft.isNotBlank()) {
+                            submitWebhook()
+                        } else {
+                            focusManager.clearFocus()
+                        }
+                    }
+                ),
                 label = { Text("Webhook 網址（https://...）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
-                onClick = {
-                    if (phraseDraft.isNotBlank() && urlDraft.isNotBlank()) {
-                        val added = WebhookShortcut(
-                            id = UUID.randomUUID().toString(),
-                            triggerPhrase = phraseDraft.trim(),
-                            url = urlDraft.trim()
-                        )
-                        onSaveWebhooks(webhooks + added)
-                        phraseDraft = ""
-                        urlDraft = ""
-                        focusManager.clearFocus()
-                    }
-                },
+                onClick = submitWebhook,
                 enabled = phraseDraft.isNotBlank() && urlDraft.isNotBlank(),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)
@@ -564,12 +612,29 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
             }
 
             Spacer(modifier = Modifier.height(6.dp))
+            val submitContactAlias = {
+                if (spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank())) {
+                    val added = ContactAlias(
+                        id = UUID.randomUUID().toString(),
+                        spokenName = spokenDraft.trim(),
+                        instagramHandle = igDraft.trim().removePrefix("@"),
+                        lineDisplayName = lineDraft.trim()
+                    )
+                    onSaveAliases(aliases + added)
+                    spokenDraft = ""
+                    igDraft = ""
+                    lineDraft = ""
+                    focusManager.clearFocus()
+                }
+            }
             OutlinedTextField(
                 value = spokenDraft,
                 onValueChange = { spokenDraft = it },
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                 label = { Text("語音稱呼（例如：Stacy）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -579,6 +644,8 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                keyboardActions = KeyboardActions(onNext = { focusManager.moveFocus(FocusDirection.Down) }),
                 label = { Text("IG 帳號或顯示名稱（例如：stacy_chen99）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
@@ -588,25 +655,21 @@ fun ContactAliasesCard(aliases: List<ContactAlias>, onSaveAliases: (List<Contact
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
                 singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        if (spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank())) {
+                            submitContactAlias()
+                        } else {
+                            focusManager.clearFocus()
+                        }
+                    }
+                ),
                 label = { Text("LINE 顯示名稱（選填，例如：Stacy Lin）") }
             )
             Spacer(modifier = Modifier.height(8.dp))
             OutlinedButton(
-                onClick = {
-                    if (spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank())) {
-                        val added = ContactAlias(
-                            id = UUID.randomUUID().toString(),
-                            spokenName = spokenDraft.trim(),
-                            instagramHandle = igDraft.trim().removePrefix("@"),
-                            lineDisplayName = lineDraft.trim()
-                        )
-                        onSaveAliases(aliases + added)
-                        spokenDraft = ""
-                        igDraft = ""
-                        lineDraft = ""
-                        focusManager.clearFocus()
-                    }
-                },
+                onClick = submitContactAlias,
                 enabled = spokenDraft.isNotBlank() && (igDraft.isNotBlank() || lineDraft.isNotBlank()),
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp)

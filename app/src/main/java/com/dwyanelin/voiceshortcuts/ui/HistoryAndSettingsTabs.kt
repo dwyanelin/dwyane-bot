@@ -28,6 +28,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -87,6 +89,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
@@ -470,7 +473,17 @@ private fun WakeWordsCard(
                 onValueChange = onDraftChange,
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(14.dp),
+                singleLine = true,
                 isError = formState.isEmptyError,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(
+                    onDone = {
+                        focusManager.clearFocus()
+                        if (formState.canSave) {
+                            onSave(formState.parsedPhrases)
+                        }
+                    }
+                ),
                 trailingIcon = when {
                     formState.isEmptyError -> {
                         {
@@ -1070,6 +1083,7 @@ private fun ApiKeyInputForm(
     onApply: () -> Unit,
     onOpenGetKeyPage: () -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
     Column {
         OutlinedButton(
             onClick = onOpenGetKeyPage,
@@ -1093,6 +1107,15 @@ private fun ApiKeyInputForm(
             singleLine = true,
             enabled = !isValidating,
             isError = errorMessage != null,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(
+                onDone = {
+                    focusManager.clearFocus()
+                    if (draft.isNotBlank() && !isValidating) {
+                        onApply()
+                    }
+                }
+            ),
             visualTransformation = if (passwordVisible) {
                 VisualTransformation.None
             } else {
